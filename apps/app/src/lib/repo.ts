@@ -21,7 +21,18 @@ export interface TransactionDraft {
 
 export async function addTransaction(draft: TransactionDraft): Promise<Transaction> {
   const wallet = await db.wallets.get(draft.walletId);
-  if (!wallet) throw new Error('Dompet tidak ditemukan');
+  if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  if (draft.kind === 'transfer') {
+    const to = draft.toWalletId ? await db.wallets.get(draft.toWalletId) : undefined;
+    if (!to || to.deletedAt !== null) throw new Error('Dompet tujuan tidak ditemukan');
+    // Transfer lintas mata uang belum didukung (butuh kurs); tolak daripada salah hitung saldo.
+    if (to.currency !== wallet.currency)
+      throw new Error('Transfer lintas mata uang belum didukung');
+  } else if (draft.categoryId) {
+    const cat = await db.categories.get(draft.categoryId);
+    if (!cat || cat.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
+    if (cat.kind !== draft.kind) throw new Error('Jenis kategori tidak sesuai dengan transaksi');
+  }
   const now = Date.now();
   const tx = transactionSchema.parse({
     id: uuidv7(now),
@@ -46,21 +57,29 @@ export async function softDelete(entity: keyof typeof TABLE_OF, id: string): Pro
   await db[TABLE_OF[entity]].update(id, { deletedAt: now, updatedAt: now });
 }
 
-export async function setMonthlyBudget(month: string, limit: number): Promise<void> {
+/** Atur anggaran sebulan: `categoryId` null = anggaran total. Satu per (bulan, kategori); set ulang memperbarui. */
+export async function setBudget(
+  month: string,
+  categoryId: string | null,
+  limit: number,
+): Promise<void> {
   const now = Date.now();
   await db.transaction('rw', db.budgets, async () => {
     const existing = await db.budgets
       .where('month')
       .equals(month)
-      .filter((b) => b.categoryId === null && b.deletedAt === null)
+      .filter((b) => b.categoryId === categoryId && b.deletedAt === null)
       .first();
     if (existing) {
-      await db.budgets.update(existing.id, { limit, updatedAt: now });
+      await db.budgets.update(
+        existing.id,
+        budgetSchema.parse({ ...existing, limit, updatedAt: now }),
+      );
     } else {
       await db.budgets.add(
         budgetSchema.parse({
           id: uuidv7(now),
-          categoryId: null,
+          categoryId,
           month,
           limit,
           updatedAt: now,
@@ -70,6 +89,8 @@ export async function setMonthlyBudget(month: string, limit: number): Promise<vo
     }
   });
 }
+
+export const setMonthlyBudget = (month: string, limit: number) => setBudget(month, null, limit);
 
 const DEFAULT_EXPENSE: [string, string, string][] = [
   ['Makan & Minum', '🍜', '#f97316'],

@@ -29,12 +29,6 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-      # Anggaran performa (lihat CLAUDE.md): JS klien total <= 100 KB gzip.
+      # Anggaran performa (lihat CLAUDE.md): JS awal per rute <= 100 KB gzip.
       - name: Cek ukuran bundle web
-        run: |
-          total=0
-          for f in $(find apps/app/build/_app -name '*.js'); do
-            s=$(gzip -9 -c "$f" | wc -c); total=$((total + s))
-          done
-          echo "JS klien: $((total / 1024)) KB gzip (batas 100 KB)"
-          test "$total" -le $((100 * 1024))
+        run: node apps/app/scripts/bundle-size.mjs

@@ -29,8 +29,8 @@ pnpm build          # build web statis -> apps/app/build
 pnpm --filter @tl/api db:migrate:local   # buat DB D1 lokal
 pnpm dev:api                             # http://localhost:8787
 ```
-Auth belum diimplementasikan, jadi semua `/v1/*` menjawab 401 (fail-closed) sampai provider dipasang di
-`apps/api/src/auth.ts`. `/health` terbuka.
+Login memakai Google. Tanpa konfigurasi, `/auth/*` menjawab 503 dan `/v1/*` 401 (fail-closed); `/health`
+terbuka. Cara mengaktifkan: lihat "Setup login Google" di CLAUDE.md dan `apps/api/.dev.vars.example`.
 
 ### Android
 Butuh JDK 17+ dan Android Studio (SDK).

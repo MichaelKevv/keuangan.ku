@@ -12,6 +12,7 @@
   import { db } from '#lib/db';
   import { addTransaction, ensureSeed, softDelete } from '#lib/repo';
   import { live } from '#lib/live.svelte';
+  import AccountBar from '#lib/components/AccountBar.svelte';
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
@@ -47,7 +48,7 @@
   let note = $state('');
   let error = $state('');
 
-  const kindCategories = $derived(categories.current.filter((c) => c.kind === kind));
+  const kindCategories = $derived(categories.current.filter((c) => c.kind === kind && !c.archived));
   const activeWalletId = $derived(walletId || wallets.current[0]?.id || '');
   const activeCategoryId = $derived(
     kindCategories.some((c) => c.id === categoryId) ? categoryId : (kindCategories[0]?.id ?? ''),
@@ -94,6 +95,8 @@
     <h1 class="text-xl font-bold">{BRAND.name}</h1>
     <span class="text-sm text-slate-500">{month}</span>
   </header>
+
+  <AccountBar />
 
   <section class="rounded-2xl bg-emerald-600 p-4 text-white shadow-sm" aria-label="Ringkasan">
     <p class="text-sm opacity-80">Total saldo</p>

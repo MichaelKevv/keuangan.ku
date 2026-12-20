@@ -118,18 +118,25 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 - `core`: format/parse Rupiah ("15rb", "1,5jt"), UUIDv7, waktu WIB, saldo & ringkasan bulan, "aman dibelanjakan", LWW deterministik.
 - `shared`: skema Zod semua entitas + kontrak sync (batas 200 perubahan/push, 500/pull).
 - `api`: `/health`, `POST /v1/sync/push`, `GET /v1/sync/pull`; push atomik (satu `batch`), idempoten, konvergen, terisolasi per user; CORS allowlist, batas body 1 MB. Diuji dengan SQLite asli.
-- `app`: halaman utama (ringkasan, input cepat, daftar transaksi, hapus), data lokal Dexie, seed kategori Indonesia, PWA (manifest + service worker), klien sync (diuji end-to-end ke API).
+- `app`: halaman utama (ringkasan, input cepat, daftar transaksi, hapus), data lokal Dexie, seed kategori Indonesia, PWA (manifest + service worker), klien sync (diuji end-to-end ke API), **login Google (web)**: tombol masuk/keluar/sinkron/hapus akun (`AccountBar`), route `/auth/callback`, sesi di localStorage. Tombol login hanya muncul bila `VITE_API_URL` diisi.
+- **Auth (API)**: Google OAuth code flow + PKCE + `state` + `nonce`, id_token divalidasi (iss/aud/exp/nonce/email_verified), tukar kode sekali-pakai 60 dtk → sesi Bearer 60 hari (sliding), hanya hash token disimpan, `GET/DELETE /v1/me`, `POST /v1/auth/logout`, hapus akun menghapus semua data server. `return_to` dibatasi allowlist (anti open-redirect). Tanpa konfigurasi Google, `/auth/*` menjawab 503 dan `/v1/*` 401 (fail-closed; jangan dilonggarkan). 45 tes, termasuk uji mutasi (merusak pemeriksaan nonce/state/kode/allowlist membuat tes gagal).
+- Keputusan auth: **Google saja** (tanpa password): Workers membatasi PBKDF2 ke 100 ribu iterasi (di bawah rekomendasi OWASP) dan magic link butuh layanan email berbayar. Email login ditambah nanti bila perlu (tabel `identities` sudah mendukung banyak provider).
+- Sync lintas akun: `claimSyncUser()` mereset cursor/watermark saat akun berganti; data lokal tetap di perangkat dan ikut terkirim ke akun yang baru login (perangkat bersama = data bercampur; pertimbangkan opsi "hapus data lokal saat keluar").
+- **UI (diuji logikanya, belum diuji di browser/perangkat)**: navigasi bawah (Beranda, Dompet, Anggaran, Laporan, Kategori); dompet (tambah/ubah/arsip/hapus, transfer antar dompet); kategori (tambah/ubah/arsip/hapus dengan penolakan bila terpakai); anggaran total + per kategori dengan progres; laporan bulanan (ringkasan, rincian per kategori, grafik batang harian SVG) dan ekspor CSV (aman dari formula injection, BOM UTF-8). Logika di `packages/core/src/report.ts` dan `apps/app/src/lib/manage.ts`; aturan integritas (dompet/kategori terpakai tidak bisa dihapus, dompet aktif terakhir tidak bisa diarsipkan/dihapus, jenis kategori harus cocok) dites di `manage.test.ts`.
 - Proyek Android (Capacitor) sudah dibuat; **belum pernah di-build** (mesin dev ini belum punya JDK/Android SDK).
 
 **Belum (urutan kerja berikutnya):**
-1. **Auth** (`apps/api/src/auth.ts`): sampai ada, semua `/v1/*` menjawab 401 (sengaja fail-closed; jangan dilonggarkan). Sync client belum dipasang ke UI karena ini.
-2. UI lanjutan: dompet (tambah/ubah), kategori, anggaran, laporan, transfer, ekspor CSV, pengaturan, i18n.
+1. **Login di Android native**: alur web sudah ada, tapi di aplikasi Android return_to memakai skema kustom `id.trilinedlabs.keuangan://auth` (sudah didukung server). Belum dibuat: intent-filter deep link, `@capacitor/browser` (Custom Tabs) + `@capacitor/app` (`appUrlOpen`), dan penyimpanan token aman (Keystore). Google memblokir OAuth di WebView tertanam, jadi wajib lewat browser sistem. Belum diuji di perangkat.
+2. **Gerbang premium untuk sync**: sekarang SIAPA PUN yang login bisa sync. Penegakan harus di server (cek status langganan di `requireUser`/rute sync), bukan di UI.
+3. UI lanjutan: pengaturan, i18n, edit transaksi, transaksi berulang, uji E2E (Playwright) untuk alur UI.
 3. Paywall/langganan (Play Billing + Midtrans/Xendit) dan pembedaan fitur gratis/premium.
 4. Plugin Kotlin: auto-catat notifikasi, widget, biometrik.
 5. Rate limiting (Cloudflare Rate Limiting/WAF), Sentry, backup D1 terjadwal.
 6. Ikon final (sekarang placeholder dari `apps/app/scripts/gen-icons.mjs`), `database_id` D1 asli di `wrangler.toml`.
 
-**Anggaran performa saat ini:** JS klien ±95 KB gzip dari batas 100 KB (margin tipis; sumber terbesar: Zod + Dexie). Sebelum menambah dependensi/fitur besar, cek ulang; opsi pelonggaran: pecah route (lazy), ganti Zod di klien dengan validasi ringan.
+**Setup login Google (sekali):** Google Cloud Console → OAuth client "Web application" → Authorized redirect URI `<PUBLIC_API_URL>/auth/google/callback`; isi `GOOGLE_CLIENT_ID`, `PUBLIC_API_URL`, `AUTH_RETURN_ALLOWLIST` di `wrangler.toml`, dan `GOOGLE_CLIENT_SECRET` via `wrangler secret put` (lokal: `apps/api/.dev.vars`, lihat `.dev.vars.example`). Terapkan migrasi `0001_auth`. Di `apps/app/.env` isi `VITE_API_URL`. Belum pernah dicoba terhadap Google sungguhan (tes memakai Google palsu).
+
+**Anggaran performa saat ini:** JS awal terbesar per rute ±95 KB gzip dari batas 100 KB (diukur `node apps/app/scripts/bundle-size.mjs` setelah `pnpm build`: entry + layout + node halaman, import statis saja; total semua chunk ±114 KB tidak lagi jadi metrik karena rute dimuat terpisah). Margin ±5 KB; sebelum menambah dependensi/fitur besar, cek ulang. Opsi pelonggaran: ganti Zod di klien dengan validasi ringan.
 
 ## Aturan data (penting, mudah salah)
 

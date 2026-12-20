@@ -2,9 +2,20 @@
   import './layout.css';
   import { onMount } from 'svelte';
   import favicon from '#lib/assets/favicon.svg';
+  import { page } from '$app/state';
   import type { LayoutProps } from './$types';
 
   let { children }: LayoutProps = $props();
+
+  const NAV = [
+    { href: '/', label: 'Beranda', icon: '🏠' },
+    { href: '/wallets', label: 'Dompet', icon: '👛' },
+    { href: '/budget', label: 'Anggaran', icon: '🎯' },
+    { href: '/reports', label: 'Laporan', icon: '📊' },
+    { href: '/categories', label: 'Kategori', icon: '🏷️' },
+  ];
+  const isActive = (href: string) =>
+    href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
   onMount(() => {
     // Service worker hanya di produksi (PWA offline). Dev server tidak memakainya.
@@ -20,4 +31,28 @@
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-{@render children()}
+<div class="pb-20">
+  {@render children()}
+</div>
+
+<nav
+  class="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white"
+  aria-label="Navigasi utama"
+>
+  <ul class="mx-auto flex max-w-md">
+    {#each NAV as item (item.href)}
+      <li class="flex-1">
+        <a
+          href={item.href}
+          class="flex min-h-14 flex-col items-center justify-center text-xs {isActive(item.href)
+            ? 'font-semibold text-emerald-700'
+            : 'text-slate-500'}"
+          aria-current={isActive(item.href) ? 'page' : undefined}
+        >
+          <span class="text-lg" aria-hidden="true">{item.icon}</span>
+          {item.label}
+        </a>
+      </li>
+    {/each}
+  </ul>
+</nav>

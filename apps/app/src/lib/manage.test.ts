@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { walletBalance } from '@tl/core';
+import { db } from './db';
+import {
+  InUseError,
+  addCategory,
+  addWallet,
+  deleteCategory,
+  deleteWallet,
+  updateCategory,
+  updateWallet,
+} from './manage';
+import { addTransaction, ensureSeed, setBudget } from './repo';
+
+async function reset() {
+  await Promise.all([
+    db.wallets.clear(),
+    db.categories.clear(),
+    db.transactions.clear(),
+    db.budgets.clear(),
+    db.meta.clear(),
+  ]);
+}
+beforeEach(async () => {
+  await reset();
+  await ensureSeed();
+});
+
+const firstWallet = async () => (await db.wallets.toArray())[0]!;
+const catNamed = async (name: string, kind: 'income' | 'expense') =>
+  (await db.categories.where('kind').equals(kind).toArray()).find((c) => c.name === name)!;
+
+describe('dompet', () => {
+  it('menambah dompet dengan saldo awal, urutan bertambah', async () => {
+    const w = await addWallet({ name: ' BCA ', kind: 'bank', openingBalance: 2_500_000 });
+    expect(w.name).toBe('BCA'); // di-trim oleh skema
+    expect(w.sortOrder).toBe(1);
+    expect(walletBalance(w, [])).toBe(2_500_000);
+  });
+
+  it('menolak nama kosong dan saldo awal pecahan', async () => {
+    await expect(addWallet({ name: '  ', kind: 'cash', openingBalance: 0 })).rejects.toThrow();
+    await expect(addWallet({ name: 'X', kind: 'cash', openingBalance: 1.5 })).rejects.toThrow();
+  });
+
+  it('mengubah nama/jenis/saldo awal', async () => {
+    const w = await firstWallet();
+    await updateWallet(w.id, { name: 'Dompet Harian', openingBalance: 100_000 });
+    expect(await db.wallets.get(w.id)).toMatchObject({
+      name: 'Dompet Harian',
+      openingBalance: 100_000,
+    });
+    expect((await db.wallets.get(w.id))!.updatedAt).toBeGreaterThanOrEqual(w.updatedAt);
+  });
+
+  it('tidak boleh mengarsipkan dompet aktif terakhir; boleh bila ada lainnya, dan bisa dipulihkan', async () => {
+    const tunai = await firstWallet();
+    await expect(updateWallet(tunai.id, { archived: true })).rejects.toBeInstanceOf(InUseError);
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await updateWallet(tunai.id, { archived: true });
+    expect((await db.wallets.get(tunai.id))!.archived).toBe(true);
+    await expect(updateWallet(bca.id, { archived: true })).rejects.toBeInstanceOf(InUseError);
+    await updateWallet(tunai.id, { archived: false });
+    expect((await db.wallets.get(tunai.id))!.archived).toBe(false);
+  });
+
+  it('dompet bertransaksi tidak bisa dihapus (hanya diarsipkan); yang kosong bisa (soft delete)', async () => {
+    const tunai = await firstWallet();
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await addTransaction({ kind: 'income', amount: 1000, walletId: tunai.id });
+    await expect(deleteWallet(tunai.id)).rejects.toBeInstanceOf(InUseError);
+    await deleteWallet(bca.id);
+    expect((await db.wallets.get(bca.id))!.deletedAt).not.toBeNull(); // tombstone agar sync menghapusnya
+  });
+
+  it('dompet aktif terakhir tidak bisa dihapus', async () => {
+    const tunai = await firstWallet();
+    await expect(deleteWallet(tunai.id)).rejects.toBeInstanceOf(InUseError);
+  });
+});
+
+describe('transfer antar dompet', () => {
+  it('memindahkan saldo tanpa mengubah total, dan tercatat sebagai satu transaksi', async () => {
+    const tunai = await firstWallet();
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await addTransaction({ kind: 'income', amount: 1_000_000, walletId: tunai.id });
+    await addTransaction({
+      kind: 'transfer',
+      amount: 400_000,
+      walletId: tunai.id,
+      toWalletId: bca.id,
+    });
+    const txs = await db.transactions.toArray();
+    expect(txs.filter((t) => t.kind === 'transfer')).toHaveLength(1);
+    expect(walletBalance(tunai, txs)).toBe(600_000);
+    expect(walletBalance(bca, txs)).toBe(400_000);
+    expect(walletBalance(tunai, txs) + walletBalance(bca, txs)).toBe(1_000_000);
+  });
+
+  it('menolak transfer ke dompet sendiri, dompet tak dikenal, atau dompet terhapus', async () => {
+    const tunai = await firstWallet();
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await expect(
+      addTransaction({ kind: 'transfer', amount: 1, walletId: tunai.id, toWalletId: tunai.id }),
+    ).rejects.toThrow();
+    await expect(
+      addTransaction({ kind: 'transfer', amount: 1, walletId: tunai.id, toWalletId: 'tidak-ada' }),
+    ).rejects.toThrow('tujuan');
+    await deleteWallet(bca.id);
+    await expect(
+      addTransaction({ kind: 'transfer', amount: 1, walletId: tunai.id, toWalletId: bca.id }),
+    ).rejects.toThrow('tujuan');
+  });
+
+  it('menolak transfer lintas mata uang', async () => {
+    const tunai = await firstWallet();
+    const usd = await addWallet({ name: 'USD', kind: 'bank', openingBalance: 0 });
+    await db.wallets.update(usd.id, { currency: 'USD' });
+    await expect(
+      addTransaction({ kind: 'transfer', amount: 100, walletId: tunai.id, toWalletId: usd.id }),
+    ).rejects.toThrow('lintas mata uang');
+  });
+});
+
+describe('kategori', () => {
+  it('menambah dan mengubah kategori; warna harus hex valid', async () => {
+    const c = await addCategory({ name: 'Arisan', kind: 'expense', icon: '🤝', color: '#0ea5e9' });
+    await updateCategory(c.id, { name: 'Arisan RT', color: '#112233' });
+    expect(await db.categories.get(c.id)).toMatchObject({ name: 'Arisan RT', color: '#112233' });
+    await expect(updateCategory(c.id, { color: 'merah' })).rejects.toThrow();
+    await expect(
+      addCategory({ name: '', kind: 'income', icon: '💰', color: '#112233' }),
+    ).rejects.toThrow();
+  });
+
+  it('kategori yang dipakai tidak bisa dihapus; yang belum dipakai bisa, beserta anggarannya', async () => {
+    const wallet = await firstWallet();
+    const used = await catNamed('Transport', 'expense');
+    const free = await addCategory({ name: 'Baru', kind: 'expense', icon: '🆕', color: '#112233' });
+    await addTransaction({
+      kind: 'expense',
+      amount: 5000,
+      walletId: wallet.id,
+      categoryId: used.id,
+    });
+    await setBudget('2026-02', free.id, 100_000);
+
+    await expect(deleteCategory(used.id)).rejects.toBeInstanceOf(InUseError);
+    await deleteCategory(free.id);
+    expect((await db.categories.get(free.id))!.deletedAt).not.toBeNull();
+    const budgets = await db.budgets.toArray();
+    expect(budgets.every((b) => b.deletedAt !== null)).toBe(true);
+  });
+
+  it('transaksi menolak kategori dengan jenis berbeda atau yang sudah dihapus', async () => {
+    const wallet = await firstWallet();
+    const gaji = await catNamed('Gaji', 'income');
+    await expect(
+      addTransaction({ kind: 'expense', amount: 1, walletId: wallet.id, categoryId: gaji.id }),
+    ).rejects.toThrow('tidak sesuai');
+    const free = await addCategory({
+      name: 'Sementara',
+      kind: 'expense',
+      icon: '⏳',
+      color: '#112233',
+    });
+    await deleteCategory(free.id);
+    await expect(
+      addTransaction({ kind: 'expense', amount: 1, walletId: wallet.id, categoryId: free.id }),
+    ).rejects.toThrow('Kategori tidak ditemukan');
+  });
+});
+
+describe('anggaran per kategori', () => {
+  it('terpisah dari anggaran total; set ulang memperbarui bukan menggandakan', async () => {
+    const food = await catNamed('Makan & Minum', 'expense');
+    await setBudget('2026-02', null, 3_000_000);
+    await setBudget('2026-02', food.id, 800_000);
+    await setBudget('2026-02', food.id, 900_000);
+    const rows = await db.budgets.toArray();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((b) => b.categoryId === food.id)!.limit).toBe(900_000);
+    expect(rows.find((b) => b.categoryId === null)!.limit).toBe(3_000_000);
+  });
+
+  it('menolak limit negatif atau pecahan', async () => {
+    await expect(setBudget('2026-02', null, -1)).rejects.toThrow();
+    await expect(setBudget('2026-02', null, 1.5)).rejects.toThrow();
+  });
+});
