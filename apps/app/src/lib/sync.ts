@@ -14,10 +14,38 @@ import { db, TABLE_OF } from './db';
  * Watermark push = updatedAt terbesar yang sudah terkirim (bukan jam saat sync), supaya tidak ada
  * perubahan yang terlewat. Kirim ulang aman karena server idempoten.
  */
+/** Error HTTP dari server sync; `status === 401` berarti sesi habis/dicabut (minta login ulang). */
+export class SyncHttpError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 export interface SyncOptions {
   baseUrl: string;
   getToken: () => Promise<string | null>;
   fetchImpl?: typeof fetch;
+}
+
+/** Lupakan posisi sync (cursor pull + watermark push) sehingga sync berikutnya mengirim & menarik semuanya. */
+export async function resetSyncState(): Promise<void> {
+  await db.meta.bulkDelete(['pullCursor', 'lastPushedUpdatedAt']);
+}
+
+/**
+ * Dipanggil setelah login. Cursor/watermark hanya valid untuk SATU akun server; bila akun berbeda
+ * dari yang terakhir sinkron (ganti akun, atau akun dihapus lalu dibuat ulang), reset dulu.
+ * Tanpa ini: data lokal tidak terkirim ke akun baru dan data akun baru terlewat saat pull.
+ */
+export async function claimSyncUser(userId: string): Promise<void> {
+  const prev = await db.meta.get('syncUser');
+  if (prev?.value !== userId) {
+    await resetSyncState();
+    await db.meta.put({ key: 'syncUser', value: userId });
+  }
 }
 
 async function getMeta<T>(key: string, fallback: T): Promise<T> {
@@ -50,7 +78,7 @@ export async function syncOnce(opts: SyncOptions): Promise<{ pushed: number; pul
       headers,
       body: JSON.stringify({ changes: chunk }),
     });
-    if (!res.ok) throw new Error(`Push gagal: ${res.status}`);
+    if (!res.ok) throw new SyncHttpError(`Push gagal: ${res.status}`, res.status);
     pushed += ((await res.json()) as PushResponse).accepted;
   }
   if (pending.length > 0) await db.meta.put({ key: 'lastPushedUpdatedAt', value: maxUpdatedAt });
@@ -60,7 +88,7 @@ export async function syncOnce(opts: SyncOptions): Promise<{ pushed: number; pul
   let pulled = 0;
   for (;;) {
     const res = await f(`${opts.baseUrl}/v1/sync/pull?cursor=${cursor}`, { headers });
-    if (!res.ok) throw new Error(`Pull gagal: ${res.status}`);
+    if (!res.ok) throw new SyncHttpError(`Pull gagal: ${res.status}`, res.status);
     const page = (await res.json()) as PullResponse;
     await db.transaction(
       'rw',

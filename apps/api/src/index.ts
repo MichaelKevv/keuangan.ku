@@ -1,8 +1,9 @@
 import { createApp } from './app';
-import { notConfiguredAuth } from './auth';
+import { createSessionAuth } from './auth/session';
 
 /**
- * Entry Worker. Auth belum dipasang => semua /v1 menjawab 401 (fail-closed) sampai provider
- * sungguhan diimplementasikan di auth.ts dan diteruskan di sini.
+ * Entry Worker. Sesi diverifikasi dari tabel `sessions` (token Bearer). Login Google aktif hanya
+ * bila GOOGLE_CLIENT_ID/SECRET, PUBLIC_API_URL, dan AUTH_RETURN_ALLOWLIST diisi; bila tidak,
+ * /auth/* menjawab 503 dan tidak ada yang bisa login (fail-closed).
  */
-export default createApp({ auth: notConfiguredAuth });
+export default createApp({ auth: createSessionAuth() });

@@ -3,17 +3,18 @@ import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { pullQuerySchema, pushRequestSchema } from '@tl/shared';
-import { requireUser, type AuthProvider } from './auth';
+import { requireUser } from './auth';
+import { accountRoutes, authRoutes, type AuthDeps } from './auth/routes';
 import type { AppEnv } from './env';
 import { InvalidChangeError, pullChanges, pushChanges } from './sync';
 
-export interface AppDeps {
-  auth: AuthProvider;
-}
+/** auth wajib; fetchImpl/now hanya disuntik di tes (memalsukan Google & jam). */
+export type AppDeps = AuthDeps;
 
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB: cukup untuk 200 perubahan, menahan penyalahgunaan
 
-export function createApp({ auth }: AppDeps) {
+export function createApp(deps: AppDeps) {
+  const { auth } = deps;
   const app = new Hono<AppEnv>();
 
   app.use('*', secureHeaders());
@@ -24,13 +25,18 @@ export function createApp({ auth }: AppDeps) {
       .filter(Boolean);
     return cors({
       origin: (origin) => (allowed.includes(origin) ? origin : null),
-      allowMethods: ['GET', 'POST', 'OPTIONS'],
+      allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
       allowHeaders: ['authorization', 'content-type'],
       maxAge: 86_400,
     })(c, next);
   });
 
   app.get('/health', (c) => c.json({ ok: true }));
+
+  // Login (publik): /auth/google/start, /auth/google/callback, /auth/token
+  app.route('/auth', authRoutes(deps));
+  // Akun (butuh sesi): GET/DELETE /v1/me, POST /v1/auth/logout
+  app.route('/v1', accountRoutes(auth));
 
   const v1 = new Hono<AppEnv>();
   v1.use('*', requireUser(auth));

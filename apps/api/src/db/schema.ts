@@ -30,6 +30,56 @@ export const records = sqliteTable(
   ],
 );
 
+/**
+ * Identitas login eksternal. Kunci = (provider, subject), BUKAN email, karena email bisa berubah
+ * di sisi provider. Satu user bisa punya beberapa identitas (mis. Google, nanti yang lain).
+ */
+export const identities = sqliteTable(
+  'identities',
+  {
+    provider: text('provider').notNull(),
+    subject: text('subject').notNull(),
+    userId: text('user_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.provider, t.subject] }),
+    index('identities_user_idx').on(t.userId),
+  ],
+);
+
+/** Sesi login. Hanya hash SHA-256 token yang disimpan: kebocoran DB tidak membocorkan token. */
+export const sessions = sqliteTable(
+  'sessions',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    userId: text('user_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+  },
+  (t) => [index('sessions_user_idx').on(t.userId)],
+);
+
+/** Alur OAuth yang sedang berjalan (state/PKCE/nonce). Sekali pakai, kedaluwarsa pendek. */
+export const authFlows = sqliteTable('auth_flows', {
+  stateHash: text('state_hash').primaryKey(),
+  codeVerifier: text('code_verifier').notNull(),
+  nonce: text('nonce').notNull(),
+  returnTo: text('return_to').notNull(),
+  expiresAt: integer('expires_at').notNull(),
+});
+
+/** Kode tukar sekali pakai (±60 detik) yang dikirim ke aplikasi; ditukar jadi token sesi. */
+export const authCodes = sqliteTable(
+  'auth_codes',
+  {
+    codeHash: text('code_hash').primaryKey(),
+    userId: text('user_id').notNull(),
+    expiresAt: integer('expires_at').notNull(),
+  },
+  (t) => [index('auth_codes_user_idx').on(t.userId)],
+);
+
 /** Penghitung seq per user. Dinaikkan di dalam batch (transaksi) yang sama dengan penulisan. */
 export const userSeq = sqliteTable('user_seq', {
   userId: text('user_id').primaryKey(),

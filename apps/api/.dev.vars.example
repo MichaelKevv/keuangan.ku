@@ -1,0 +1,5 @@
+# Salin ke .dev.vars (di-gitignore) untuk `wrangler dev`. JANGAN commit nilai asli.
+GOOGLE_CLIENT_ID=isi-dari-google-cloud-console.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=isi-rahasia-dari-google-cloud-console
+PUBLIC_API_URL=http://localhost:8787
+AUTH_RETURN_ALLOWLIST=http://localhost:5173/auth/callback,http://localhost:4173/auth/callback

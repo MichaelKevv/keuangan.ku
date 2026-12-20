@@ -5,7 +5,7 @@ import type { AuthProvider } from '../../../api/src/auth';
 import { createTestD1 } from '../../../api/test/d1-shim';
 import { db } from './db';
 import { addTransaction, ensureSeed, setMonthlyBudget, softDelete } from './repo';
-import { syncOnce } from './sync';
+import { claimSyncUser, syncOnce } from './sync';
 
 async function resetLocal() {
   await Promise.all([
@@ -138,6 +138,22 @@ describe('sync klien <-> API (end-to-end, SQLite asli)', () => {
     const other = await syncOnce(makeOpts('user-2'));
     expect(other.pulled).toBe(0);
     expect(await db.wallets.count()).toBe(0);
+  });
+
+  it('ganti akun: claimSyncUser mereset penanda sehingga data lokal terkirim ke akun baru', async () => {
+    await ensureSeed();
+    await claimSyncUser('user-1');
+    const first = await syncOnce(makeOpts('user-1'));
+    expect(first.pushed).toBeGreaterThan(0);
+
+    // Tanpa reset, sync ke akun lain tidak mengirim apa pun (bug yang dicegah claimSyncUser).
+    expect((await syncOnce(makeOpts('user-2'))).pushed).toBe(0);
+
+    await claimSyncUser('user-2'); // akun berganti -> reset cursor & watermark
+    expect((await syncOnce(makeOpts('user-2'))).pushed).toBe(first.pushed);
+
+    await claimSyncUser('user-2'); // akun yang sama -> tidak mereset
+    expect((await syncOnce(makeOpts('user-2'))).pushed).toBe(0);
   });
 
   it('tanpa login atau ditolak server: error jelas, data lokal tidak tersentuh', async () => {

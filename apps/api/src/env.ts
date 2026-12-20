@@ -2,6 +2,18 @@ export interface Env {
   DB: D1Database;
   /** Asal yang diizinkan CORS, dipisah koma. */
   ALLOWED_ORIGINS: string;
+
+  // --- Login Google (kosong = login dinonaktifkan, endpoint /auth menjawab 503) ---
+  GOOGLE_CLIENT_ID?: string;
+  /** RAHASIA: set lewat `wrangler secret put GOOGLE_CLIENT_SECRET`, jangan di wrangler.toml. */
+  GOOGLE_CLIENT_SECRET?: string;
+  /** URL publik API tanpa slash akhir, mis. https://api.contoh.id (dipakai sebagai redirect_uri). */
+  PUBLIC_API_URL?: string;
+  /**
+   * Daftar return_to yang diizinkan (dipisah koma), cocok persis pada skema+host+path.
+   * Mis. "https://app.contoh.id/auth/callback,id.trilinedlabs.keuangan://auth".
+   */
+  AUTH_RETURN_ALLOWLIST?: string;
 }
 
 export interface Vars {
