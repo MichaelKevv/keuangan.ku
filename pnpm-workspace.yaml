@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm 10 memblokir postinstall script secara default; izinkan hanya yang dibutuhkan.
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+  - sharp

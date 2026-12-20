@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main-prod]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # versi pnpm dibaca dari "packageManager" di package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+
+      # Anggaran performa (lihat CLAUDE.md): JS klien total <= 100 KB gzip.
+      - name: Cek ukuran bundle web
+        run: |
+          total=0
+          for f in $(find apps/app/build/_app -name '*.js'); do
+            s=$(gzip -9 -c "$f" | wc -c); total=$((total + s))
+          done
+          echo "JS klien: $((total / 1024)) KB gzip (batas 100 KB)"
+          test "$total" -le $((100 * 1024))

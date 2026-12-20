@@ -1,0 +1,33 @@
+node_modules/
+dist/
+build/
+.svelte-kit/
+.wrangler/
+.turbo/
+coverage/
+
+# env & secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+*.keystore
+*.jks
+key.properties
+
+# Android (build output; sumber proyek Android tetap di-commit)
+apps/app/android/.gradle/
+apps/app/android/build/
+apps/app/android/app/build/
+apps/app/android/local.properties
+apps/app/android/capacitor-cordova-android-plugins/
+apps/app/android/app/src/main/assets/public/
+apps/app/android/app/src/main/assets/capacitor.config.json
+apps/app/android/app/src/main/assets/capacitor.plugins.json
+apps/app/android/app/src/main/res/xml/config.xml
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+*.log

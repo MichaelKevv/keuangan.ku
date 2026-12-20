@@ -1,0 +1,47 @@
+import type { Transaction, Wallet } from '@tl/shared';
+import { monthRange } from './time';
+
+type Tx = Pick<
+  Transaction,
+  'kind' | 'amount' | 'walletId' | 'toWalletId' | 'deletedAt' | 'occurredAt'
+>;
+
+/**
+ * Saldo dompet DIHITUNG dari saldo awal + transaksi (bukan disimpan).
+ * Catatan: transfer antar mata uang berbeda belum didukung (kedua dompet harus satu mata uang).
+ */
+export function walletBalance(
+  wallet: Pick<Wallet, 'id' | 'openingBalance'>,
+  txs: readonly Tx[],
+): number {
+  let balance = wallet.openingBalance;
+  for (const t of txs) {
+    if (t.deletedAt !== null) continue;
+    if (t.kind === 'income' && t.walletId === wallet.id) balance += t.amount;
+    else if (t.kind === 'expense' && t.walletId === wallet.id) balance -= t.amount;
+    else if (t.kind === 'transfer') {
+      if (t.walletId === wallet.id) balance -= t.amount;
+      if (t.toWalletId === wallet.id) balance += t.amount;
+    }
+  }
+  return balance;
+}
+
+export interface MonthSummary {
+  income: number;
+  expense: number;
+  net: number;
+}
+
+/** Total pemasukan/pengeluaran sebuah bulan. Transfer TIDAK dihitung (agar laporan tidak berlipat). */
+export function monthSummary(txs: readonly Tx[], month: string): MonthSummary {
+  const { start, end } = monthRange(month);
+  let income = 0;
+  let expense = 0;
+  for (const t of txs) {
+    if (t.deletedAt !== null || t.occurredAt < start || t.occurredAt >= end) continue;
+    if (t.kind === 'income') income += t.amount;
+    else if (t.kind === 'expense') expense += t.amount;
+  }
+  return { income, expense, net: income - expense };
+}

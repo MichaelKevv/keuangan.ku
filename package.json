@@ -1,0 +1,27 @@
+{
+  "name": "keuangan-monorepo",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.33.2",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @tl/app dev",
+    "dev:api": "pnpm --filter @tl/api dev",
+    "build": "pnpm -r --filter \"./apps/*\" build",
+    "test": "pnpm -r test",
+    "check": "pnpm -r check",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "pnpm format:check && pnpm check",
+    "android:sync": "pnpm --filter @tl/app build && pnpm --filter @tl/app exec cap sync android",
+    "android:open": "pnpm --filter @tl/app exec cap open android"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

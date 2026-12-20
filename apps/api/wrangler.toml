@@ -1,0 +1,16 @@
+name = "keuangan-api"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# Asal yang boleh memanggil API (CORS), dipisah koma.
+# https://localhost = WebView Capacitor Android (androidScheme default https).
+# Tambahkan domain web produksi saat domain sudah ada.
+[vars]
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://localhost"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "keuangan"
+# Isi setelah menjalankan: pnpm exec wrangler d1 create keuangan
+database_id = "GANTI_DENGAN_ID_D1_ASLI"
+migrations_dir = "migrations"

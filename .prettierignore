@@ -1,0 +1,9 @@
+node_modules
+dist
+build
+.svelte-kit
+.wrangler
+pnpm-lock.yaml
+apps/app/android
+apps/api/migrations
+*.md
