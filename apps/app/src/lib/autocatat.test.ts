@@ -1,0 +1,94 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { KNOWN_SOURCES } from '@tl/core';
+import { processNotifications, type RawNotification } from './autocatat';
+import { addWallet } from './manage';
+import { db } from './db';
+import { ensureSeed } from './repo';
+
+beforeEach(async () => {
+  await Promise.all([
+    db.wallets.clear(),
+    db.categories.clear(),
+    db.transactions.clear(),
+    db.meta.clear(),
+  ]);
+  await ensureSeed();
+});
+
+const T0 = Date.parse('2026-12-20T05:00:00Z');
+const n = (over: Partial<RawNotification> = {}): RawNotification => ({
+  packageName: 'com.bca',
+  title: 'BCA mobile',
+  text: 'Pembayaran berhasil Rp25.000 ke Kopi Kenangan',
+  postedAt: T0,
+  ...over,
+});
+
+describe('processNotifications', () => {
+  it('mencatat ke dompet yang namanya memuat nama sumber, dengan kategori dari kata kunci', async () => {
+    const w = await addWallet({ name: 'BCA Tabungan', kind: 'bank', openingBalance: 0 });
+    const r = await processNotifications([n()]);
+    expect(r).toMatchObject({ recorded: 1, ignored: 0, duplicates: 0, unmatchedSources: [] });
+    const [t] = await db.transactions.toArray();
+    expect(t).toMatchObject({ kind: 'expense', amount: 25_000, walletId: w.id, occurredAt: T0 });
+    expect(t!.note).toBe('BCA: Kopi Kenangan (otomatis)');
+    const cat = await db.categories.get(t!.categoryId!);
+    expect(cat?.name).toBe('Makan & Minum');
+  });
+
+  it('tanpa dompet yang cocok: tidak mencatat, melaporkan sumbernya', async () => {
+    const r = await processNotifications([
+      n({ packageName: 'id.dana', text: 'Pembayaran berhasil Rp10.000 ke Toko A' }),
+    ]);
+    expect(r.recorded).toBe(0);
+    expect(r.unmatchedSources).toEqual(['DANA']);
+    expect(await db.transactions.count()).toBe(0);
+  });
+
+  it('OTP/promo/paket asing diabaikan', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const r = await processNotifications([
+      n({ text: 'Kode OTP 123456 untuk transaksi Rp50.000' }),
+      n({ packageName: 'com.whatsapp', text: 'Transfer masuk Rp1.000.000' }),
+    ]);
+    expect(r).toMatchObject({ recorded: 0, ignored: 2 });
+  });
+
+  it('dedupe: notifikasi kembar dalam 2 menit dicatat sekali, juga lintas pemanggilan', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const r1 = await processNotifications([n(), n({ postedAt: T0 + 5_000 })]);
+    expect(r1).toMatchObject({ recorded: 1, duplicates: 1 });
+    const r2 = await processNotifications([n({ postedAt: T0 + 60_000 })]);
+    expect(r2).toMatchObject({ recorded: 0, duplicates: 1 });
+    // pembelian yang sama 10 menit kemudian = transaksi baru yang sah
+    const r3 = await processNotifications([n({ postedAt: T0 + 10 * 60_000 })]);
+    expect(r3.recorded).toBe(1);
+    expect(await db.transactions.count()).toBe(2);
+  });
+
+  it('transfer masuk dicatat sebagai pemasukan', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([n({ text: 'Transfer masuk Rp1.500.000 dari BUDI' })]);
+    expect((await db.transactions.toArray())[0]).toMatchObject({
+      kind: 'income',
+      amount: 1_500_000,
+    });
+  });
+});
+
+describe('paritas daftar paket Kotlin/Java <-> TypeScript', () => {
+  it('NotifListenerService.ALLOWED sama dengan KNOWN_SOURCES', () => {
+    const java = readFileSync(
+      join(
+        import.meta.dirname,
+        '../../android/app/src/main/java/id/trilinedlabs/keuangan/NotifListenerService.java',
+      ),
+      'utf8',
+    );
+    const block = /ALLOWED = new HashSet<>\(Arrays\.asList\(([\s\S]*?)\)\);/.exec(java)![1]!;
+    const pkgs = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]!).sort();
+    expect(pkgs).toEqual(Object.keys(KNOWN_SOURCES).sort());
+  });
+});

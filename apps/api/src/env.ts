@@ -1,5 +1,11 @@
+/** Binding Rate Limiting Cloudflare (opsional). */
+export interface RateLimiter {
+  limit(opts: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface Env {
   DB: D1Database;
+  RATE_LIMITER?: RateLimiter;
   /** Asal yang diizinkan CORS, dipisah koma. */
   ALLOWED_ORIGINS: string;
 

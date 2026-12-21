@@ -124,3 +124,35 @@ export async function listenForLogin(
   if (launch?.url) void dispatch(launch.url);
   return () => void handle.remove();
 }
+
+interface NotificationCapturePlugin {
+  isEnabled(): Promise<{ enabled: boolean }>;
+  openSettings(): Promise<void>;
+  drain(): Promise<{ items: import('./autocatat').RawNotification[] }>;
+}
+
+async function capturePlugin() {
+  const { registerPlugin } = await import('@capacitor/core');
+  return registerPlugin<NotificationCapturePlugin>('NotificationCapture');
+}
+
+/** Auto-catat notifikasi hanya ada di APK Android; di web selalu false. */
+export async function autoCaptureEnabled(): Promise<boolean> {
+  if (!isNative()) return false;
+  return (await (await capturePlugin()).isEnabled()).enabled;
+}
+
+export async function openNotificationAccessSettings(): Promise<void> {
+  if (isNative()) await (await capturePlugin()).openSettings();
+}
+
+/** Mengambil antrean notifikasi dari native lalu mencatatnya. Dipanggil saat aplikasi dibuka. */
+export async function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult | null> {
+  if (!isNative()) return null;
+  const plugin = await capturePlugin();
+  if (!(await plugin.isEnabled()).enabled) return null;
+  const { items } = await plugin.drain();
+  if (items.length === 0) return null;
+  const { processNotifications } = await import('./autocatat');
+  return processNotifications(items);
+}

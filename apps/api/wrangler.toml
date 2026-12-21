@@ -29,3 +29,11 @@ migrations_dir = "migrations"
 # MIDTRANS_SERVER_KEY RAHASIA: `pnpm exec wrangler secret put MIDTRANS_SERVER_KEY` (lokal: .dev.vars).
 # Di dashboard Midtrans, set Payment Notification URL = "<PUBLIC_API_URL>/webhooks/midtrans".
 # MIDTRANS_ENV = "production"   # selain itu sandbox
+
+# --- Pembatas laju (Cloudflare Rate Limiting). 120 permintaan/menit per kunci (IP atau user). ---
+# Sintaks binding ini belum diuji di akun nyata: cek dokumentasi Cloudflare terbaru saat deploy.
+[[unsafe.bindings]]
+name = "RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }

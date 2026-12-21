@@ -87,6 +87,14 @@
     void ensureSeed()
       .then(() => import('#lib/recurring'))
       .then((m) => m.runDueRecurring());
+    // Android: catat notifikasi bank/e-wallet yang menumpuk saat aplikasi tertutup.
+    if (
+      (
+        globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }
+      ).Capacitor?.isNativePlatform?.()
+    ) {
+      void import('#lib/native').then((m) => m.runAutoCapture());
+    }
   });
 
   const title = (t: Transaction) =>

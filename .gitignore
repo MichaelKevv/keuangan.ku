@@ -31,3 +31,7 @@ apps/app/android/app/src/main/res/xml/config.xml
 Thumbs.db
 .idea/
 *.log
+
+# Playwright
+apps/app/test-results/
+apps/app/playwright-report/
