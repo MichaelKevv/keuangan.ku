@@ -124,6 +124,42 @@ describe('sync klien <-> API (end-to-end, SQLite asli)', () => {
     expect(byId(await db.transactions.toArray())).toEqual(byId(before.transactions));
   });
 
+  it('jadwal berulang: dua perangkat membuat transaksi sendiri-sendiri, setelah sync tetap satu', async () => {
+    const { addRecurring, runDueRecurring } = await import('./recurring');
+    await ensureSeed();
+    const wallet = (await db.wallets.toArray())[0]!;
+    const income = (await db.categories.toArray()).find((c) => c.name === 'Gaji')!;
+    await addRecurring({
+      name: 'Gaji',
+      kind: 'income',
+      amount: 5_000_000,
+      walletId: wallet.id,
+      categoryId: income.id,
+      note: '',
+      dayOfMonth: 25,
+      startMonth: '2026-11',
+      autoPost: true,
+    });
+    const now = Date.parse('2026-12-26T08:00:00+07:00');
+    await syncOnce(makeOpts('user-1')); // A mengirim jadwal + dompet + kategori (belum ada transaksi)
+    expect(await runDueRecurring(now)).toBe(2); // A offline membuat Nov + Des
+
+    // Perangkat B menarik jadwal dari server dan membuat transaksi yang sama secara mandiri.
+    const aTxs = await db.transactions.toArray();
+    await resetLocal();
+    await syncOnce(makeOpts('user-1'));
+    expect(await db.recurrings.count()).toBe(1);
+    expect(await runDueRecurring(now)).toBe(2);
+    const bTxs = await db.transactions.toArray();
+    expect(bTxs.map((t) => t.id).sort()).toEqual(aTxs.map((t) => t.id).sort()); // id deterministik
+
+    // B lalu A sinkron: server menyimpan satu salinan per bulan.
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    await syncOnce(makeOpts('user-1'));
+    expect(await db.transactions.count()).toBe(2);
+  });
+
   it('sync kedua tanpa perubahan tidak mengirim apa-apa (watermark bekerja)', async () => {
     await ensureSeed();
     await syncOnce(makeOpts('user-1'));

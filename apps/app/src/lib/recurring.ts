@@ -1,0 +1,152 @@
+import { autoMonths, occurrenceId, occurrenceTime, uuidv7 } from '@tl/core';
+import { recurringSchema, transactionSchema, type Recurring } from '@tl/shared';
+import { db } from './db';
+
+type Input = Pick<
+  Recurring,
+  | 'name'
+  | 'kind'
+  | 'amount'
+  | 'walletId'
+  | 'categoryId'
+  | 'note'
+  | 'dayOfMonth'
+  | 'startMonth'
+  | 'autoPost'
+>;
+
+/** Pastikan dompet/kategori ada dan cocok; kembalikan dompet. */
+async function validateRefs(r: Pick<Recurring, 'walletId' | 'categoryId' | 'kind'>) {
+  const wallet = await db.wallets.get(r.walletId);
+  if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  if (r.categoryId) {
+    const cat = await db.categories.get(r.categoryId);
+    if (!cat || cat.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
+    if (cat.kind !== r.kind) throw new Error('Jenis kategori tidak sesuai');
+  }
+  return wallet;
+}
+
+export async function addRecurring(input: Input): Promise<Recurring> {
+  await validateRefs(input);
+  const now = Date.now();
+  const r = recurringSchema.parse({
+    ...input,
+    id: uuidv7(now),
+    archived: false,
+    updatedAt: now,
+    deletedAt: null,
+  });
+  await db.recurrings.add(r);
+  return r;
+}
+
+export async function updateRecurring(
+  id: string,
+  patch: Partial<Input> & { archived?: boolean },
+): Promise<Recurring> {
+  const existing = await db.recurrings.get(id);
+  if (!existing || existing.deletedAt !== null) throw new Error('Jadwal tidak ditemukan');
+  const next = recurringSchema.parse({
+    ...existing,
+    ...patch,
+    updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+  });
+  await validateRefs(next);
+  await db.recurrings.put(next);
+  return next;
+}
+
+/** Soft delete jadwal. Transaksi yang sudah terbentuk tetap ada. */
+export async function deleteRecurring(id: string): Promise<void> {
+  const now = Date.now();
+  await db.recurrings.update(id, { deletedAt: now, updatedAt: now });
+}
+
+const noteOf = (item: Pick<Recurring, 'name' | 'note'>) =>
+  item.note ? `${item.name} · ${item.note}`.slice(0, 500) : item.name;
+
+/**
+ * Membuat transaksi otomatis untuk jadwal autoPost yang sudah jatuh tempo. Aman dipanggil
+ * berulang dan dari banyak perangkat: id transaksi deterministik, dan transaksi yang pernah ada
+ * (termasuk yang sengaja dihapus pengguna) tidak dibuat ulang. Mengembalikan jumlah yang dibuat.
+ */
+export async function runDueRecurring(now = Date.now()): Promise<number> {
+  let created = 0;
+  await db.transaction(
+    'rw',
+    db.recurrings,
+    db.transactions,
+    db.wallets,
+    db.categories,
+    async () => {
+      const items = await db.recurrings.filter((r) => r.deletedAt === null && r.autoPost).toArray();
+      for (const item of items) {
+        const wallet = await db.wallets.get(item.walletId);
+        if (!wallet || wallet.deletedAt !== null) continue; // dompet hilang: lewati, jangan menebak
+        const cat = item.categoryId ? await db.categories.get(item.categoryId) : undefined;
+        const categoryId = cat && cat.deletedAt === null && cat.kind === item.kind ? cat.id : null;
+        for (const month of autoMonths(item, now)) {
+          const id = occurrenceId(item.id, month);
+          if (await db.transactions.get(id)) continue;
+          await db.transactions.add(
+            transactionSchema.parse({
+              id,
+              kind: item.kind,
+              amount: item.amount,
+              currency: wallet.currency,
+              walletId: item.walletId,
+              toWalletId: null,
+              categoryId,
+              note: noteOf(item),
+              occurredAt: occurrenceTime(month, item.dayOfMonth),
+              updatedAt: now,
+              deletedAt: null,
+            }),
+          );
+          created++;
+        }
+      }
+    },
+  );
+  return created;
+}
+
+/** Tandai tagihan bulan `month` sudah/belum dibayar (membuat atau menghapus transaksinya). */
+export async function setBillPaid(
+  item: Recurring,
+  month: string,
+  paid: boolean,
+  now = Date.now(),
+): Promise<void> {
+  const id = occurrenceId(item.id, month);
+  await db.transaction('rw', db.transactions, db.wallets, db.categories, async () => {
+    const existing = await db.transactions.get(id);
+    const updatedAt = Math.max(now, (existing?.updatedAt ?? 0) + 1);
+    if (!paid) {
+      if (existing && existing.deletedAt === null) {
+        await db.transactions.update(id, { deletedAt: updatedAt, updatedAt });
+      }
+      return;
+    }
+    if (existing && existing.deletedAt === null) return; // sudah dibayar
+    const wallet = await db.wallets.get(item.walletId);
+    if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+    const cat = item.categoryId ? await db.categories.get(item.categoryId) : undefined;
+    await db.transactions.put(
+      transactionSchema.parse({
+        id,
+        kind: item.kind,
+        amount: item.amount,
+        currency: wallet.currency,
+        walletId: item.walletId,
+        toWalletId: null,
+        categoryId: cat && cat.deletedAt === null && cat.kind === item.kind ? cat.id : null,
+        note: noteOf(item),
+        occurredAt: now,
+        updatedAt,
+        deletedAt: null,
+      }),
+    );
+  });
+}

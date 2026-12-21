@@ -93,12 +93,37 @@ export const budgetSchema = z.object({
 });
 export type Budget = z.infer<typeof budgetSchema>;
 
+/**
+ * Jadwal berulang bulanan: gaji/cicilan (autoPost: transaksi dibuat otomatis) atau tagihan
+ * (autoPost=false: muncul sebagai pengingat, pengguna menandai "sudah bayar").
+ * Transaksi hasilnya memakai id deterministik (lihat core/recurring.ts) agar dua perangkat yang
+ * membuatnya tidak menggandakan transaksi setelah sync.
+ */
+export const recurringSchema = z.object({
+  ...syncFields,
+  name: z.string().trim().min(1).max(60),
+  kind: z.enum(['income', 'expense']),
+  amount: moneyInt.positive(),
+  walletId: z.string().uuid(),
+  categoryId: z.string().uuid().nullable(),
+  note: z.string().max(500),
+  /** Tanggal jatuh tempo; bulan yang lebih pendek memakai hari terakhirnya. */
+  dayOfMonth: z.number().int().min(1).max(31),
+  /** Bulan pertama berlaku, format YYYY-MM. */
+  startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  autoPost: z.boolean(),
+  /** true = dihentikan (riwayat transaksinya tetap). */
+  archived: z.boolean(),
+});
+export type Recurring = z.infer<typeof recurringSchema>;
+
 /** Registry entitas yang disinkronkan: tambah entitas baru di sini, sync ikut otomatis. */
 export const entitySchemas = {
   wallet: walletSchema,
   category: categorySchema,
   transaction: transactionSchema,
   budget: budgetSchema,
+  recurring: recurringSchema,
 } as const;
 export type EntityName = keyof typeof entitySchemas;
 export const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];

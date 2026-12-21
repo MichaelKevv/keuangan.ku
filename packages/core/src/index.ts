@@ -7,3 +7,4 @@ export * from './lww';
 export * from './report';
 export * from './feed';
 export * from './quick';
+export * from './recurring';

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatRupiah, parseAmount, walletBalance } from '@tl/core';
+  import { billsForMonth, formatRupiah, monthOf, parseAmount, walletBalance } from '@tl/core';
   import type { Wallet } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -11,6 +11,13 @@
     [],
   );
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
+
+  const recurrings = live(() => db.recurrings.filter((r) => r.deletedAt === null).toArray(), []);
+  const unpaidBills = $derived(
+    billsForMonth(recurrings.current, txs.current, monthOf(Date.now()), Date.now()).filter(
+      (b) => !b.paid,
+    ).length,
+  );
 
   const KINDS: { value: Wallet['kind']; label: string }[] = [
     { value: 'cash', label: 'Tunai' },
@@ -268,6 +275,16 @@
       <button class="min-h-12 rounded-xl bg-emerald-600 font-semibold text-white">Transfer</button>
     </form>
   {/if}
+
+  <a
+    href="/recurring"
+    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
+  >
+    <span class="font-medium">Tagihan & berulang</span>
+    <span class="text-sm {unpaidBills ? 'font-semibold text-rose-600' : 'text-slate-500'}">
+      {unpaidBills ? `${unpaidBills} belum dibayar` : 'Kelola'} ›
+    </span>
+  </a>
 
   {#if archived.length}
     <section class="flex flex-col gap-2" aria-label="Dompet diarsipkan">

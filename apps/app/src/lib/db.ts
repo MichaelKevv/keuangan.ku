@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Budget, Category, EntityName, Transaction, Wallet } from '@tl/shared';
+import type { Budget, Category, EntityName, Recurring, Transaction, Wallet } from '@tl/shared';
 
 export interface Meta {
   key: string;
@@ -16,6 +16,7 @@ export class AppDB extends Dexie {
   categories!: EntityTable<Category, 'id'>;
   transactions!: EntityTable<Transaction, 'id'>;
   budgets!: EntityTable<Budget, 'id'>;
+  recurrings!: EntityTable<Recurring, 'id'>;
   meta!: EntityTable<Meta, 'key'>;
 
   constructor() {
@@ -28,15 +29,20 @@ export class AppDB extends Dexie {
       budgets: 'id, month, updatedAt',
       meta: 'key',
     });
+    this.version(2).stores({ recurrings: 'id, updatedAt' });
   }
 }
 
 export const db = new AppDB();
 
 /** Pemetaan nama entitas protokol sync -> tabel lokal. */
-export const TABLE_OF: Record<EntityName, 'wallets' | 'categories' | 'transactions' | 'budgets'> = {
+export const TABLE_OF: Record<
+  EntityName,
+  'wallets' | 'categories' | 'transactions' | 'budgets' | 'recurrings'
+> = {
   wallet: 'wallets',
   category: 'categories',
   transaction: 'transactions',
   budget: 'budgets',
+  recurring: 'recurrings',
 };

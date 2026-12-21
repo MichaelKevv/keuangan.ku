@@ -92,11 +92,7 @@ export async function syncOnce(opts: SyncOptions): Promise<{ pushed: number; pul
     const page = (await res.json()) as PullResponse;
     await db.transaction(
       'rw',
-      db.wallets,
-      db.categories,
-      db.transactions,
-      db.budgets,
-      db.meta,
+      [db.wallets, db.categories, db.transactions, db.budgets, db.recurrings, db.meta],
       async () => {
         for (const change of page.changes) {
           let parsed;

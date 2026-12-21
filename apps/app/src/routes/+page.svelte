@@ -18,6 +18,7 @@
   } from '@tl/core';
   import { db } from '#lib/db';
   import { addTransaction, ensureSeed, softDelete } from '#lib/repo';
+  import { runDueRecurring } from '#lib/recurring';
   import { live } from '#lib/live.svelte';
   import AccountBar from '#lib/components/AccountBar.svelte';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
@@ -77,7 +78,8 @@
   const catOf = (id: string | null) => (id ? categoryMap.get(id) : undefined);
 
   onMount(() => {
-    ensureSeed();
+    // Seed dulu, lalu buat transaksi otomatis (gaji/cicilan) yang sudah jatuh tempo.
+    void ensureSeed().then(() => runDueRecurring());
   });
 
   async function submit(e: SubmitEvent) {
