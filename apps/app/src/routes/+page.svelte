@@ -11,6 +11,7 @@
     monthOf,
     monthSummary,
     parseAmount,
+    parseQuickEntry,
     safeToSpend,
     walletBalance,
     type FeedFilter,
@@ -102,6 +103,52 @@
     note = '';
   }
 
+  // Input teks cepat ("bensin 20rb bca"): dibaca di perangkat, dengan pratinjau sebelum disimpan.
+  let quickText = $state('');
+  let quickError = $state('');
+  const quick = $derived.by(() => {
+    const p = parseQuickEntry(
+      quickText,
+      wallets.current,
+      categories.current.filter((c) => !c.archived),
+    );
+    if (!p) return null;
+    const fallback =
+      p.kind === 'transfer'
+        ? null
+        : (categories.current.find(
+            (c) => c.kind === p.kind && c.name === 'Lainnya' && !c.archived,
+          ) ?? null);
+    return {
+      ...p,
+      walletId: p.walletId ?? activeWalletId,
+      categoryId: p.categoryId ?? fallback?.id ?? null,
+    };
+  });
+  const KIND_LABEL = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer' } as const;
+
+  async function submitQuick(e: SubmitEvent) {
+    e.preventDefault();
+    if (!quick) {
+      quickError = 'Tulis nominalnya, mis. "bensin 20rb bca".';
+      return;
+    }
+    try {
+      await addTransaction({
+        kind: quick.kind,
+        amount: quick.amount,
+        walletId: quick.walletId,
+        toWalletId: quick.toWalletId,
+        categoryId: quick.categoryId,
+        note: quick.note,
+      });
+      quickText = '';
+      quickError = '';
+    } catch (err) {
+      quickError = err instanceof Error ? err.message : 'Terjadi kesalahan';
+    }
+  }
+
   const title = (t: Transaction) =>
     t.kind === 'transfer'
       ? `Transfer · ${walletName.get(t.walletId) ?? '?'} → ${walletName.get(t.toWalletId ?? '') ?? '?'}`
@@ -149,6 +196,38 @@
       </p>
     {/if}
   </section>
+
+  <form onsubmit={submitQuick} class="flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-sm">
+    <label class="flex flex-col gap-1 text-sm">
+      Catat cepat
+      <div class="flex gap-2">
+        <input
+          class="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3"
+          placeholder="bensin 20rb bca"
+          autocomplete="off"
+          enterkeyhint="done"
+          bind:value={quickText}
+        />
+        <button class="min-h-11 rounded-lg bg-emerald-600 px-4 font-semibold text-white">
+          Catat
+        </button>
+      </div>
+    </label>
+    {#if quick}
+      <p class="text-xs text-slate-600" aria-live="polite">
+        {KIND_LABEL[quick.kind]} <strong>{formatRupiah(quick.amount)}</strong>
+        {#if quick.kind === 'transfer'}
+          · {walletName.get(quick.walletId ?? '')} → {walletName.get(quick.toWalletId ?? '')}
+        {:else}
+          · {catOf(quick.categoryId)?.name ?? 'Tanpa kategori'} · {walletName.get(
+            quick.walletId ?? '',
+          )}
+        {/if}
+        {quick.note ? `· "${quick.note}"` : ''}
+      </p>
+    {/if}
+    {#if quickError}<p class="text-sm text-rose-600" role="alert">{quickError}</p>{/if}
+  </form>
 
   <form onsubmit={submit} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
     <div class="grid grid-cols-2 gap-2" role="group" aria-label="Jenis transaksi">

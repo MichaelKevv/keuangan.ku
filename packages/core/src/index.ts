@@ -6,3 +6,4 @@ export * from './budget';
 export * from './lww';
 export * from './report';
 export * from './feed';
+export * from './quick';

@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { parseQuickEntry } from './quick';
+
+const wallets = [
+  { id: 'w-tunai', name: 'Tunai' },
+  { id: 'w-bca', name: 'BCA' },
+  { id: 'w-tbca', name: 'Tabungan BCA' },
+  { id: 'w-gopay', name: 'GoPay' },
+];
+const categories = [
+  { id: 'c-makan', name: 'Makan & Minum', kind: 'expense' as const },
+  { id: 'c-trans', name: 'Transport', kind: 'expense' as const },
+  { id: 'c-belanja', name: 'Belanja', kind: 'expense' as const },
+  { id: 'c-pulsa', name: 'Pulsa & Internet', kind: 'expense' as const },
+  { id: 'c-tagihan', name: 'Tagihan', kind: 'expense' as const },
+  { id: 'c-arisan', name: 'Arisan', kind: 'expense' as const },
+  { id: 'c-lain-e', name: 'Lainnya', kind: 'expense' as const },
+  { id: 'c-gaji', name: 'Gaji', kind: 'income' as const },
+  { id: 'c-bonus', name: 'Bonus', kind: 'income' as const },
+  { id: 'c-lain-i', name: 'Lainnya', kind: 'income' as const },
+];
+const parse = (t: string) => parseQuickEntry(t, wallets, categories);
+
+describe('parseQuickEntry', () => {
+  it('contoh utama: kategori dari kata kunci, dompet dari nama, sisa jadi catatan', () => {
+    expect(parse('bensin 20rb bca')).toEqual({
+      amount: 20_000,
+      kind: 'expense',
+      walletId: 'w-bca',
+      toWalletId: null,
+      categoryId: 'c-trans',
+      note: 'bensin',
+    });
+  });
+
+  it('urutan bebas dan huruf besar/kecil tidak berpengaruh', () => {
+    const r = parse('BCA Parkir 2.000');
+    expect(r).toMatchObject({
+      amount: 2000,
+      walletId: 'w-bca',
+      categoryId: 'c-trans',
+      note: 'Parkir',
+    });
+  });
+
+  it('nominal: rb/ribu/k/jt/juta, pecahan, "Rp", dan sufiks terpisah', () => {
+    expect(parse('kopi 15k')!.amount).toBe(15_000);
+    expect(parse('kopi 1,5jt')!.amount).toBe(1_500_000);
+    expect(parse('kopi Rp20.000')!.amount).toBe(20_000);
+    expect(parse('kopi 20 rb')!.amount).toBe(20_000);
+    expect(parse('kopi 2 juta')!.amount).toBe(2_000_000);
+  });
+
+  it('angka kecil tanpa sufiks bukan nominal bila ada nominal lain', () => {
+    const r = parse('beli 2 galon 40rb');
+    expect(r).toMatchObject({ amount: 40_000, categoryId: 'c-belanja', note: 'beli 2 galon' });
+  });
+
+  it('angka kecil sendirian tetap dipakai sebagai nominal', () => {
+    expect(parse('permen 500')!.amount).toBe(500);
+    expect(parse('permen 5')!.amount).toBe(5);
+  });
+
+  it('tanpa nominal atau teks kosong = null', () => {
+    expect(parse('bensin')).toBeNull();
+    expect(parse('   ')).toBeNull();
+    expect(parse('')).toBeNull();
+    expect(parse('0 rb')).toBeNull();
+  });
+
+  it('nama dompet multi-kata menang atas yang lebih pendek', () => {
+    expect(parse('nabung 500rb tabungan bca')!.walletId).toBe('w-tbca');
+    expect(parse('nabung 500rb bca')!.walletId).toBe('w-bca');
+  });
+
+  it('dompet tidak disebut = null (UI memakai pilihan pengguna)', () => {
+    expect(parse('makan siang 25rb')).toMatchObject({ walletId: null, categoryId: 'c-makan' });
+  });
+
+  it('kata kunci multi-kata dan kategori buatan pengguna lewat namanya', () => {
+    expect(parse('paket data 50rb')!.categoryId).toBe('c-pulsa');
+    expect(parse('arisan rt 100rb')).toMatchObject({ categoryId: 'c-arisan', kind: 'expense' });
+  });
+
+  it('pemasukan: kata penanda mengubah jenis dan kategori', () => {
+    expect(parse('gaji 5jt bca')).toMatchObject({
+      kind: 'income',
+      categoryId: 'c-gaji',
+      walletId: 'w-bca',
+      amount: 5_000_000,
+    });
+    expect(parse('thr 1jt')).toMatchObject({ kind: 'income', categoryId: 'c-bonus' });
+  });
+
+  it('kata penanda pemasukan tanpa kategori cocok tetap pemasukan', () => {
+    expect(parse('cashback 10rb')).toMatchObject({ kind: 'income', categoryId: null });
+  });
+
+  it('tidak ada yang cocok: pengeluaran tanpa kategori, seluruh teks jadi catatan', () => {
+    expect(parse('xyz 10rb')).toMatchObject({ kind: 'expense', categoryId: null, note: 'xyz' });
+  });
+
+  it('transfer: dua dompet + kata transfer', () => {
+    expect(parse('transfer 100rb bca ke tunai')).toEqual({
+      amount: 100_000,
+      kind: 'transfer',
+      walletId: 'w-bca',
+      toWalletId: 'w-tunai',
+      categoryId: null,
+      note: '',
+    });
+    expect(parse('tf 50rb dari tunai ke gopay')).toMatchObject({
+      walletId: 'w-tunai',
+      toWalletId: 'w-gopay',
+    });
+  });
+
+  it('transfer ditulis terbalik: "ke Y dari X"', () => {
+    expect(parse('transfer 100rb ke gopay dari bca')).toMatchObject({
+      walletId: 'w-bca',
+      toWalletId: 'w-gopay',
+    });
+  });
+
+  it('kata "transfer" dengan hanya satu dompet = pengeluaran biasa', () => {
+    const r = parse('transfer 100rb bca');
+    expect(r).toMatchObject({ kind: 'expense', walletId: 'w-bca' });
+    expect(r!.note).toBe('transfer');
+  });
+
+  it('nominal tidak dianggap bagian nama dompet/kategori', () => {
+    expect(parse('bca 20rb')).toMatchObject({ amount: 20_000, walletId: 'w-bca', note: '' });
+  });
+
+  it('tidak crash pada karakter aneh', () => {
+    expect(parse('!!! 20rb ???')).toMatchObject({ amount: 20_000 });
+    expect(parse('😀 20rb')).toMatchObject({ amount: 20_000 });
+  });
+});

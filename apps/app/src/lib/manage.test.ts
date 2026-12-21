@@ -259,3 +259,28 @@ describe('ubah transaksi', () => {
     expect(u).toMatchObject({ kind: 'transfer', categoryId: null, toWalletId: bca.id });
   });
 });
+
+describe('catat cepat -> repo', () => {
+  it('hasil parseQuickEntry langsung diterima addTransaction (kategori bawaan hasil seed)', async () => {
+    const { parseQuickEntry } = await import('@tl/core');
+    const tunai = await firstWallet();
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const wallets = await db.wallets.toArray();
+    const cats = await db.categories.toArray();
+
+    const e = parseQuickEntry('bensin 20rb bca', wallets, cats)!;
+    expect(e.walletId).toBe(bca.id);
+    const t = await addTransaction({ ...e, walletId: e.walletId! });
+    expect(t).toMatchObject({ kind: 'expense', amount: 20_000, note: 'bensin', walletId: bca.id });
+    expect((await db.categories.get(t.categoryId!))!.name).toBe('Transport');
+
+    const g = parseQuickEntry('gaji 5jt', wallets, cats)!;
+    const income = await addTransaction({ ...g, walletId: tunai.id });
+    expect(income.kind).toBe('income');
+    expect((await db.categories.get(income.categoryId!))!.name).toBe('Gaji');
+
+    const x = parseQuickEntry('tf 100rb tunai ke bca', wallets, cats)!;
+    const tr = await addTransaction({ ...x, walletId: x.walletId! });
+    expect(tr).toMatchObject({ kind: 'transfer', walletId: tunai.id, toWalletId: bca.id });
+  });
+});
