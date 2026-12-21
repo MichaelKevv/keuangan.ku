@@ -1,45 +1,63 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { BRAND } from '@tl/shared';
+  import type { Transaction } from '@tl/shared';
   import {
+    dayLabel,
+    expenseOnDay,
     formatRupiah,
+    groupByDay,
+    monthFeed,
     monthOf,
     monthSummary,
     parseAmount,
     safeToSpend,
     walletBalance,
+    type FeedFilter,
   } from '@tl/core';
   import { db } from '#lib/db';
   import { addTransaction, ensureSeed, softDelete } from '#lib/repo';
   import { live } from '#lib/live.svelte';
   import AccountBar from '#lib/components/AccountBar.svelte';
+  import MonthPicker from '#lib/components/MonthPicker.svelte';
+  import TransactionEditor from '#lib/components/TransactionEditor.svelte';
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
     [],
   );
+  const allWallets = live(() => db.wallets.filter((w) => w.deletedAt === null).toArray(), []);
   const categories = live(() => db.categories.filter((c) => c.deletedAt === null).toArray(), []);
-  const txs = live(
-    () =>
-      db.transactions
-        .orderBy('occurredAt')
-        .reverse()
-        .filter((t) => t.deletedAt === null)
-        .toArray(),
-    [],
-  );
+  const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
   const budgets = live(() => db.budgets.filter((b) => b.deletedAt === null).toArray(), []);
 
   const now = Date.now();
-  const month = monthOf(now);
+  const currentMonth = monthOf(now);
+  let month = $state(currentMonth);
+  let filter = $state<FeedFilter>('all');
+  let editingId = $state<string | null>(null);
+
+  const FILTERS: { value: FeedFilter; label: string }[] = [
+    { value: 'all', label: 'Semua' },
+    { value: 'expense', label: 'Keluar' },
+    { value: 'income', label: 'Masuk' },
+    { value: 'transfer', label: 'Transfer' },
+  ];
+
   const summary = $derived(monthSummary(txs.current, month));
+  const todaySpend = $derived(expenseOnDay(txs.current, now));
   const totalBalance = $derived(
     wallets.current.reduce((sum, w) => sum + walletBalance(w, txs.current), 0),
   );
+  const groups = $derived(groupByDay(monthFeed(txs.current, month, filter)));
   const monthBudget = $derived(
-    budgets.current.find((b) => b.month === month && b.categoryId === null),
+    budgets.current.find((b) => b.month === currentMonth && b.categoryId === null),
   );
-  const safe = $derived(monthBudget ? safeToSpend(monthBudget.limit, summary.expense, now) : null);
+  const safe = $derived(
+    monthBudget
+      ? safeToSpend(monthBudget.limit, monthSummary(txs.current, currentMonth).expense, now)
+      : null,
+  );
 
   let kind = $state<'expense' | 'income'>('expense');
   let amountText = $state('');
@@ -53,8 +71,9 @@
   const activeCategoryId = $derived(
     kindCategories.some((c) => c.id === categoryId) ? categoryId : (kindCategories[0]?.id ?? ''),
   );
-  const categoryName = $derived(new Map(categories.current.map((c) => [c.id, c])));
-  const catOf = (id: string | null) => (id ? categoryName.get(id) : undefined);
+  const categoryMap = $derived(new Map(categories.current.map((c) => [c.id, c])));
+  const walletName = $derived(new Map(allWallets.current.map((w) => [w.id, w.name])));
+  const catOf = (id: string | null) => (id ? categoryMap.get(id) : undefined);
 
   onMount(() => {
     ensureSeed();
@@ -83,7 +102,12 @@
     note = '';
   }
 
-  const dateFmt = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' });
+  const title = (t: Transaction) =>
+    t.kind === 'transfer'
+      ? `Transfer · ${walletName.get(t.walletId) ?? '?'} → ${walletName.get(t.toWalletId ?? '') ?? '?'}`
+      : (catOf(t.categoryId)?.name ?? 'Tanpa kategori');
+  const sign = (t: Transaction) => (t.kind === 'income' ? '+' : t.kind === 'expense' ? '-' : '');
+  const net = (n: number) => `${n < 0 ? '-' : n > 0 ? '+' : ''}${formatRupiah(Math.abs(n))}`;
 </script>
 
 <svelte:head>
@@ -91,24 +115,27 @@
 </svelte:head>
 
 <main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <header class="flex items-baseline justify-between">
-    <h1 class="text-xl font-bold">{BRAND.name}</h1>
-    <span class="text-sm text-slate-500">{month}</span>
-  </header>
+  <h1 class="text-xl font-bold">{BRAND.name}</h1>
+
+  <MonthPicker bind:month />
 
   <AccountBar />
 
   <section class="rounded-2xl bg-emerald-600 p-4 text-white shadow-sm" aria-label="Ringkasan">
-    <p class="text-sm opacity-80">Total saldo</p>
-    <p class="text-3xl font-bold">{formatRupiah(totalBalance)}</p>
+    <p class="text-sm opacity-80">Pengeluaran bulan ini</p>
+    <p class="text-3xl font-bold">{formatRupiah(summary.expense)}</p>
     <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
       <div>
         <dt class="opacity-80">Pemasukan</dt>
         <dd class="font-semibold">{formatRupiah(summary.income)}</dd>
       </div>
       <div>
-        <dt class="opacity-80">Pengeluaran</dt>
-        <dd class="font-semibold">{formatRupiah(summary.expense)}</dd>
+        <dt class="opacity-80">Hari ini</dt>
+        <dd class="font-semibold">{formatRupiah(todaySpend)}</dd>
+      </div>
+      <div class="col-span-2">
+        <dt class="opacity-80">Total saldo</dt>
+        <dd class="font-semibold">{formatRupiah(totalBalance)}</dd>
       </div>
     </dl>
     {#if safe}
@@ -203,33 +230,75 @@
     </button>
   </form>
 
-  <section aria-label="Transaksi terbaru" class="flex flex-col gap-2">
-    <h2 class="font-semibold">Transaksi terbaru</h2>
-    {#each txs.current.slice(0, 50) as t (t.id)}
-      <article class="flex items-center gap-3 rounded-xl bg-white p-3 shadow-sm">
-        <span class="text-2xl" aria-hidden="true">{catOf(t.categoryId)?.icon ?? '↔️'}</span>
-        <div class="min-w-0 flex-1">
-          <p class="truncate font-medium">
-            {catOf(t.categoryId)?.name ?? (t.kind === 'transfer' ? 'Transfer' : 'Tanpa kategori')}
-          </p>
-          <p class="truncate text-xs text-slate-500">
-            {dateFmt.format(t.occurredAt)}{t.note ? ` · ${t.note}` : ''}
-          </p>
-        </div>
-        <p class="font-semibold {t.kind === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
-          {t.kind === 'income' ? '+' : t.kind === 'expense' ? '-' : ''}{formatRupiah(t.amount)}
-        </p>
-        <button
-          class="min-h-11 min-w-11 rounded-lg text-slate-400"
-          aria-label="Hapus transaksi"
-          onclick={() => softDelete('transaction', t.id)}
-        >
-          ✕
-        </button>
-      </article>
+  <div class="grid grid-cols-4 gap-1" role="group" aria-label="Filter jenis transaksi">
+    {#each FILTERS as f (f.value)}
+      <button
+        class="min-h-11 rounded-lg text-sm font-medium {filter === f.value
+          ? 'bg-slate-900 text-white'
+          : 'bg-white text-slate-600'}"
+        aria-pressed={filter === f.value}
+        onclick={() => (filter = f.value)}
+      >
+        {f.label}
+      </button>
+    {/each}
+  </div>
+
+  <section aria-label="Daftar transaksi" class="flex flex-col gap-4">
+    {#each groups as g (g.day)}
+      <div class="flex flex-col gap-2">
+        <h2 class="flex justify-between px-1 text-sm font-semibold text-slate-600">
+          <span>{dayLabel(g.day, now)}</span>
+          <span class={g.net < 0 ? 'text-rose-600' : g.net > 0 ? 'text-emerald-600' : ''}>
+            {net(g.net)}
+          </span>
+        </h2>
+        {#each g.items as t (t.id)}
+          {#if editingId === t.id}
+            <TransactionEditor
+              tx={t}
+              wallets={allWallets.current.filter((w) => !w.archived || w.id === t.walletId)}
+              categories={categories.current}
+              onclose={() => (editingId = null)}
+            />
+          {:else}
+            <article class="flex items-center gap-1 rounded-xl bg-white p-1 shadow-sm">
+              <button
+                class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left"
+                aria-label="Ubah transaksi {title(t)}"
+                onclick={() => (editingId = t.id)}
+              >
+                <span class="text-2xl" aria-hidden="true">{catOf(t.categoryId)?.icon ?? '↔️'}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-medium">{title(t)}</span>
+                  <span class="block truncate text-xs text-slate-500">
+                    {walletName.get(t.walletId) ?? ''}{t.note ? ` · ${t.note}` : ''}
+                  </span>
+                </span>
+                <span
+                  class="font-semibold {t.kind === 'income'
+                    ? 'text-emerald-600'
+                    : t.kind === 'expense'
+                      ? 'text-rose-600'
+                      : 'text-slate-600'}"
+                >
+                  {sign(t)}{formatRupiah(t.amount)}
+                </span>
+              </button>
+              <button
+                class="min-h-11 min-w-11 rounded-lg text-slate-400"
+                aria-label="Hapus transaksi {title(t)}"
+                onclick={() => softDelete('transaction', t.id)}
+              >
+                ✕
+              </button>
+            </article>
+          {/if}
+        {/each}
+      </div>
     {:else}
       <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">
-        Belum ada transaksi. Catat yang pertama di atas.
+        Tidak ada transaksi untuk bulan dan filter ini.
       </p>
     {/each}
   </section>

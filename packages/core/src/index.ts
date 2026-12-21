@@ -5,3 +5,4 @@ export * from './balance';
 export * from './budget';
 export * from './lww';
 export * from './report';
+export * from './feed';

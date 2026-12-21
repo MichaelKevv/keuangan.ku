@@ -19,7 +19,8 @@ export interface TransactionDraft {
   occurredAt?: number;
 }
 
-export async function addTransaction(draft: TransactionDraft): Promise<Transaction> {
+/** Validasi referensi (dompet/kategori) sebelum menyimpan; mengembalikan dompet asal. */
+async function validateDraft(draft: TransactionDraft): Promise<Wallet> {
   const wallet = await db.wallets.get(draft.walletId);
   if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
   if (draft.kind === 'transfer') {
@@ -33,6 +34,11 @@ export async function addTransaction(draft: TransactionDraft): Promise<Transacti
     if (!cat || cat.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
     if (cat.kind !== draft.kind) throw new Error('Jenis kategori tidak sesuai dengan transaksi');
   }
+  return wallet;
+}
+
+export async function addTransaction(draft: TransactionDraft): Promise<Transaction> {
+  const wallet = await validateDraft(draft);
   const now = Date.now();
   const tx = transactionSchema.parse({
     id: uuidv7(now),
@@ -48,6 +54,27 @@ export async function addTransaction(draft: TransactionDraft): Promise<Transacti
     deletedAt: null,
   });
   await db.transactions.add(tx);
+  return tx;
+}
+
+/** Ubah transaksi yang ada (semua field kecuali id). Divalidasi ulang seperti transaksi baru. */
+export async function updateTransaction(id: string, draft: TransactionDraft): Promise<Transaction> {
+  const existing = await db.transactions.get(id);
+  if (!existing || existing.deletedAt !== null) throw new Error('Transaksi tidak ditemukan');
+  const wallet = await validateDraft(draft);
+  const tx = transactionSchema.parse({
+    ...existing,
+    kind: draft.kind,
+    amount: draft.amount,
+    currency: wallet.currency,
+    walletId: draft.walletId,
+    toWalletId: draft.kind === 'transfer' ? (draft.toWalletId ?? null) : null,
+    categoryId: draft.kind === 'transfer' ? null : (draft.categoryId ?? null),
+    note: (draft.note ?? '').trim(),
+    occurredAt: draft.occurredAt ?? existing.occurredAt,
+    updatedAt: Math.max(Date.now(), existing.updatedAt + 1), // LWW: harus lebih baru dari versi lama
+  });
+  await db.transactions.put(tx);
   return tx;
 }
 

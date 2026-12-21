@@ -188,3 +188,74 @@ describe('anggaran per kategori', () => {
     await expect(setBudget('2026-02', null, 1.5)).rejects.toThrow();
   });
 });
+
+describe('ubah transaksi', () => {
+  it('memperbarui field, menaikkan updatedAt, dan saldo mengikuti', async () => {
+    const { updateTransaction } = await import('./repo');
+    const wallet = await firstWallet();
+    const bensin = await catNamed('Transport', 'expense');
+    const t = await addTransaction({
+      kind: 'expense',
+      amount: 10_000,
+      walletId: wallet.id,
+      categoryId: bensin.id,
+    });
+    const before = (await db.transactions.get(t.id))!;
+    const u = await updateTransaction(t.id, {
+      kind: 'expense',
+      amount: 25_000,
+      walletId: wallet.id,
+      categoryId: bensin.id,
+      note: ' parkir ',
+    });
+    expect(u.id).toBe(t.id);
+    expect(u.amount).toBe(25_000);
+    expect(u.note).toBe('parkir');
+    expect(u.updatedAt).toBeGreaterThan(before.updatedAt);
+    expect(u.occurredAt).toBe(before.occurredAt); // tanggal tidak berubah bila tidak diminta
+    expect(await db.transactions.count()).toBe(1);
+    expect(walletBalance(wallet, await db.transactions.toArray())).toBe(-25_000);
+  });
+
+  it('menolak kategori beda jenis, transaksi terhapus, dan transaksi tak dikenal', async () => {
+    const { updateTransaction, softDelete } = await import('./repo');
+    const wallet = await firstWallet();
+    const gaji = await catNamed('Gaji', 'income');
+    const t = await addTransaction({ kind: 'expense', amount: 1, walletId: wallet.id });
+    await expect(
+      updateTransaction(t.id, {
+        kind: 'expense',
+        amount: 1,
+        walletId: wallet.id,
+        categoryId: gaji.id,
+      }),
+    ).rejects.toThrow('tidak sesuai');
+    await softDelete('transaction', t.id);
+    await expect(
+      updateTransaction(t.id, { kind: 'expense', amount: 2, walletId: wallet.id }),
+    ).rejects.toThrow('tidak ditemukan');
+    await expect(
+      updateTransaction('nope', { kind: 'expense', amount: 2, walletId: wallet.id }),
+    ).rejects.toThrow('tidak ditemukan');
+  });
+
+  it('mengubah jenis ke transfer membersihkan kategori', async () => {
+    const { updateTransaction } = await import('./repo');
+    const tunai = await firstWallet();
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const food = await catNamed('Makan & Minum', 'expense');
+    const t = await addTransaction({
+      kind: 'expense',
+      amount: 5_000,
+      walletId: tunai.id,
+      categoryId: food.id,
+    });
+    const u = await updateTransaction(t.id, {
+      kind: 'transfer',
+      amount: 5_000,
+      walletId: tunai.id,
+      toWalletId: bca.id,
+    });
+    expect(u).toMatchObject({ kind: 'transfer', categoryId: null, toWalletId: bca.id });
+  });
+});
