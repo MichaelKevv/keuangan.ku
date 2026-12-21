@@ -1,0 +1,46 @@
+<script lang="ts">
+  import { verifyPin } from '#lib/lock';
+
+  let { onunlock }: { onunlock: () => void } = $props();
+  let pin = $state('');
+  let message = $state('');
+  let busy = $state(false);
+
+  async function submit(e: SubmitEvent) {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await verifyPin(pin);
+      if (r.ok) {
+        pin = '';
+        onunlock();
+        return;
+      }
+      pin = '';
+      message =
+        r.waitMs > 0
+          ? `Terlalu banyak percobaan. Coba lagi dalam ${Math.ceil(r.waitMs / 1000)} detik.`
+          : 'PIN salah.';
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<main class="grid min-h-dvh place-items-center p-6">
+  <form onsubmit={submit} class="card flex w-full max-w-xs flex-col gap-4 p-6 text-center">
+    <h1 class="text-xl font-extrabold">Masukkan PIN</h1>
+    <input
+      class="field num text-center text-2xl tracking-[0.5em]"
+      type="password"
+      inputmode="numeric"
+      autocomplete="off"
+      maxlength="8"
+      aria-label="PIN"
+      bind:value={pin}
+    />
+    {#if message}<p class="notice notice-error" role="alert">{message}</p>{/if}
+    <button class="btn btn-primary" disabled={busy || pin.length < 4}>Buka</button>
+  </form>
+</main>

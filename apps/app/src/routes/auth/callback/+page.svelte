@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import { goto, replaceState } from '$app/navigation';
   import { exchangeCode } from '#lib/auth';
-  import { claimSyncUser } from '#lib/sync';
 
   let message = $state('Menyelesaikan login…');
   let failed = $state(false);
@@ -21,7 +20,7 @@
     }
     try {
       const session = await exchangeCode(code);
-      await claimSyncUser(session.user.id);
+      await (await import('#lib/sync')).claimSyncUser(session.user.id);
       await goto('/', { replaceState: true });
     } catch (e) {
       failed = true;

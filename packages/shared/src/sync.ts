@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { entitySchemas, type EntityName } from './schemas';
+import { entitySchemas, type EntityName } from './registry';
 
 /**
  * Protokol sync: push (klien -> server) dan pull (server -> klien).

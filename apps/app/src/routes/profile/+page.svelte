@@ -7,6 +7,7 @@
   import * as icons from '#lib/icons';
   import { settings, type Theme } from '#lib/settings.svelte';
   import AccountBar from '#lib/components/AccountBar.svelte';
+  import { onMount, type Component } from 'svelte';
   import { downloadText } from '#lib/download';
   import {
     deleteAllTransactions,
@@ -38,6 +39,37 @@
   };
 
   const today = () => dayKey(Date.now());
+
+  // Bagian keamanan (PIN) dan penulis XLSX/PDF dimuat lazy: tidak menambah JS awal.
+  let Security = $state<Component | null>(null);
+  onMount(() => {
+    void import('#lib/components/SecuritySection.svelte').then((m) => (Security = m.default));
+  });
+  async function exportExcel() {
+    try {
+      const m = await import('#lib/exporters');
+      const n = m.exportXlsx({
+        txs: txs.current,
+        wallets: wallets.current,
+        categories: categories.current,
+      });
+      ok(`${n} transaksi diekspor ke Excel.`);
+    } catch (e) {
+      fail(e);
+    }
+  }
+  async function exportPdf() {
+    try {
+      const m = await import('#lib/exporters');
+      m.printPeriodReport(
+        { txs: txs.current, wallets: wallets.current, categories: categories.current },
+        settings.startDay,
+      );
+      ok('Dialog cetak dibuka. Pilih "Simpan sebagai PDF".');
+    } catch (e) {
+      fail(e);
+    }
+  }
 
   function exportCsv() {
     const csv = transactionsToCsv(txs.current, wallets.current, categories.current);
@@ -122,7 +154,7 @@
       <AccountBar />
 
       <nav class="card divide-y divide-line lg:hidden" aria-label="Kelola">
-        {#each [{ href: '/categories', label: 'Kategori', icon: icons.tag }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/budget', label: 'Anggaran', icon: icons.target }] as l (l.href)}
+        {#each [{ href: '/categories', label: 'Kategori', icon: icons.tag }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/budget', label: 'Anggaran', icon: icons.target }, { href: '/split', label: 'Bagi tagihan', icon: icons.people }] as l (l.href)}
           <a href={l.href} class="flex min-h-13 items-center gap-3 px-4">
             <Icon svg={l.icon} class="text-muted" />
             <span class="flex-1 font-medium">{l.label}</span>
@@ -170,34 +202,44 @@
       </section>
     </div>
 
-    <section class="card flex flex-col gap-3 p-4 lg:p-5" aria-labelledby="data-title">
-      <h2 id="data-title" class="section-title">Data</h2>
-      <div class="grid grid-cols-1 gap-2">
-        <button class="btn btn-secondary justify-start" onclick={exportCsv}>
-          <Icon svg={icons.download} size={18} class="text-muted" />Ekspor transaksi (CSV)
-        </button>
-        <button class="btn btn-secondary justify-start" onclick={backup}>
-          <Icon svg={icons.download} size={18} class="text-muted" />Unduh cadangan lengkap (JSON)
-        </button>
-        <label class="btn btn-secondary cursor-pointer justify-start">
-          <Icon svg={icons.archive} size={18} class="text-muted" />Pulihkan dari cadangan (JSON)
-          <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
-        </label>
-        <label class="btn btn-secondary cursor-pointer justify-start">
-          <Icon svg={icons.archive} size={18} class="text-muted" />Impor transaksi (CSV)
-          <input type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
-        </label>
-      </div>
-      <p class="text-xs text-muted">
-        Impor CSV memakai format yang sama dengan ekspor di atas. Mengimpor berkas yang sama dua
-        kali tidak menggandakan data. Impor Excel/PDF belum tersedia.
-      </p>
-      <div class="border-t border-line pt-3">
-        <button class="btn btn-danger w-full justify-start" onclick={wipe}>
-          <Icon svg={icons.trash} size={18} />Hapus semua transaksi
-        </button>
-      </div>
-    </section>
+    <div class="flex flex-col gap-4 lg:gap-6">
+      {#if Security}<Security />{/if}
+      <section class="card flex flex-col gap-3 p-4 lg:p-5" aria-labelledby="data-title">
+        <h2 id="data-title" class="section-title">Data</h2>
+        <div class="grid grid-cols-1 gap-2">
+          <button class="btn btn-secondary justify-start" onclick={exportCsv}>
+            <Icon svg={icons.download} size={18} class="text-muted" />Ekspor transaksi (CSV)
+          </button>
+          <button class="btn btn-secondary justify-start" onclick={exportExcel}>
+            <Icon svg={icons.download} size={18} class="text-muted" />Ekspor transaksi (Excel)
+          </button>
+          <button class="btn btn-secondary justify-start" onclick={exportPdf}>
+            <Icon svg={icons.download} size={18} class="text-muted" />Laporan periode ini (PDF)
+          </button>
+          <button class="btn btn-secondary justify-start" onclick={backup}>
+            <Icon svg={icons.download} size={18} class="text-muted" />Unduh cadangan lengkap (JSON)
+          </button>
+          <label class="btn btn-secondary cursor-pointer justify-start">
+            <Icon svg={icons.archive} size={18} class="text-muted" />Pulihkan dari cadangan (JSON)
+            <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
+          </label>
+          <label class="btn btn-secondary cursor-pointer justify-start">
+            <Icon svg={icons.archive} size={18} class="text-muted" />Impor transaksi (CSV)
+            <input type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
+          </label>
+        </div>
+        <p class="text-xs text-muted">
+          Impor CSV memakai format yang sama dengan ekspor di atas. Mengimpor berkas yang sama dua
+          kali tidak menggandakan data. Impor dari Excel atau aplikasi lain belum tersedia: simpan
+          sebagai CSV dengan kolom yang sama.
+        </p>
+        <div class="border-t border-line pt-3">
+          <button class="btn btn-danger w-full justify-start" onclick={wipe}>
+            <Icon svg={icons.trash} size={18} />Hapus semua transaksi
+          </button>
+        </div>
+      </section>
+    </div>
   </div>
 
   <p class="text-center text-xs text-muted lg:text-left">

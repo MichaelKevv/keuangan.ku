@@ -14,3 +14,5 @@ export * from './csvimport';
 export * from './split';
 export * from './notifparse';
 export * from './receipt';
+export * from './xlsx';
+export * from './htmlreport';

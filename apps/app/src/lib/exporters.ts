@@ -1,0 +1,90 @@
+import {
+  buildXlsx,
+  categoryBreakdown,
+  dayKey,
+  formatRupiah,
+  htmlReport,
+  monthSummary,
+  periodOf,
+  periodRange,
+  transactionRows,
+} from '@tl/core';
+import type { Category, Transaction, Wallet } from '@tl/shared';
+import { downloadBytes } from './download';
+
+/** Dimuat lazy (import dinamis) supaya penulis XLSX/laporan tidak masuk JS awal. */
+type Data = { txs: Transaction[]; wallets: Wallet[]; categories: Category[] };
+
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export function exportXlsx({ txs, wallets, categories }: Data, now = Date.now()): number {
+  const rows = transactionRows(txs, wallets, categories);
+  downloadBytes(
+    `transaksi-${dayKey(now)}.xlsx`,
+    buildXlsx([{ name: 'Transaksi', rows }]),
+    XLSX_TYPE,
+  );
+  return rows.length - 1;
+}
+
+/** HTML laporan satu periode keuangan (dipakai cetak/PDF). Dipisah agar bisa diuji. */
+export function periodReportHtml(
+  { txs, wallets, categories }: Data,
+  startDay: number,
+  now = Date.now(),
+): string {
+  const month = periodOf(now, startDay);
+  const { start, end } = periodRange(month, startDay);
+  const inPeriod = txs
+    .filter((t) => t.deletedAt === null && t.occurredAt >= start && t.occurredAt < end)
+    .sort((a, b) => a.occurredAt - b.occurredAt);
+  const s = monthSummary(txs, month, startDay);
+  const wName = new Map(wallets.map((w) => [w.id, w.name]));
+  const cName = new Map(categories.map((c) => [c.id, c.name]));
+  const catRows = categoryBreakdown(txs, month, 'expense', startDay).map((c) => [
+    c.categoryId ? (cName.get(c.categoryId) ?? '?') : 'Tanpa kategori',
+    formatRupiah(c.total),
+    `${Math.round(c.share * 100)}%`,
+  ]);
+  const label = { income: 'Masuk', expense: 'Keluar', transfer: 'Transfer' } as const;
+  return htmlReport(`Laporan keuangan ${month}`, `${dayKey(start)} s.d. ${dayKey(end - 1)}`, [
+    {
+      heading: 'Ringkasan',
+      header: ['Pemasukan', 'Pengeluaran', 'Selisih'],
+      rows: [[formatRupiah(s.income), formatRupiah(s.expense), formatRupiah(s.net)]],
+      numeric: [0, 1, 2],
+    },
+    {
+      heading: 'Pengeluaran per kategori',
+      header: ['Kategori', 'Total', 'Porsi'],
+      rows: catRows,
+      numeric: [1, 2],
+    },
+    {
+      heading: 'Transaksi',
+      header: ['Tanggal', 'Jenis', 'Dompet', 'Catatan', 'Nominal'],
+      rows: inPeriod.map((t) => [
+        dayKey(t.occurredAt),
+        label[t.kind],
+        wName.get(t.walletId) ?? '',
+        t.note,
+        formatRupiah(t.amount),
+      ]),
+      numeric: [4],
+    },
+  ]);
+}
+
+/** Membuka dialog cetak perangkat; pengguna memilih "Simpan sebagai PDF". */
+export function printPeriodReport(data: Data, startDay: number): void {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.style.cssText = 'position:fixed;width:0;height:0;border:0;visibility:hidden';
+  iframe.srcdoc = periodReportHtml(data, startDay);
+  iframe.onload = () => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    setTimeout(() => iframe.remove(), 60_000);
+  };
+  document.body.appendChild(iframe);
+}

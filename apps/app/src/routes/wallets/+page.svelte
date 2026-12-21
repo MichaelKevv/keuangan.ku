@@ -245,7 +245,7 @@
 
       <!-- HP: halaman lain yang tidak ada di tab bawah. Di web semuanya ada di sidebar. -->
       <nav class="card divide-y divide-line lg:hidden" aria-label="Kelola uang">
-        {#each [{ href: '/budget', label: 'Anggaran', icon: icons.target }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/goals', label: 'Tujuan tabungan', icon: icons.piggy }, { href: '/debts', label: 'Utang piutang', icon: icons.people }] as l (l.href)}
+        {#each [{ href: '/budget', label: 'Anggaran', icon: icons.target }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/goals', label: 'Tujuan tabungan', icon: icons.piggy }, { href: '/debts', label: 'Utang piutang', icon: icons.people }, { href: '/split', label: 'Bagi tagihan', icon: icons.people }] as l (l.href)}
           <a href={l.href} class="flex min-h-13 items-center gap-3 px-4">
             <Icon svg={l.icon} class="text-muted" />
             <span class="flex-1 font-medium">{l.label}</span>

@@ -11,6 +11,22 @@
 
   let { children }: LayoutProps = $props();
 
+  // Kunci PIN: hanya membaca penanda di localStorage; kode verifikasi dimuat lazy saat terkunci.
+  const hasLock = () => {
+    try {
+      return localStorage.getItem('lock') !== null;
+    } catch {
+      return false;
+    }
+  };
+  let locked = $state(hasLock());
+  let LockScreen = $state<Component<{ onunlock: () => void }> | null>(null);
+  $effect(() => {
+    if (locked && !LockScreen) {
+      void import('#lib/components/LockScreen.svelte').then((m) => (LockScreen = m.default));
+    }
+  });
+
   type Item = { href: string; label: string; icon: string };
 
   /* Web: sidebar dimuat hanya di layar ≥1024px (ruangnya sudah dipesan lewat lg:pl-64). */
@@ -31,7 +47,7 @@
   const loadSheet = () => import('#lib/components/EntrySheet.svelte');
 
   function onKey(e: KeyboardEvent) {
-    if (e.key !== 'n' && e.key !== 'N') return;
+    if (locked || (e.key !== 'n' && e.key !== 'N')) return;
     if (e.ctrlKey || e.metaKey || e.altKey || entry.open) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest('input, textarea, select, [contenteditable="true"]')) return;
@@ -49,6 +65,13 @@
     };
     loadSidebar();
     wide.addEventListener('change', loadSidebar);
+    // Kunci ulang bila aplikasi disembunyikan lebih dari 30 detik.
+    let hiddenAt = 0;
+    const onVisibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 30_000 && hasLock()) locked = true;
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     // Service worker hanya di produksi (PWA offline). Dev server tidak memakainya.
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {
@@ -64,65 +87,69 @@
 
 <svelte:window onkeydown={onKey} />
 
-<a
-  href="#isi"
-  class="sr-only z-50 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
->
-  Lewati ke isi
-</a>
+{#if locked}
+  {#if LockScreen}<LockScreen onunlock={() => (locked = false)} />{/if}
+{:else}
+  <a
+    href="#isi"
+    class="sr-only z-50 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+  >
+    Lewati ke isi
+  </a>
 
-<!-- Web (≥1024px): sidebar ink -->
-<div class="fixed inset-y-0 left-0 hidden w-64 bg-ink lg:block" aria-hidden="true"></div>
-{#if Sidebar}<Sidebar />{/if}
+  <!-- Web (≥1024px): sidebar ink -->
+  <div class="fixed inset-y-0 left-0 hidden w-64 bg-ink lg:block" aria-hidden="true"></div>
+  {#if Sidebar}<Sidebar />{/if}
 
-<div id="isi" class="min-h-dvh lg:pl-64">
-  {@render children()}
-</div>
+  <div id="isi" class="min-h-dvh lg:pl-64">
+    {@render children()}
+  </div>
 
-<!-- HP (<1024px): tab bawah dengan tombol catat di tengah -->
-<nav
-  aria-label="Navigasi utama"
-  class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
->
-  <ul class="mx-auto grid max-w-md grid-cols-5">
-    {#each TABS as item, i (item.href)}
-      {#if i === 2}
-        <li class="flex justify-center">
-          <button
-            class="-mt-5 flex flex-col items-center gap-1 text-[11px] font-semibold text-fg"
-            onclick={() => entry.show()}
-          >
-            <span
-              class="flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-[var(--shadow-float)] ring-4 ring-canvas"
+  <!-- HP (<1024px): tab bawah dengan tombol catat di tengah -->
+  <nav
+    aria-label="Navigasi utama"
+    class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+  >
+    <ul class="mx-auto grid max-w-md grid-cols-5">
+      {#each TABS as item, i (item.href)}
+        {#if i === 2}
+          <li class="flex justify-center">
+            <button
+              class="-mt-5 flex flex-col items-center gap-1 text-[11px] font-semibold text-fg"
+              onclick={() => entry.show()}
             >
-              <Icon svg={icons.plus} size={26} />
+              <span
+                class="flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-[var(--shadow-float)] ring-4 ring-canvas"
+              >
+                <Icon svg={icons.plus} size={26} />
+              </span>
+              Catat
+            </button>
+          </li>
+        {/if}
+        <li>
+          <a
+            href={item.href}
+            aria-current={isActive(item.href) ? 'page' : undefined}
+            class="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold {isActive(
+              item.href,
+            )
+              ? 'text-accent'
+              : 'text-muted'}"
+          >
+            <span class="rounded-full px-4 py-1 {isActive(item.href) ? 'bg-accent-soft' : ''}">
+              <Icon svg={item.icon} size={22} />
             </span>
-            Catat
-          </button>
+            {item.label}
+          </a>
         </li>
-      {/if}
-      <li>
-        <a
-          href={item.href}
-          aria-current={isActive(item.href) ? 'page' : undefined}
-          class="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold {isActive(
-            item.href,
-          )
-            ? 'text-accent'
-            : 'text-muted'}"
-        >
-          <span class="rounded-full px-4 py-1 {isActive(item.href) ? 'bg-accent-soft' : ''}">
-            <Icon svg={item.icon} size={22} />
-          </span>
-          {item.label}
-        </a>
-      </li>
-    {/each}
-  </ul>
-</nav>
+      {/each}
+    </ul>
+  </nav>
 
-{#if entry.open}
-  {#await loadSheet() then m}
-    <m.default />
-  {/await}
+  {#if entry.open}
+    {#await loadSheet() then m}
+      <m.default />
+    {/await}
+  {/if}
 {/if}

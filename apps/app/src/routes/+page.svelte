@@ -16,7 +16,6 @@
   } from '@tl/core';
   import { db } from '#lib/db';
   import { ensureSeed } from '#lib/repo';
-  import { runDueRecurring } from '#lib/recurring';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -85,7 +84,9 @@
       void import('#lib/components/EntryForm.svelte').then((m) => (EntryForm = m.default));
     }
     // Seed dulu, lalu buat transaksi otomatis (gaji/cicilan) yang sudah jatuh tempo.
-    void ensureSeed().then(() => runDueRecurring());
+    void ensureSeed()
+      .then(() => import('#lib/recurring'))
+      .then((m) => m.runDueRecurring());
   });
 
   const title = (t: Transaction) =>

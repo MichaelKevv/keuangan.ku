@@ -233,3 +233,40 @@ export function transactionsToCsv(
   }
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
+
+/** Baris transaksi (untuk XLSX): angka tetap angka, teks apa adanya (XLSX tidak menafsirkan rumus). */
+export function transactionRows(
+  txs: readonly Pick<
+    Transaction,
+    | 'kind'
+    | 'amount'
+    | 'walletId'
+    | 'toWalletId'
+    | 'categoryId'
+    | 'note'
+    | 'occurredAt'
+    | 'deletedAt'
+  >[],
+  wallets: readonly Pick<Wallet, 'id' | 'name'>[],
+  categories: readonly Pick<Category, 'id' | 'name'>[],
+): (string | number)[][] {
+  const w = new Map(wallets.map((x) => [x.id, x.name]));
+  const c = new Map(categories.map((x) => [x.id, x.name]));
+  const rows: (string | number)[][] = [
+    ['Tanggal (WIB)', 'Jenis', 'Nominal (Rp)', 'Dompet', 'Dompet tujuan', 'Kategori', 'Catatan'],
+  ];
+  for (const t of txs
+    .filter((x) => x.deletedAt === null)
+    .sort((a, b) => a.occurredAt - b.occurredAt)) {
+    rows.push([
+      wib(t.occurredAt),
+      KIND_LABEL[t.kind],
+      t.amount,
+      w.get(t.walletId) ?? '',
+      t.toWalletId ? (w.get(t.toWalletId) ?? '') : '',
+      t.categoryId ? (c.get(t.categoryId) ?? '') : '',
+      t.note,
+    ]);
+  }
+  return rows;
+}
