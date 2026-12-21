@@ -6,6 +6,7 @@ import {
   billsForMonth,
   dueDate,
   dueDay,
+  isDueMonth,
   occurrenceId,
   occurrenceTime,
 } from './recurring';
@@ -13,6 +14,7 @@ import {
 const at = (iso: string) => Date.parse(iso);
 const sched = (over: Record<string, unknown> = {}) => ({
   id: uuidv7(),
+  everyMonths: 1 as 1 | 3 | 6 | 12,
   dayOfMonth: 25,
   startMonth: '2026-10',
   autoPost: true,
@@ -20,6 +22,22 @@ const sched = (over: Record<string, unknown> = {}) => ({
   deletedAt: null,
   ...over,
 });
+
+const base = {
+  id: uuidv7(),
+  name: 'Kos',
+  kind: 'expense',
+  amount: 800_000,
+  walletId: uuidv7(),
+  categoryId: null,
+  note: '',
+  dayOfMonth: 5,
+  startMonth: '2026-12',
+  autoPost: false,
+  archived: false,
+  updatedAt: 1,
+  deletedAt: null,
+};
 
 describe('tanggal jatuh tempo', () => {
   it('bulan pendek memakai hari terakhir', () => {
@@ -64,26 +82,56 @@ describe('occurrenceId', () => {
 
 describe('skema recurring', () => {
   it('valid dan menolak tanggal di luar 1..31 / nominal nol', () => {
-    const base = {
-      id: uuidv7(),
-      name: 'Kos',
-      kind: 'expense',
-      amount: 800_000,
-      walletId: uuidv7(),
-      categoryId: null,
-      note: '',
-      dayOfMonth: 5,
-      startMonth: '2026-12',
-      autoPost: false,
-      archived: false,
-      updatedAt: 1,
-      deletedAt: null,
-    };
     expect(recurringSchema.safeParse(base).success).toBe(true);
     expect(recurringSchema.safeParse({ ...base, dayOfMonth: 0 }).success).toBe(false);
     expect(recurringSchema.safeParse({ ...base, dayOfMonth: 32 }).success).toBe(false);
     expect(recurringSchema.safeParse({ ...base, amount: 0 }).success).toBe(false);
     expect(recurringSchema.safeParse({ ...base, startMonth: '2026-13' }).success).toBe(false);
+  });
+});
+
+describe('selang bulan (kuartalan, tahunan)', () => {
+  it('isDueMonth menghitung dari startMonth', () => {
+    const q = { startMonth: '2026-01', everyMonths: 3 as const };
+    expect(isDueMonth(q, '2026-01')).toBe(true);
+    expect(isDueMonth(q, '2026-02')).toBe(false);
+    expect(isDueMonth(q, '2026-04')).toBe(true);
+    expect(isDueMonth(q, '2025-10')).toBe(false); // sebelum mulai
+    const y = { startMonth: '2025-06', everyMonths: 12 as const };
+    expect(isDueMonth(y, '2026-06')).toBe(true);
+    expect(isDueMonth(y, '2026-07')).toBe(false);
+  });
+  it('autoMonths & tagihan hanya pada bulan yang jatuh tempo', () => {
+    const s = sched({ startMonth: '2026-01', everyMonths: 6, dayOfMonth: 10 });
+    expect(autoMonths(s, at('2026-12-26T08:00:00+07:00'))).toEqual(['2026-01', '2026-07']);
+    const bill = sched({ startMonth: '2026-01', everyMonths: 12, autoPost: false });
+    expect(billsForMonth([bill], [], '2026-05', at('2026-05-01T00:00:00+07:00'))).toHaveLength(0);
+    expect(billsForMonth([bill], [], '2027-01', at('2027-01-01T00:00:00+07:00'))).toHaveLength(1);
+  });
+  it('skema lama tanpa everyMonths/toWalletId tetap valid (default bulanan)', () => {
+    const r = recurringSchema.parse({ ...base });
+    expect(r.everyMonths).toBe(1);
+    expect(r.toWalletId).toBeNull();
+  });
+  it('transfer berulang wajib punya dompet tujuan berbeda dan tanpa kategori', () => {
+    const w2 = uuidv7();
+    expect(
+      recurringSchema.safeParse({ ...base, kind: 'transfer', toWalletId: w2, categoryId: null })
+        .success,
+    ).toBe(true);
+    expect(recurringSchema.safeParse({ ...base, kind: 'transfer', categoryId: null }).success).toBe(
+      false,
+    );
+    expect(
+      recurringSchema.safeParse({
+        ...base,
+        kind: 'transfer',
+        toWalletId: base.walletId,
+        categoryId: null,
+      }).success,
+    ).toBe(false);
+    expect(recurringSchema.safeParse({ ...base, toWalletId: w2 }).success).toBe(false);
+    expect(recurringSchema.safeParse({ ...base, everyMonths: 2 }).success).toBe(false);
   });
 });
 

@@ -49,7 +49,9 @@
   let formOpen = $state(false);
   let editingId = $state<string | null>(null);
   let name = $state('');
-  let kind = $state<'expense' | 'income'>('expense');
+  let kind = $state<'expense' | 'income' | 'transfer'>('expense');
+  let toWalletId = $state('');
+  let everyMonths = $state<1 | 3 | 6 | 12>(1);
   let amountText = $state('');
   let walletId = $state('');
   let categoryId = $state('');
@@ -59,6 +61,11 @@
   let startMonth = $state(monthOf(now));
 
   const kindCategories = $derived(categories.current.filter((c) => c.kind === kind));
+  const activeToId = $derived(
+    wallets.current.find((w) => w.id === toWalletId && w.id !== activeWalletId)?.id ??
+      wallets.current.find((w) => w.id !== activeWalletId)?.id ??
+      '',
+  );
   const activeWalletId = $derived(walletId || wallets.current[0]?.id || '');
   const activeCategoryId = $derived(
     kindCategories.some((c) => c.id === categoryId) ? categoryId : '',
@@ -68,6 +75,8 @@
     editingId = null;
     name = '';
     kind = 'expense';
+    toWalletId = '';
+    everyMonths = 1;
     amountText = '';
     walletId = '';
     categoryId = '';
@@ -85,6 +94,8 @@
     editingId = r.id;
     name = r.name;
     kind = r.kind;
+    toWalletId = r.toWalletId ?? '';
+    everyMonths = r.everyMonths;
     amountText = String(r.amount);
     walletId = r.walletId;
     categoryId = r.categoryId ?? '';
@@ -108,7 +119,9 @@
       kind,
       amount,
       walletId: activeWalletId,
-      categoryId: activeCategoryId || null,
+      toWalletId: kind === 'transfer' ? activeToId : null,
+      everyMonths,
+      categoryId: kind === 'transfer' ? null : activeCategoryId || null,
       note,
       dayOfMonth: Math.trunc(day),
       startMonth,
@@ -176,7 +189,7 @@
         <div class="field-label">
           Jenis
           <div class="seg" role="group" aria-label="Jenis">
-            {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
+            {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan'], ['transfer', 'Transfer']] as const as [k, label] (k)}
               <button
                 type="button"
                 data-tone={k}
@@ -208,15 +221,42 @@
             {#each wallets.current as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
           </select>
         </label>
+        {#if kind === 'transfer'}
+          <label class="field-label">
+            Ke dompet
+            <select
+              class="field px-2"
+              value={activeToId}
+              onchange={(e) => (toWalletId = e.currentTarget.value)}
+            >
+              {#each wallets.current.filter((w) => w.id !== activeWalletId) as w (w.id)}
+                <option value={w.id}>{w.name}</option>
+              {/each}
+            </select>
+          </label>
+        {:else}
+          <label class="field-label">
+            Kategori
+            <select
+              class="field px-2"
+              value={activeCategoryId}
+              onchange={(e) => (categoryId = e.currentTarget.value)}
+            >
+              <option value="">Tanpa kategori</option>
+              {#each kindCategories as c (c.id)}<option value={c.id}>
+                  {c.icon}
+                  {c.name}
+                </option>{/each}
+            </select>
+          </label>
+        {/if}
         <label class="field-label">
-          Kategori
-          <select
-            class="field px-2"
-            value={activeCategoryId}
-            onchange={(e) => (categoryId = e.currentTarget.value)}
-          >
-            <option value="">Tanpa kategori</option>
-            {#each kindCategories as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
+          Berulang
+          <select class="field px-2" bind:value={everyMonths}>
+            <option value={1}>Tiap bulan</option>
+            <option value={3}>Tiap 3 bulan</option>
+            <option value={6}>Tiap 6 bulan</option>
+            <option value={12}>Tiap tahun</option>
           </select>
         </label>
         <div class="grid grid-cols-2 gap-2">
@@ -315,12 +355,17 @@
                     </span>{/if}
                 </p>
                 <p class="text-xs text-muted">
-                  {r.autoPost ? 'Otomatis' : 'Tagihan'} · {dueText(r)} · {walletName.get(
-                    r.walletId,
-                  ) ?? 'Dompet?'}
+                  {r.autoPost ? 'Otomatis' : 'Tagihan'} · {dueText(r)}{r.everyMonths === 1
+                    ? ''
+                    : r.everyMonths === 12
+                      ? ' · tiap tahun'
+                      : ` · tiap ${r.everyMonths} bulan`} · {walletName.get(r.walletId) ??
+                    'Dompet?'}
                 </p>
                 <p class="num text-sm font-bold {r.kind === 'income' ? 'text-income' : ''}">
-                  {r.kind === 'income' ? '+' : '−'}{formatRupiah(r.amount)}
+                  {r.kind === 'income' ? '+' : r.kind === 'transfer' ? '⇄ ' : '−'}{formatRupiah(
+                    r.amount,
+                  )}
                 </p>
               </div>
               <div class="flex shrink-0">

@@ -5,7 +5,7 @@ import { monthOf } from './time';
 
 type Schedule = Pick<
   Recurring,
-  'id' | 'dayOfMonth' | 'startMonth' | 'autoPost' | 'archived' | 'deletedAt'
+  'id' | 'dayOfMonth' | 'startMonth' | 'autoPost' | 'archived' | 'deletedAt' | 'everyMonths'
 >;
 
 const NOON_MS = 12 * 3_600_000;
@@ -13,6 +13,22 @@ const NOON_MS = 12 * 3_600_000;
 /** Hari jatuh tempo efektif: bulan pendek memakai hari terakhirnya (31 -> 28/29/30). */
 export function dueDay(month: string, dayOfMonth: number): number {
   return Math.min(dayOfMonth, daysInMonth(month));
+}
+
+/** Selisih bulan (b - a) untuk dua string "YYYY-MM". */
+function monthsBetween(a: string, b: string): number {
+  const [ay, am] = a.split('-').map(Number);
+  const [by, bm] = b.split('-').map(Number);
+  return (by! - ay!) * 12 + (bm! - am!);
+}
+
+/** Apakah jadwal jatuh tempo pada bulan ini (mulai dari startMonth, tiap everyMonths bulan). */
+export function isDueMonth(
+  item: Pick<Schedule, 'startMonth' | 'everyMonths'>,
+  month: string,
+): boolean {
+  const d = monthsBetween(item.startMonth, month);
+  return d >= 0 && d % item.everyMonths === 0;
 }
 
 /** "YYYY-MM-DD" jatuh tempo sebuah bulan. */
@@ -51,7 +67,7 @@ export function autoMonths(item: Schedule, nowMs: number, maxBack = 12): string[
   let m = item.startMonth > earliest ? item.startMonth : earliest;
   const months: string[] = [];
   while (m <= current) {
-    if (occurrenceTime(m, item.dayOfMonth) <= nowMs) months.push(m);
+    if (isDueMonth(item, m) && occurrenceTime(m, item.dayOfMonth) <= nowMs) months.push(m);
     m = shiftMonth(m, 1);
   }
   return months;
@@ -77,7 +93,7 @@ export function billsForMonth<T extends Schedule>(
   const live = new Set(txs.filter((t) => t.deletedAt === null).map((t) => t.id));
   const today = dayKey(nowMs);
   return items
-    .filter((i) => !i.autoPost && !i.archived && i.deletedAt === null && i.startMonth <= month)
+    .filter((i) => !i.autoPost && !i.archived && i.deletedAt === null && isDueMonth(i, month))
     .map((item) => {
       const id = occurrenceId(item.id, month);
       const due = dueDate(month, item.dayOfMonth);

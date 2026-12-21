@@ -13,12 +13,20 @@ type Input = Pick<
   | 'dayOfMonth'
   | 'startMonth'
   | 'autoPost'
+  | 'everyMonths'
+  | 'toWalletId'
 >;
 
 /** Pastikan dompet/kategori ada dan cocok; kembalikan dompet. */
-async function validateRefs(r: Pick<Recurring, 'walletId' | 'categoryId' | 'kind'>) {
+async function validateRefs(r: Pick<Recurring, 'walletId' | 'categoryId' | 'kind' | 'toWalletId'>) {
   const wallet = await db.wallets.get(r.walletId);
   if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  if (r.kind === 'transfer') {
+    const to = r.toWalletId ? await db.wallets.get(r.toWalletId) : undefined;
+    if (!to || to.deletedAt !== null) throw new Error('Dompet tujuan tidak ditemukan');
+    if (to.currency !== wallet.currency)
+      throw new Error('Transfer lintas mata uang belum didukung');
+  }
   if (r.categoryId) {
     const cat = await db.categories.get(r.categoryId);
     if (!cat || cat.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
@@ -63,6 +71,16 @@ export async function deleteRecurring(id: string): Promise<void> {
   await db.recurrings.update(id, { deletedAt: now, updatedAt: now });
 }
 
+/** Kategori hanya berlaku bila masih ada dan jenisnya sama; transfer tidak punya kategori. */
+function categoryFor(
+  item: Pick<Recurring, 'kind'>,
+  cat: { id: string; kind: string; deletedAt: number | null } | undefined,
+): string | null {
+  return item.kind !== 'transfer' && cat && cat.deletedAt === null && cat.kind === item.kind
+    ? cat.id
+    : null;
+}
+
 const noteOf = (item: Pick<Recurring, 'name' | 'note'>) =>
   item.note ? `${item.name} · ${item.note}`.slice(0, 500) : item.name;
 
@@ -85,7 +103,9 @@ export async function runDueRecurring(now = Date.now()): Promise<number> {
         const wallet = await db.wallets.get(item.walletId);
         if (!wallet || wallet.deletedAt !== null) continue; // dompet hilang: lewati, jangan menebak
         const cat = item.categoryId ? await db.categories.get(item.categoryId) : undefined;
-        const categoryId = cat && cat.deletedAt === null && cat.kind === item.kind ? cat.id : null;
+        const categoryId = categoryFor(item, cat);
+        const dest = item.toWalletId ? await db.wallets.get(item.toWalletId) : undefined;
+        if (item.kind === 'transfer' && (!dest || dest.deletedAt !== null)) continue;
         for (const month of autoMonths(item, now)) {
           const id = occurrenceId(item.id, month);
           if (await db.transactions.get(id)) continue;
@@ -96,7 +116,7 @@ export async function runDueRecurring(now = Date.now()): Promise<number> {
               amount: item.amount,
               currency: wallet.currency,
               walletId: item.walletId,
-              toWalletId: null,
+              toWalletId: item.kind === 'transfer' ? item.toWalletId : null,
               categoryId,
               note: noteOf(item),
               occurredAt: occurrenceTime(month, item.dayOfMonth),
@@ -140,8 +160,8 @@ export async function setBillPaid(
         amount: item.amount,
         currency: wallet.currency,
         walletId: item.walletId,
-        toWalletId: null,
-        categoryId: cat && cat.deletedAt === null && cat.kind === item.kind ? cat.id : null,
+        toWalletId: item.kind === 'transfer' ? item.toWalletId : null,
+        categoryId: categoryFor(item, cat),
         note: noteOf(item),
         occurredAt: now,
         updatedAt,

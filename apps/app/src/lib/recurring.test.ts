@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { billsForMonth, occurrenceId } from '@tl/core';
 import { db } from './db';
 import { ensureSeed } from './repo';
+import { addWallet } from './manage';
 import {
   addRecurring,
   deleteRecurring,
@@ -39,6 +40,8 @@ const gaji = async (over: Record<string, unknown> = {}) =>
     dayOfMonth: 25,
     startMonth: '2026-10',
     autoPost: true,
+    everyMonths: 1,
+    toWalletId: null,
     ...over,
   });
 
@@ -187,5 +190,55 @@ describe('tagihan (bukan autoPost)', () => {
     await db.wallets.update(r.walletId, { deletedAt: 1, updatedAt: 1 });
     await expect(setBillPaid(r, '2026-12', true, now)).rejects.toThrow('Dompet tidak ditemukan');
     expect(await db.transactions.count()).toBe(0);
+  });
+});
+
+describe('transfer berulang & selang bulan', () => {
+  it('tahunan hanya membuat transaksi di bulan yang jatuh tempo', async () => {
+    await gaji({
+      name: 'Asuransi',
+      kind: 'expense',
+      categoryId: null,
+      everyMonths: 12,
+      startMonth: '2025-12',
+      dayOfMonth: 5,
+    });
+    expect(await runDueRecurring(at('2026-12-26T08:00:00+07:00'))).toBe(2); // 2025-12 & 2026-12
+    const months = (await db.transactions.toArray()).map((t) =>
+      new Date(t.occurredAt + 7 * 3_600_000).toISOString().slice(0, 7),
+    );
+    expect(months.sort()).toEqual(['2025-12', '2026-12']);
+  });
+
+  it('transfer otomatis membuat satu baris transfer tanpa kategori', async () => {
+    const w1 = await wallet();
+    const w2 = await addWallet({ name: 'Tabungan', kind: 'bank', openingBalance: 0 });
+    await gaji({
+      name: 'Tabungan',
+      kind: 'transfer',
+      categoryId: null,
+      toWalletId: w2.id,
+      amount: 500_000,
+    });
+    expect(await runDueRecurring(at('2026-10-26T08:00:00+07:00'))).toBe(1);
+    const [t] = await db.transactions.toArray();
+    expect(t).toMatchObject({
+      kind: 'transfer',
+      walletId: w1.id,
+      toWalletId: w2.id,
+      categoryId: null,
+    });
+    expect(await runDueRecurring(at('2026-10-26T09:00:00+07:00'))).toBe(0); // idempoten
+  });
+
+  it('transfer ditolak tanpa tujuan, ke dompet yang sama, atau dengan kategori', async () => {
+    const w1 = await wallet();
+    const base = { name: 'T', kind: 'transfer' as const, categoryId: null };
+    await expect(gaji({ ...base, toWalletId: null })).rejects.toThrow();
+    await expect(gaji({ ...base, toWalletId: w1.id })).rejects.toThrow();
+    const w2 = await addWallet({ name: 'Tabungan', kind: 'bank', openingBalance: 0 });
+    await expect(
+      gaji({ ...base, toWalletId: w2.id, categoryId: (await cat('Gaji', 'income')).id }),
+    ).rejects.toThrow();
   });
 });
