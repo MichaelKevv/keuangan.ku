@@ -88,3 +88,29 @@ export const userSeq = sqliteTable('user_seq', {
   userId: text('user_id').primaryKey(),
   seq: integer('seq').notNull().default(0),
 });
+
+/** Langganan premium aktif. `expiresAt` null = seumur hidup. Satu baris per user. */
+export const subscriptions = sqliteTable('subscriptions', {
+  userId: text('user_id').primaryKey(),
+  plan: text('plan').notNull(),
+  expiresAt: integer('expires_at'),
+  source: text('source').notNull(),
+  updatedAt: integer('updated_at').notNull(),
+});
+
+/**
+ * Pesanan pembayaran (dibuat saat checkout). Webhook hanya mengaktifkan pesanan yang ADA di sini,
+ * dengan nominal yang cocok, dan hanya sekali (status 'paid' = sudah diproses -> idempoten).
+ */
+export const payments = sqliteTable(
+  'payments',
+  {
+    orderId: text('order_id').primaryKey(),
+    userId: text('user_id').notNull(),
+    plan: text('plan').notNull(),
+    amount: integer('amount').notNull(),
+    status: text('status').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [index('payments_user_idx').on(t.userId)],
+);

@@ -220,6 +220,8 @@ export function accountRoutes(auth: AuthProvider) {
       db.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
       db.prepare('DELETE FROM auth_codes WHERE user_id = ?').bind(id),
       db.prepare('DELETE FROM identities WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(id),
+      db.prepare('DELETE FROM payments WHERE user_id = ?').bind(id),
       db.prepare('DELETE FROM users WHERE id = ?').bind(id),
     ]);
     return c.json({ ok: true });

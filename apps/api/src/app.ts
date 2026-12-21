@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { pullQuerySchema, pushRequestSchema } from '@tl/shared';
 import { requireUser } from './auth';
+import { billingRoutes, requirePremium, webhookRoutes } from './billing';
 import { accountRoutes, authRoutes, type AuthDeps } from './auth/routes';
 import type { AppEnv } from './env';
 import { InvalidChangeError, pullChanges, pushChanges } from './sync';
@@ -37,9 +38,14 @@ export function createApp(deps: AppDeps) {
   app.route('/auth', authRoutes(deps));
   // Akun (butuh sesi): GET/DELETE /v1/me, POST /v1/auth/logout
   app.route('/v1', accountRoutes(auth));
+  // Langganan: status & checkout (butuh sesi); webhook penyedia pembayaran (publik, bertanda tangan)
+  app.route('/v1', billingRoutes({ auth, fetchImpl: deps.fetchImpl, now: deps.now }));
+  app.route('/webhooks', webhookRoutes({ now: deps.now }));
 
   const v1 = new Hono<AppEnv>();
   v1.use('*', requireUser(auth));
+  // Sync = fitur premium (atau masa uji coba): ditegakkan di server, bukan di UI.
+  v1.use('/sync/*', requirePremium(deps.now ?? Date.now));
 
   v1.post(
     '/sync/push',

@@ -155,6 +155,15 @@ describe('HTTP', () => {
     },
   };
   const env = () => ({ DB: db, ALLOWED_ORIGINS: 'https://app.example' });
+  // Sync butuh premium/uji coba: akun uji dibuat baru (masih dalam 14 hari uji coba).
+  beforeEach(async () => {
+    for (const id of ['u1', 'u2']) {
+      await db
+        .prepare('INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)')
+        .bind(id, id + '@example.com', Date.now())
+        .run();
+    }
+  });
   const post = (app: ReturnType<typeof createApp>, body: unknown, user?: string) =>
     app.request(
       '/v1/sync/push',

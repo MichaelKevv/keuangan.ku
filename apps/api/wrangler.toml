@@ -24,3 +24,8 @@ database_name = "keuangan"
 # Isi setelah menjalankan: pnpm exec wrangler d1 create keuangan
 database_id = "GANTI_DENGAN_ID_D1_ASLI"
 migrations_dir = "migrations"
+
+# --- Pembayaran web (Midtrans). Kosong = checkout & webhook menjawab 503 ---
+# MIDTRANS_SERVER_KEY RAHASIA: `pnpm exec wrangler secret put MIDTRANS_SERVER_KEY` (lokal: .dev.vars).
+# Di dashboard Midtrans, set Payment Notification URL = "<PUBLIC_API_URL>/webhooks/midtrans".
+# MIDTRANS_ENV = "production"   # selain itu sandbox

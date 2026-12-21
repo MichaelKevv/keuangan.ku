@@ -14,6 +14,12 @@ export interface Env {
    * Mis. "https://app.contoh.id/auth/callback,id.trilinedlabs.keuangan://auth".
    */
   AUTH_RETURN_ALLOWLIST?: string;
+
+  // --- Pembayaran web (Midtrans). Kosong = checkout dinonaktifkan (503) ---
+  /** RAHASIA: `wrangler secret put MIDTRANS_SERVER_KEY`. */
+  MIDTRANS_SERVER_KEY?: string;
+  /** "production" untuk live; selain itu sandbox. */
+  MIDTRANS_ENV?: string;
 }
 
 export interface Vars {

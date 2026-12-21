@@ -83,8 +83,15 @@ describe('sync klien <-> API (end-to-end, SQLite asli)', () => {
     env: { DB: D1Database; ALLOWED_ORIGINS: string };
   };
   let server: Server;
-  beforeEach(() => {
-    server = { app: createApp({ auth }), env: { DB: createTestD1(), ALLOWED_ORIGINS: '' } };
+  beforeEach(async () => {
+    const DB = createTestD1();
+    server = { app: createApp({ auth }), env: { DB, ALLOWED_ORIGINS: '' } };
+    // Sync = premium/uji coba: akun uji baru dibuat (masih dalam uji coba 14 hari).
+    for (const id of ['user-1', 'user-2']) {
+      await DB.prepare('INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)')
+        .bind(id, id + '@example.com', Date.now())
+        .run();
+    }
   });
 
   function makeOpts(token: string | null, s: Server = server) {
