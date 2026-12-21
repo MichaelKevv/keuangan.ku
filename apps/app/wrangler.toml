@@ -1,0 +1,9 @@
+# Web (PWA statis) sebagai Worker static assets di domain utama. Build dulu: pnpm build (dengan VITE_API_URL).
+name = "keuangan-web"
+compatibility_date = "2025-06-01"
+routes = [{ pattern = "keuanganku.project-kevin.my.id", custom_domain = true }]
+
+[assets]
+directory = "./build"
+# SPA: rute tak dikenal jatuh ke index.html
+not_found_handling = "single-page-application"

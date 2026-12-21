@@ -5,8 +5,11 @@ compatibility_date = "2025-06-01"
 # Asal yang boleh memanggil API (CORS), dipisah koma.
 # https://localhost = WebView Capacitor Android (androidScheme default https).
 # Tambahkan domain web produksi saat domain sudah ada.
+# Domain produksi API (custom domain Workers; DNS dibuat otomatis oleh Cloudflare).
+routes = [{ pattern = "api-keuanganku.project-kevin.my.id", custom_domain = true }]
+
 [vars]
-ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://localhost"
+ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://localhost,https://keuanganku.project-kevin.my.id"
 
 # --- Login Google (aktif hanya bila semua terisi; kosong = /auth menjawab 503) ---
 # Buat OAuth client (tipe "Web application") di Google Cloud Console, lalu daftarkan
@@ -14,15 +17,15 @@ ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://localhost
 # GOOGLE_CLIENT_SECRET RAHASIA: `pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET` (produksi)
 # atau di apps/api/.dev.vars (lokal, tidak di-commit). Jangan taruh di file ini.
 # GOOGLE_CLIENT_ID = "xxxxxxxx.apps.googleusercontent.com"
-# PUBLIC_API_URL = "https://api.contoh.id"
+PUBLIC_API_URL = "https://api-keuanganku.project-kevin.my.id"
 # Halaman yang boleh menerima hasil login (cocok persis skema+host+path), dipisah koma:
-# AUTH_RETURN_ALLOWLIST = "https://app.contoh.id/auth/callback,http://localhost:5173/auth/callback,id.trilinedlabs.keuangan://auth"
+AUTH_RETURN_ALLOWLIST = "https://keuanganku.project-kevin.my.id/auth/callback,http://localhost:5173/auth/callback,id.trilinedlabs.keuangan://auth"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "keuangan"
 # Isi setelah menjalankan: pnpm exec wrangler d1 create keuangan
-database_id = "GANTI_DENGAN_ID_D1_ASLI"
+database_id = "f818d57f-3ed9-4ecb-8323-5699a7fa688a"
 migrations_dir = "migrations"
 
 # --- Pembayaran web (Midtrans). Kosong = checkout & webhook menjawab 503 ---
