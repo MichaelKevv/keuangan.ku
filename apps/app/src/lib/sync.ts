@@ -1,3 +1,4 @@
+import type { Table } from 'dexie';
 import { pickWinner } from '@tl/core';
 import {
   ENTITY_NAMES,
@@ -15,6 +16,12 @@ import { db, TABLE_OF } from './db';
  * perubahan yang terlewat. Kirim ulang aman karena server idempoten.
  */
 /** Error HTTP dari server sync; `status === 401` berarti sesi habis/dicabut (minta login ulang). */
+/** Semua tabel entitas + meta untuk satu transaksi pull (Dexie menerima daftar dalam bentuk array). */
+const SYNC_TABLES: Table[] = [
+  ...Object.values(TABLE_OF).map((name) => db[name]),
+  db.meta,
+] as Table[];
+
 export class SyncHttpError extends Error {
   constructor(
     message: string,
@@ -90,35 +97,31 @@ export async function syncOnce(opts: SyncOptions): Promise<{ pushed: number; pul
     const res = await f(`${opts.baseUrl}/v1/sync/pull?cursor=${cursor}`, { headers });
     if (!res.ok) throw new SyncHttpError(`Pull gagal: ${res.status}`, res.status);
     const page = (await res.json()) as PullResponse;
-    await db.transaction(
-      'rw',
-      [db.wallets, db.categories, db.transactions, db.budgets, db.recurrings, db.meta],
-      async () => {
-        for (const change of page.changes) {
-          let parsed;
-          try {
-            parsed = parseChange(change);
-          } catch {
-            continue; // data rusak dari server: lewati, jangan merusak data lokal
-          }
-          const table = db[TABLE_OF[parsed.entity]] as unknown as {
-            get(id: string): Promise<{ updatedAt: number; deletedAt: number | null } | undefined>;
-            put(v: unknown): Promise<unknown>;
-          };
-          const incoming = parsed.record as {
-            id: string;
-            updatedAt: number;
-            deletedAt: number | null;
-          };
-          const existing = await table.get(incoming.id);
-          if (pickWinner(existing, incoming) === incoming) {
-            await table.put(incoming);
-            pulled++;
-          }
+    await db.transaction('rw', SYNC_TABLES, async () => {
+      for (const change of page.changes) {
+        let parsed;
+        try {
+          parsed = parseChange(change);
+        } catch {
+          continue; // data rusak dari server: lewati, jangan merusak data lokal
         }
-        await db.meta.put({ key: 'pullCursor', value: page.cursor });
-      },
-    );
+        const table = db[TABLE_OF[parsed.entity]] as unknown as {
+          get(id: string): Promise<{ updatedAt: number; deletedAt: number | null } | undefined>;
+          put(v: unknown): Promise<unknown>;
+        };
+        const incoming = parsed.record as {
+          id: string;
+          updatedAt: number;
+          deletedAt: number | null;
+        };
+        const existing = await table.get(incoming.id);
+        if (pickWinner(existing, incoming) === incoming) {
+          await table.put(incoming);
+          pulled++;
+        }
+      }
+      await db.meta.put({ key: 'pullCursor', value: page.cursor });
+    });
     cursor = page.cursor;
     if (!page.hasMore) break;
   }

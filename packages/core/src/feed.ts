@@ -1,5 +1,6 @@
 import type { Transaction } from '@tl/shared';
-import { monthRange, WIB_OFFSET_MINUTES } from './time';
+import { periodRange } from './period';
+import { WIB_OFFSET_MINUTES } from './time';
 
 type Tx = Pick<Transaction, 'kind' | 'amount' | 'deletedAt' | 'occurredAt'>;
 
@@ -38,8 +39,13 @@ export interface DayGroup<T> {
 }
 
 /** Transaksi aktif pada satu bulan, terbaru dulu, difilter jenis. */
-export function monthFeed<T extends Tx>(txs: readonly T[], month: string, filter: FeedFilter): T[] {
-  const { start, end } = monthRange(month);
+export function monthFeed<T extends Tx>(
+  txs: readonly T[],
+  month: string,
+  filter: FeedFilter,
+  startDay = 1,
+): T[] {
+  const { start, end } = periodRange(month, startDay);
   return txs
     .filter(
       (t) =>

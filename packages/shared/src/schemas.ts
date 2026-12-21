@@ -117,6 +117,51 @@ export const recurringSchema = z.object({
 });
 export type Recurring = z.infer<typeof recurringSchema>;
 
+/**
+ * Utang-piutang: pelacak sederhana per orang, TIDAK menyentuh saldo dompet (uang pinjaman sering
+ * tidak lewat dompet yang dicatat). `lend` = piutang (saya meminjamkan), `borrow` = utang (saya meminjam).
+ * Pembayaran dicatat sebagai baris terpisah agar dua perangkat yang mencatat bayaran berbeda tidak
+ * saling menimpa (last-write-wins hanya berlaku per baris).
+ */
+export const debtSchema = z.object({
+  ...syncFields,
+  person: z.string().trim().min(1).max(60),
+  direction: z.enum(['lend', 'borrow']),
+  amount: moneyInt.positive(),
+  note: z.string().max(500),
+  /** Tanggal pinjam (epoch ms UTC). */
+  occurredAt: z.number().int().nonnegative(),
+});
+export type Debt = z.infer<typeof debtSchema>;
+
+export const debtPaymentSchema = z.object({
+  ...syncFields,
+  debtId: z.string().uuid(),
+  amount: moneyInt.positive(),
+  note: z.string().max(500),
+  paidAt: z.number().int().nonnegative(),
+});
+export type DebtPayment = z.infer<typeof debtPaymentSchema>;
+
+/** Tujuan tabungan; terkumpul = jumlah setoran (lihat goalDeposit), tidak disimpan. */
+export const goalSchema = z.object({
+  ...syncFields,
+  name: z.string().trim().min(1).max(60),
+  icon: z.string().max(40),
+  targetAmount: moneyInt.positive(),
+});
+export type Goal = z.infer<typeof goalSchema>;
+
+/** Setoran (positif) atau penarikan (negatif) pada sebuah tujuan. Tidak menyentuh saldo dompet. */
+export const goalDepositSchema = z.object({
+  ...syncFields,
+  goalId: z.string().uuid(),
+  amount: moneyInt.refine((n) => n !== 0, 'Nominal tidak boleh nol'),
+  note: z.string().max(500),
+  at: z.number().int().nonnegative(),
+});
+export type GoalDeposit = z.infer<typeof goalDepositSchema>;
+
 /** Registry entitas yang disinkronkan: tambah entitas baru di sini, sync ikut otomatis. */
 export const entitySchemas = {
   wallet: walletSchema,
@@ -124,6 +169,10 @@ export const entitySchemas = {
   transaction: transactionSchema,
   budget: budgetSchema,
   recurring: recurringSchema,
+  debt: debtSchema,
+  debtPayment: debtPaymentSchema,
+  goal: goalSchema,
+  goalDeposit: goalDepositSchema,
 } as const;
 export type EntityName = keyof typeof entitySchemas;
 export const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];

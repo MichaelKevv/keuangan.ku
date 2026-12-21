@@ -1,5 +1,5 @@
 import type { Transaction, Wallet } from '@tl/shared';
-import { monthRange } from './time';
+import { periodRange } from './period';
 
 type Tx = Pick<
   Transaction,
@@ -34,8 +34,8 @@ export interface MonthSummary {
 }
 
 /** Total pemasukan/pengeluaran sebuah bulan. Transfer TIDAK dihitung (agar laporan tidak berlipat). */
-export function monthSummary(txs: readonly Tx[], month: string): MonthSummary {
-  const { start, end } = monthRange(month);
+export function monthSummary(txs: readonly Tx[], month: string, startDay = 1): MonthSummary {
+  const { start, end } = periodRange(month, startDay);
   let income = 0;
   let expense = 0;
   for (const t of txs) {

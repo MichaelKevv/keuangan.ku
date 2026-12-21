@@ -1,5 +1,16 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Budget, Category, EntityName, Recurring, Transaction, Wallet } from '@tl/shared';
+import type {
+  Budget,
+  Category,
+  Debt,
+  DebtPayment,
+  EntityName,
+  Goal,
+  GoalDeposit,
+  Recurring,
+  Transaction,
+  Wallet,
+} from '@tl/shared';
 
 export interface Meta {
   key: string;
@@ -17,6 +28,10 @@ export class AppDB extends Dexie {
   transactions!: EntityTable<Transaction, 'id'>;
   budgets!: EntityTable<Budget, 'id'>;
   recurrings!: EntityTable<Recurring, 'id'>;
+  debts!: EntityTable<Debt, 'id'>;
+  debtPayments!: EntityTable<DebtPayment, 'id'>;
+  goals!: EntityTable<Goal, 'id'>;
+  goalDeposits!: EntityTable<GoalDeposit, 'id'>;
   meta!: EntityTable<Meta, 'key'>;
 
   constructor() {
@@ -30,6 +45,12 @@ export class AppDB extends Dexie {
       meta: 'key',
     });
     this.version(2).stores({ recurrings: 'id, updatedAt' });
+    this.version(3).stores({
+      debts: 'id, updatedAt',
+      debtPayments: 'id, debtId, updatedAt',
+      goals: 'id, updatedAt',
+      goalDeposits: 'id, goalId, updatedAt',
+    });
   }
 }
 
@@ -38,11 +59,23 @@ export const db = new AppDB();
 /** Pemetaan nama entitas protokol sync -> tabel lokal. */
 export const TABLE_OF: Record<
   EntityName,
-  'wallets' | 'categories' | 'transactions' | 'budgets' | 'recurrings'
+  | 'wallets'
+  | 'categories'
+  | 'transactions'
+  | 'budgets'
+  | 'recurrings'
+  | 'debts'
+  | 'debtPayments'
+  | 'goals'
+  | 'goalDeposits'
 > = {
   wallet: 'wallets',
   category: 'categories',
   transaction: 'transactions',
   budget: 'budgets',
   recurring: 'recurrings',
+  debt: 'debts',
+  debtPayment: 'debtPayments',
+  goal: 'goals',
+  goalDeposit: 'goalDeposits',
 };

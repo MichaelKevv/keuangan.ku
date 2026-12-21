@@ -1,5 +1,6 @@
 import type { Budget, Category, Transaction, Wallet } from '@tl/shared';
-import { monthOf, monthRange, WIB_OFFSET_MINUTES } from './time';
+import { dayIndexInPeriod, periodDays, periodOf, periodRange } from './period';
+import { WIB_OFFSET_MINUTES } from './time';
 
 type Tx = Pick<Transaction, 'kind' | 'amount' | 'categoryId' | 'deletedAt' | 'occurredAt'>;
 type Kind = 'income' | 'expense';
@@ -32,8 +33,13 @@ export interface CategoryShare {
 }
 
 /** Rincian per kategori untuk satu bulan, terbesar dulu. Transfer tidak dihitung. */
-export function categoryBreakdown(txs: readonly Tx[], month: string, kind: Kind): CategoryShare[] {
-  const { start, end } = monthRange(month);
+export function categoryBreakdown(
+  txs: readonly Tx[],
+  month: string,
+  kind: Kind,
+  startDay = 1,
+): CategoryShare[] {
+  const { start, end } = periodRange(month, startDay);
   const totals = new Map<string | null, number>();
   let grand = 0;
   for (const t of txs) {
@@ -47,13 +53,13 @@ export function categoryBreakdown(txs: readonly Tx[], month: string, kind: Kind)
 }
 
 /** Total per hari (indeks 0 = tanggal 1) untuk satu bulan, zona WIB. */
-export function dailyTotals(txs: readonly Tx[], month: string, kind: Kind): number[] {
-  const { start, end } = monthRange(month);
-  const days = new Array<number>(daysInMonth(month)).fill(0);
+export function dailyTotals(txs: readonly Tx[], month: string, kind: Kind, startDay = 1): number[] {
+  const { start, end } = periodRange(month, startDay);
+  const days = new Array<number>(periodDays(month, startDay)).fill(0);
   for (const t of txs) {
     if (t.kind !== kind || !inMonth(t, start, end)) continue;
-    const day = new Date(t.occurredAt + WIB_OFFSET_MINUTES * 60_000).getUTCDate();
-    days[day - 1] = (days[day - 1] ?? 0) + t.amount;
+    const i = dayIndexInPeriod(t.occurredAt, month, startDay);
+    days[i] = (days[i] ?? 0) + t.amount;
   }
   return days;
 }
@@ -83,13 +89,14 @@ export function monthCompare(
   month: string,
   kind: Kind,
   nowMs: number,
+  startDay = 1,
 ): MonthCompare {
-  const nowMonth = monthOf(nowMs);
-  const len = daysInMonth(month);
-  const today = new Date(nowMs + WIB_OFFSET_MINUTES * 60_000).getUTCDate();
-  const throughDay = month === nowMonth ? today : month < nowMonth ? len : 0;
-  const current = cumulative(dailyTotals(txs, month, kind)).slice(0, throughDay);
-  const previous = cumulative(dailyTotals(txs, shiftMonth(month, -1), kind));
+  const nowPeriod = periodOf(nowMs, startDay);
+  const len = periodDays(month, startDay);
+  const today = dayIndexInPeriod(nowMs, month, startDay) + 1;
+  const throughDay = month === nowPeriod ? today : month < nowPeriod ? len : 0;
+  const current = cumulative(dailyTotals(txs, month, kind, startDay)).slice(0, throughDay);
+  const previous = cumulative(dailyTotals(txs, shiftMonth(month, -1), kind, startDay));
   const currentTotal = current[current.length - 1] ?? 0;
   const previousSameDay =
     throughDay === 0 ? 0 : (previous[Math.min(throughDay, previous.length) - 1] ?? 0);
@@ -126,8 +133,9 @@ export function budgetProgress(
   >[],
   txs: readonly Tx[],
   month: string,
+  startDay = 1,
 ): { total: BudgetProgress | null; byCategory: BudgetProgress[] } {
-  const { start, end } = monthRange(month);
+  const { start, end } = periodRange(month, startDay);
   const spentBy = new Map<string | null, number>();
   let spentAll = 0;
   for (const t of txs) {
