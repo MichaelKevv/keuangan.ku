@@ -11,7 +11,7 @@
     { href: '/', label: 'Beranda', icon: '🏠' },
     { href: '/wallets', label: 'Dompet', icon: '👛' },
     { href: '/budget', label: 'Anggaran', icon: '🎯' },
-    { href: '/reports', label: 'Laporan', icon: '📊' },
+    { href: '/reports', label: 'Ringkasan', icon: '📊' },
     { href: '/categories', label: 'Kategori', icon: '🏷️' },
   ];
   const isActive = (href: string) =>

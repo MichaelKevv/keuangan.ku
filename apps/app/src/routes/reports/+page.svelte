@@ -1,8 +1,8 @@
 <script lang="ts">
   import {
     categoryBreakdown,
-    dailyTotals,
     formatRupiah,
+    monthCompare,
     monthOf,
     monthSummary,
     transactionsToCsv,
@@ -10,6 +10,8 @@
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
+  import Donut from '#lib/components/Donut.svelte';
+  import CompareChart from '#lib/components/CompareChart.svelte';
 
   let month = $state(monthOf(Date.now()));
   let tab = $state<'expense' | 'income'>('expense');
@@ -20,19 +22,16 @@
 
   const summary = $derived(monthSummary(txs.current, month));
   const rows = $derived(categoryBreakdown(txs.current, month, tab));
-  const days = $derived(dailyTotals(txs.current, month, tab));
-  const peak = $derived(Math.max(1, ...days));
+  const now = Date.now();
+  const cmp = $derived(monthCompare(txs.current, month, tab, now));
+  const total = $derived(rows.reduce((sum, r) => sum + r.total, 0));
   const catOf = (id: string | null) => categories.current.find((c) => c.id === id);
 
-  // Grafik batang harian: SVG sederhana, tanpa library.
-  const W = 300;
-  const H = 70;
-  const barH = (v: number) => (v / peak) * (H - 4);
   const catLabel = (id: string | null) => {
     const c = catOf(id);
     return c ? `${c.icon} ${c.name}` : 'Tanpa kategori';
   };
-  const barW = $derived(W / Math.max(1, days.length));
+  const colorOf = (id: string | null) => catOf(id)?.color ?? '#94a3b8';
 
   function exportCsv() {
     const csv = transactionsToCsv(txs.current, wallets.current, categories.current);
@@ -46,11 +45,11 @@
 </script>
 
 <svelte:head>
-  <title>Laporan</title>
+  <title>Ringkasan</title>
 </svelte:head>
 
 <main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <h1 class="text-xl font-bold">Laporan</h1>
+  <h1 class="text-xl font-bold">Ringkasan</h1>
   <MonthPicker bind:month />
 
   <section class="grid grid-cols-3 gap-2 text-center text-sm" aria-label="Ringkasan bulan">
@@ -82,31 +81,63 @@
     {/each}
   </div>
 
-  <section class="rounded-2xl bg-white p-4 shadow-sm" aria-label="Grafik harian">
-    <h2 class="mb-2 text-sm font-semibold">Per hari</h2>
-    <svg viewBox="0 0 {W} {H}" class="w-full" role="img" aria-label="Grafik batang per hari">
-      {#each days as v, i (i)}
-        <rect
-          x={i * barW + 1}
-          y={H - barH(v)}
-          width={Math.max(1, barW - 2)}
-          height={barH(v)}
-          rx="1"
-          class={tab === 'expense' ? 'fill-rose-400' : 'fill-emerald-400'}
-        />
-      {/each}
-    </svg>
-    <p class="mt-1 flex justify-between text-xs text-slate-500">
-      <span>1</span><span>{days.length}</span>
-    </p>
+  <section class="rounded-2xl bg-white p-4 shadow-sm" aria-label="Perbandingan dengan bulan lalu">
+    <h2 class="text-sm font-semibold">Dibanding bulan lalu</h2>
+    {#if cmp.throughDay === 0}
+      <p class="mt-2 text-sm text-slate-500">Belum ada data untuk bulan ini.</p>
+    {:else}
+      <p class="mt-1 text-sm text-slate-600">
+        {#if cmp.diff === 0}
+          Sama dengan bulan lalu pada tanggal yang sama.
+        {:else}
+          <strong>{formatRupiah(Math.abs(cmp.diff))}</strong>
+          {cmp.diff > 0 ? 'lebih banyak' : 'lebih sedikit'} dari bulan lalu sampai tanggal {cmp.throughDay}.
+        {/if}
+      </p>
+      <CompareChart
+        current={cmp.current}
+        previous={cmp.previous}
+        color={tab === 'expense' ? '#e11d48' : '#059669'}
+        label="Grafik kumulatif bulan ini dibanding bulan lalu"
+      />
+      <p class="mt-1 flex gap-4 text-xs text-slate-500">
+        <span class="flex items-center gap-1">
+          <i
+            class="inline-block size-2 rounded-full {tab === 'expense'
+              ? 'bg-rose-600'
+              : 'bg-emerald-600'}"
+          ></i>Bulan ini
+        </span>
+        <span class="flex items-center gap-1">
+          <i class="inline-block size-2 rounded-full bg-slate-300"></i>Bulan lalu
+        </span>
+      </p>
+    {/if}
   </section>
+
+  {#if rows.length}
+    <section class="rounded-2xl bg-white p-4 shadow-sm" aria-label="Komposisi per kategori">
+      <h2 class="mb-2 text-sm font-semibold">Komposisi</h2>
+      <Donut
+        slices={rows.map((r) => ({ value: r.total, color: colorOf(r.categoryId) }))}
+        center={formatRupiah(total)}
+        label="Komposisi {tab === 'expense' ? 'pengeluaran' : 'pemasukan'} per kategori"
+      />
+    </section>
+  {/if}
 
   <section class="flex flex-col gap-2" aria-label="Rincian per kategori">
     <h2 class="font-semibold">Per kategori</h2>
     {#each rows as r (r.categoryId ?? 'none')}
       <article class="rounded-xl bg-white p-3 shadow-sm">
         <div class="flex justify-between gap-2">
-          <p class="min-w-0 truncate font-medium">{catLabel(r.categoryId)}</p>
+          <p class="flex min-w-0 items-center gap-2 truncate font-medium">
+            <i
+              class="inline-block size-3 shrink-0 rounded-full"
+              style="background:{colorOf(r.categoryId)}"
+            ></i>
+            {catLabel(r.categoryId)}
+          </p>
           <p class="font-semibold">{formatRupiah(r.total)}</p>
         </div>
         <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">

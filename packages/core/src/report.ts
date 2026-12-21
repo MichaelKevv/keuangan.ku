@@ -1,5 +1,5 @@
 import type { Budget, Category, Transaction, Wallet } from '@tl/shared';
-import { monthRange, WIB_OFFSET_MINUTES } from './time';
+import { monthOf, monthRange, WIB_OFFSET_MINUTES } from './time';
 
 type Tx = Pick<Transaction, 'kind' | 'amount' | 'categoryId' | 'deletedAt' | 'occurredAt'>;
 type Kind = 'income' | 'expense';
@@ -56,6 +56,51 @@ export function dailyTotals(txs: readonly Tx[], month: string, kind: Kind): numb
     days[day - 1] = (days[day - 1] ?? 0) + t.amount;
   }
   return days;
+}
+
+const cumulative = (days: readonly number[]): number[] => {
+  let sum = 0;
+  return days.map((v) => (sum += v));
+};
+
+export interface MonthCompare {
+  /** Kumulatif bulan ini per hari, sampai `throughDay` (hari ini untuk bulan berjalan). */
+  current: number[];
+  /** Kumulatif bulan sebelumnya, sebulan penuh. */
+  previous: number[];
+  /** 0 = bulan depan (belum ada data), selain itu 1..jumlah hari. */
+  throughDay: number;
+  currentTotal: number;
+  /** Total bulan sebelumnya sampai hari yang sama (apel dengan apel). */
+  previousSameDay: number;
+  /** currentTotal - previousSameDay (positif = lebih banyak dari bulan lalu). */
+  diff: number;
+}
+
+/** Perbandingan kumulatif bulan ini vs bulan sebelumnya sampai hari yang sama. */
+export function monthCompare(
+  txs: readonly Tx[],
+  month: string,
+  kind: Kind,
+  nowMs: number,
+): MonthCompare {
+  const nowMonth = monthOf(nowMs);
+  const len = daysInMonth(month);
+  const today = new Date(nowMs + WIB_OFFSET_MINUTES * 60_000).getUTCDate();
+  const throughDay = month === nowMonth ? today : month < nowMonth ? len : 0;
+  const current = cumulative(dailyTotals(txs, month, kind)).slice(0, throughDay);
+  const previous = cumulative(dailyTotals(txs, shiftMonth(month, -1), kind));
+  const currentTotal = current[current.length - 1] ?? 0;
+  const previousSameDay =
+    throughDay === 0 ? 0 : (previous[Math.min(throughDay, previous.length) - 1] ?? 0);
+  return {
+    current,
+    previous,
+    throughDay,
+    currentTotal,
+    previousSameDay,
+    diff: currentTotal - previousSameDay,
+  };
 }
 
 export interface BudgetProgress {

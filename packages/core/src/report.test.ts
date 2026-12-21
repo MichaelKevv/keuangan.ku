@@ -5,6 +5,7 @@ import {
   csvText,
   dailyTotals,
   daysInMonth,
+  monthCompare,
   shiftMonth,
   transactionsToCsv,
 } from './index';
@@ -207,5 +208,59 @@ describe('CSV', () => {
     );
     const row = csv.slice(1).split('\r\n')[1]!;
     expect(row).toBe("2026-02-10 12:00,Pengeluaran,1,'=cmd|calc,,'@x,'=1+1");
+  });
+});
+
+describe('monthCompare', () => {
+  const at = (iso: string) => Date.parse(iso);
+  const e = (amount: number, iso: string, deletedAt: number | null = null) => ({
+    kind: 'expense' as const,
+    amount,
+    categoryId: null,
+    occurredAt: at(iso),
+    deletedAt,
+  });
+  const txs = [
+    e(100, '2026-11-01T10:00:00+07:00'),
+    e(200, '2026-11-03T10:00:00+07:00'),
+    e(300, '2026-11-25T10:00:00+07:00'),
+    e(50, '2026-12-02T10:00:00+07:00'),
+    e(70, '2026-12-03T10:00:00+07:00'),
+    e(999, '2026-12-03T11:00:00+07:00', 1), // terhapus: diabaikan
+    { ...e(5000, '2026-12-03T12:00:00+07:00'), kind: 'income' as const },
+  ];
+  const now = at('2026-12-03T20:00:00+07:00');
+
+  it('bulan berjalan: kumulatif sampai hari ini, dibanding bulan lalu di hari yang sama', () => {
+    const r = monthCompare(txs, '2026-12', 'expense', now);
+    expect(r.throughDay).toBe(3);
+    expect(r.current).toEqual([0, 50, 120]);
+    expect(r.currentTotal).toBe(120);
+    expect(r.previous).toHaveLength(30);
+    expect(r.previousSameDay).toBe(300); // 1 Nov (100) + 3 Nov (200); 25 Nov belum dihitung
+    expect(r.diff).toBe(-180);
+  });
+
+  it('bulan lalu (sudah lewat): penuh sebulan, dibanding sebulan penuh sebelumnya', () => {
+    const r = monthCompare(txs, '2026-11', 'expense', now);
+    expect(r.throughDay).toBe(30);
+    expect(r.currentTotal).toBe(600);
+    expect(r.previousSameDay).toBe(0);
+    expect(r.diff).toBe(600);
+  });
+
+  it('bulan depan: kosong', () => {
+    const r = monthCompare(txs, '2027-01', 'expense', now);
+    expect(r).toMatchObject({ throughDay: 0, current: [], currentTotal: 0, diff: 0 });
+  });
+
+  it('batas bulan: 31 hari vs bulan lalu 30 hari tidak keluar indeks', () => {
+    const r = monthCompare(txs, '2026-12', 'expense', at('2026-12-31T12:00:00+07:00'));
+    expect(r.throughDay).toBe(31);
+    expect(r.previousSameDay).toBe(600); // total penuh November
+  });
+
+  it('jenis lain dihitung terpisah', () => {
+    expect(monthCompare(txs, '2026-12', 'income', now).currentTotal).toBe(5000);
   });
 });
