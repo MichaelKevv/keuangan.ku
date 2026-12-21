@@ -2,6 +2,8 @@
   import type { Category } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
   import { addCategory, deleteCategory, updateCategory } from '#lib/manage';
 
   const categories = live(
@@ -81,23 +83,17 @@
   <title>Kategori</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <header class="flex items-center justify-between">
-    <h1 class="text-xl font-bold">Kategori</h1>
-    <button
-      class="min-h-11 rounded-lg bg-emerald-600 px-4 font-medium text-white"
-      onclick={startAdd}
-    >
-      + Tambah
+<main class="page">
+  <header class="page-head">
+    <h1>Kategori</h1>
+    <button class="btn btn-primary" onclick={startAdd}>
+      <Icon svg={icons.plus} size={18} />Tambah kategori
     </button>
   </header>
 
-  <div class="grid grid-cols-2 gap-2" role="group" aria-label="Jenis kategori">
+  <div class="seg lg:w-80" role="group" aria-label="Jenis kategori">
     {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
       <button
-        class="min-h-11 rounded-lg border font-medium {tab === k
-          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-          : 'border-slate-200 bg-white'}"
         aria-pressed={tab === k}
         onclick={() => {
           tab = k;
@@ -110,98 +106,114 @@
   </div>
 
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
 
-  {#if formOpen}
-    <form onsubmit={save} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 class="font-semibold">{editingId ? 'Ubah kategori' : 'Kategori baru'}</h2>
-      <div class="grid grid-cols-[5rem_1fr] gap-2">
-        <label class="flex flex-col gap-1 text-sm">
-          Ikon
-          <input
-            class="min-h-11 rounded-lg border border-slate-300 px-2 text-center text-xl"
-            maxlength="8"
-            required
-            bind:value={icon}
-          />
-        </label>
-        <label class="flex flex-col gap-1 text-sm">
-          Nama
-          <input
-            class="min-h-11 rounded-lg border border-slate-300 px-3"
-            maxlength="60"
-            required
-            bind:value={name}
-          />
-        </label>
-      </div>
-      <fieldset class="flex flex-wrap gap-2">
-        <legend class="mb-1 text-sm">Warna</legend>
-        {#each COLORS as c (c)}
-          <button
-            type="button"
-            class="size-11 rounded-full border-2 {color === c
-              ? 'border-slate-900'
-              : 'border-transparent'}"
-            style="background:{c}"
-            aria-label="Warna {c}"
-            aria-pressed={color === c}
-            onclick={() => (color = c)}
-          ></button>
-        {/each}
-      </fieldset>
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          class="min-h-11 rounded-lg border border-slate-300"
-          onclick={() => (formOpen = false)}
+  <div
+    class="grid grid-cols-1 gap-4 lg:items-start lg:gap-8 {formOpen
+      ? 'lg:grid-cols-[minmax(0,1fr)_22rem]'
+      : ''}"
+  >
+    {#if formOpen}
+      <form
+        onsubmit={save}
+        class="card flex flex-col gap-3 p-4 lg:sticky lg:top-10 lg:order-last lg:p-5"
+      >
+        <h2 class="section-title">{editingId ? 'Ubah kategori' : 'Kategori baru'}</h2>
+        <div class="grid grid-cols-[5rem_1fr] gap-2">
+          <label class="field-label">
+            Ikon
+            <input
+              class="field px-2 text-center text-xl"
+              maxlength="8"
+              required
+              bind:value={icon}
+            />
+          </label>
+          <label class="field-label">
+            Nama
+            <input class="field" maxlength="60" required bind:value={name} />
+          </label>
+        </div>
+        <fieldset class="flex flex-wrap gap-2">
+          <legend class="mb-1.5 text-[0.8125rem] font-semibold text-muted">Warna</legend>
+          {#each COLORS as c (c)}
+            <button
+              type="button"
+              class="size-11 rounded-full border-2 {color === c
+                ? 'border-fg'
+                : 'border-transparent'}"
+              style="background:{c}"
+              aria-label="Warna {c}"
+              aria-pressed={color === c}
+              onclick={() => (color = c)}
+            ></button>
+          {/each}
+        </fieldset>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" class="btn btn-secondary" onclick={() => (formOpen = false)}>
+            Batal
+          </button>
+          <button class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    {/if}
+
+    <section aria-label="Daftar kategori">
+      {#if shown.length}
+        <ul
+          class="card divide-y divide-line lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none xl:grid-cols-3"
         >
-          Batal
-        </button>
-        <button class="min-h-11 rounded-lg bg-emerald-600 font-semibold text-white">Simpan</button>
-      </div>
-    </form>
-  {/if}
-
-  <section class="flex flex-col gap-2" aria-label="Daftar kategori">
-    {#each shown as c (c.id)}
-      <article class="rounded-xl bg-white p-3 shadow-sm {c.archived ? 'opacity-60' : ''}">
-        <div class="flex items-center gap-3">
-          <span
-            class="flex size-10 items-center justify-center rounded-full text-xl"
-            style="background:{c.color}33"
-            aria-hidden="true"
-          >
-            {c.icon}
-          </span>
-          <p class="flex-1 font-medium">
-            {c.name}{#if c.archived}<span class="ml-2 text-xs text-slate-500">(arsip)</span>{/if}
-          </p>
-        </div>
-        <div class="mt-2 flex gap-2 text-sm">
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => startEdit(c)}
-          >
-            Ubah
-          </button>
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => archive(c, !c.archived)}
-          >
-            {c.archived ? 'Pulihkan' : 'Arsipkan'}
-          </button>
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-rose-200 text-rose-700"
-            onclick={() => remove(c)}
-          >
-            Hapus
-          </button>
-        </div>
-      </article>
-    {:else}
-      <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">Belum ada kategori.</p>
-    {/each}
-  </section>
+          {#each shown as c (c.id)}
+            <li
+              class="flex items-center gap-3 p-3 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:shadow-[var(--shadow)] {c.archived
+                ? 'opacity-60'
+                : ''}"
+            >
+              <span
+                class="flex size-10 shrink-0 items-center justify-center rounded-full text-xl"
+                style="background:color-mix(in srgb, {c.color} 20%, transparent)"
+                aria-hidden="true"
+              >
+                {c.icon}
+              </span>
+              <p class="min-w-0 flex-1 truncate font-semibold">
+                {c.name}{#if c.archived}<span class="ml-2 text-xs font-normal text-muted">
+                    (arsip)
+                  </span>{/if}
+              </p>
+              <div class="flex shrink-0">
+                <button
+                  class="btn btn-ghost btn-icon"
+                  aria-label="Ubah {c.name}"
+                  title="Ubah"
+                  onclick={() => startEdit(c)}
+                >
+                  <Icon svg={icons.pencil} size={18} />
+                </button>
+                <button
+                  class="btn btn-ghost btn-icon"
+                  aria-label="{c.archived ? 'Pulihkan' : 'Arsipkan'} {c.name}"
+                  title={c.archived ? 'Pulihkan' : 'Arsipkan'}
+                  onclick={() => archive(c, !c.archived)}
+                >
+                  <Icon svg={icons.archive} size={18} />
+                </button>
+                <button
+                  class="btn btn-ghost btn-icon hover:text-expense"
+                  aria-label="Hapus {c.name}"
+                  title="Hapus"
+                  onclick={() => remove(c)}
+                >
+                  <Icon svg={icons.trash} size={18} />
+                </button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Belum ada kategori.</p>
+      {/if}
+    </section>
+  </div>
 </main>

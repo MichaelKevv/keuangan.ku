@@ -40,6 +40,7 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/browser": "^9.0.2",
     "@capacitor/core": "^9.2.0",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@tl/core": "workspace:*",
     "@tl/shared": "workspace:*",
     "dexie": "^4.4.7"

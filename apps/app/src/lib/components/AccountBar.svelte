@@ -101,34 +101,20 @@
 </script>
 
 {#if loginEnabled()}
-  <section class="rounded-2xl bg-white p-3 text-sm shadow-sm" aria-label="Akun dan sinkronisasi">
+  <section class="card flex flex-col gap-2 p-4 text-sm" aria-label="Akun dan sinkronisasi">
+    <h2 class="section-title">Akun & sinkronisasi</h2>
     {#if session}
-      <p class="truncate font-medium">{session.user.email}</p>
-      <p class="text-slate-500" role="status">{status}</p>
-      <div class="mt-2 flex flex-wrap gap-2">
-        <button
-          class="min-h-11 rounded-lg border border-slate-300 px-3 disabled:opacity-50"
-          disabled={busy}
-          onclick={sync}
-        >
-          Sinkronkan
-        </button>
-        <button class="min-h-11 rounded-lg border border-slate-300 px-3" onclick={signOut}>
-          Keluar
-        </button>
-        <button class="min-h-11 rounded-lg px-3 text-rose-600" onclick={removeAccount}>
-          Hapus akun
-        </button>
+      <p class="truncate font-semibold">{session.user.email}</p>
+      <p class="text-muted" role="status">{status}</p>
+      <div class="mt-1 flex flex-wrap gap-2">
+        <button class="btn btn-primary" disabled={busy} onclick={sync}>Sinkronkan</button>
+        <button class="btn btn-secondary" onclick={signOut}>Keluar</button>
+        <button class="btn btn-ghost text-expense" onclick={removeAccount}>Hapus akun</button>
       </div>
     {:else}
-      <p class="text-slate-600">Masuk untuk menyinkronkan data antara HP dan web. Opsional.</p>
-      {#if status}<p class="text-slate-500" role="status">{status}</p>{/if}
-      <button
-        class="mt-2 min-h-11 w-full rounded-lg border border-slate-300 px-3 font-medium"
-        onclick={signIn}
-      >
-        Masuk dengan Google
-      </button>
+      <p class="text-muted">Masuk untuk menyinkronkan data antara HP dan web. Opsional.</p>
+      {#if status}<p class="text-muted" role="status">{status}</p>{/if}
+      <button class="btn btn-secondary mt-1 w-full" onclick={signIn}>Masuk dengan Google</button>
     {/if}
   </section>
 {/if}

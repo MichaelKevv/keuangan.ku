@@ -14,6 +14,8 @@
   import MonthPicker from '#lib/components/MonthPicker.svelte';
   import Donut from '#lib/components/Donut.svelte';
   import CompareChart from '#lib/components/CompareChart.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
 
   const sd = settings.startDay;
   let month = $state(periodOf(Date.now(), sd));
@@ -51,118 +53,130 @@
   <title>Ringkasan</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <h1 class="text-xl font-bold">Ringkasan</h1>
-  <MonthPicker bind:month startDay={sd} />
-
-  <section class="grid grid-cols-3 gap-2 text-center text-sm" aria-label="Ringkasan bulan">
-    <div class="rounded-xl bg-white p-3 shadow-sm">
-      <p class="text-slate-500">Masuk</p>
-      <p class="font-semibold text-emerald-600">{formatRupiah(summary.income)}</p>
-    </div>
-    <div class="rounded-xl bg-white p-3 shadow-sm">
-      <p class="text-slate-500">Keluar</p>
-      <p class="font-semibold text-rose-600">{formatRupiah(summary.expense)}</p>
-    </div>
-    <div class="rounded-xl bg-white p-3 shadow-sm">
-      <p class="text-slate-500">Selisih</p>
-      <p class="font-semibold">{formatRupiah(summary.income - summary.expense)}</p>
-    </div>
-  </section>
-
-  <div class="grid grid-cols-2 gap-2" role="group" aria-label="Jenis laporan">
-    {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
-      <button
-        class="min-h-11 rounded-lg border font-medium {tab === k
-          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-          : 'border-slate-200 bg-white'}"
-        aria-pressed={tab === k}
-        onclick={() => (tab = k)}
-      >
-        {label}
+<main class="page">
+  <header class="page-head">
+    <h1>Ringkasan</h1>
+    <div class="flex items-center gap-3">
+      <div class="hidden w-72 lg:block"><MonthPicker bind:month startDay={sd} /></div>
+      <button class="btn btn-secondary hidden lg:inline-flex" onclick={exportCsv}>
+        <Icon svg={icons.download} size={18} />Ekspor CSV
       </button>
+    </div>
+  </header>
+  <div class="lg:hidden"><MonthPicker bind:month startDay={sd} /></div>
+
+  <dl
+    class="card grid divide-y divide-line lg:grid-cols-3 lg:gap-4 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none"
+    aria-label="Ringkasan bulan"
+  >
+    {#each [{ label: 'Masuk', value: summary.income, tone: 'text-income' }, { label: 'Keluar', value: summary.expense, tone: 'text-expense' }, { label: 'Selisih', value: summary.income - summary.expense, tone: '' }] as s (s.label)}
+      <div
+        class="flex min-w-0 items-center justify-between gap-3 px-4 py-3 lg:block lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
+      >
+        <dt class="text-xs font-medium text-muted lg:text-sm">{s.label}</dt>
+        <dd
+          class="num truncate text-[0.9375rem] font-bold lg:mt-1 lg:text-xl lg:font-extrabold xl:text-[1.75rem] {s.tone}"
+        >
+          {formatRupiah(s.value)}
+        </dd>
+      </div>
+    {/each}
+  </dl>
+
+  <div class="seg lg:w-80" role="group" aria-label="Jenis laporan">
+    {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
+      <button data-tone={k} aria-pressed={tab === k} onclick={() => (tab = k)}>{label}</button>
     {/each}
   </div>
 
-  <section class="rounded-2xl bg-white p-4 shadow-sm" aria-label="Perbandingan dengan bulan lalu">
-    <h2 class="text-sm font-semibold">Dibanding bulan lalu</h2>
-    {#if cmp.throughDay === 0}
-      <p class="mt-2 text-sm text-slate-500">Belum ada data untuk bulan ini.</p>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
+    <section class="card p-4 lg:p-6" aria-labelledby="cmp-title">
+      <h2 id="cmp-title" class="section-title">Dibanding bulan lalu</h2>
+      {#if cmp.throughDay === 0}
+        <p class="mt-2 text-sm text-muted">Belum ada data untuk bulan ini.</p>
+      {:else}
+        <p class="mt-1 text-sm text-muted">
+          {#if cmp.diff === 0}
+            Sama dengan bulan lalu pada tanggal yang sama.
+          {:else}
+            <strong class="num text-fg">{formatRupiah(Math.abs(cmp.diff))}</strong>
+            {cmp.diff > 0 ? 'lebih banyak' : 'lebih sedikit'} dari bulan lalu sampai tanggal {cmp.throughDay}.
+          {/if}
+        </p>
+        <div class="mt-4">
+          <CompareChart
+            current={cmp.current}
+            previous={cmp.previous}
+            color={tab === 'expense' ? 'var(--expense)' : 'var(--income)'}
+            label="Grafik kumulatif bulan ini dibanding bulan lalu"
+          />
+        </div>
+        <p class="mt-2 flex gap-4 text-xs text-muted">
+          <span class="flex items-center gap-1.5">
+            <i
+              class="inline-block size-2 rounded-full {tab === 'expense'
+                ? 'bg-expense'
+                : 'bg-income'}"
+            ></i>Bulan ini
+          </span>
+          <span class="flex items-center gap-1.5">
+            <i class="inline-block size-2 rounded-full bg-line-strong"></i>Bulan lalu
+          </span>
+        </p>
+      {/if}
+    </section>
+
+    <section class="card p-4 lg:p-6" aria-labelledby="mix-title">
+      <h2 id="mix-title" class="section-title">Komposisi</h2>
+      {#if rows.length}
+        <div class="mt-3">
+          <Donut
+            slices={rows.map((r) => ({ value: r.total, color: colorOf(r.categoryId) }))}
+            center={formatRupiah(total)}
+            label="Komposisi {tab === 'expense' ? 'pengeluaran' : 'pemasukan'} per kategori"
+          />
+        </div>
+      {:else}
+        <p class="mt-2 text-sm text-muted">Belum ada data bulan ini.</p>
+      {/if}
+    </section>
+  </div>
+
+  <section class="flex flex-col gap-2" aria-labelledby="cat-title">
+    <h2 id="cat-title" class="section-title">Per kategori</h2>
+    {#if rows.length}
+      <ul class="card divide-y divide-line">
+        {#each rows as r (r.categoryId ?? 'none')}
+          <li
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 p-3 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_3.5rem_9rem] lg:px-5"
+          >
+            <p class="flex min-w-0 items-center gap-2 truncate text-sm font-semibold">
+              <i
+                class="inline-block size-2.5 shrink-0 rounded-full"
+                style="background:{colorOf(r.categoryId)}"
+              ></i>
+              {catLabel(r.categoryId)}
+              <span class="num font-medium text-muted lg:hidden">{Math.round(r.share * 100)}%</span>
+            </p>
+            <p class="num text-right text-sm font-bold lg:order-last">{formatRupiah(r.total)}</p>
+            <div class="track col-span-2 h-1.5 lg:col-span-1">
+              <div
+                class="h-full rounded-full"
+                style="width:{(r.share * 100).toFixed(1)}%;background:{colorOf(r.categoryId)}"
+              ></div>
+            </div>
+            <p class="num hidden text-right text-xs text-muted lg:block">
+              {Math.round(r.share * 100)}%
+            </p>
+          </li>
+        {/each}
+      </ul>
     {:else}
-      <p class="mt-1 text-sm text-slate-600">
-        {#if cmp.diff === 0}
-          Sama dengan bulan lalu pada tanggal yang sama.
-        {:else}
-          <strong>{formatRupiah(Math.abs(cmp.diff))}</strong>
-          {cmp.diff > 0 ? 'lebih banyak' : 'lebih sedikit'} dari bulan lalu sampai tanggal {cmp.throughDay}.
-        {/if}
-      </p>
-      <CompareChart
-        current={cmp.current}
-        previous={cmp.previous}
-        color={tab === 'expense' ? '#e11d48' : '#059669'}
-        label="Grafik kumulatif bulan ini dibanding bulan lalu"
-      />
-      <p class="mt-1 flex gap-4 text-xs text-slate-500">
-        <span class="flex items-center gap-1">
-          <i
-            class="inline-block size-2 rounded-full {tab === 'expense'
-              ? 'bg-rose-600'
-              : 'bg-emerald-600'}"
-          ></i>Bulan ini
-        </span>
-        <span class="flex items-center gap-1">
-          <i class="inline-block size-2 rounded-full bg-slate-300"></i>Bulan lalu
-        </span>
-      </p>
+      <p class="empty">Belum ada data bulan ini.</p>
     {/if}
   </section>
 
-  {#if rows.length}
-    <section class="rounded-2xl bg-white p-4 shadow-sm" aria-label="Komposisi per kategori">
-      <h2 class="mb-2 text-sm font-semibold">Komposisi</h2>
-      <Donut
-        slices={rows.map((r) => ({ value: r.total, color: colorOf(r.categoryId) }))}
-        center={formatRupiah(total)}
-        label="Komposisi {tab === 'expense' ? 'pengeluaran' : 'pemasukan'} per kategori"
-      />
-    </section>
-  {/if}
-
-  <section class="flex flex-col gap-2" aria-label="Rincian per kategori">
-    <h2 class="font-semibold">Per kategori</h2>
-    {#each rows as r (r.categoryId ?? 'none')}
-      <article class="rounded-xl bg-white p-3 shadow-sm">
-        <div class="flex justify-between gap-2">
-          <p class="flex min-w-0 items-center gap-2 truncate font-medium">
-            <i
-              class="inline-block size-3 shrink-0 rounded-full"
-              style="background:{colorOf(r.categoryId)}"
-            ></i>
-            {catLabel(r.categoryId)}
-          </p>
-          <p class="font-semibold">{formatRupiah(r.total)}</p>
-        </div>
-        <div class="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-          <div
-            class="h-full"
-            style="width:{(r.share * 100).toFixed(1)}%;background:{catOf(r.categoryId)?.color ??
-              '#94a3b8'}"
-          ></div>
-        </div>
-        <p class="mt-1 text-xs text-slate-500">{Math.round(r.share * 100)}%</p>
-      </article>
-    {:else}
-      <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">
-        Belum ada data bulan ini.
-      </p>
-    {/each}
-  </section>
-
-  <button
-    class="min-h-12 rounded-xl border border-slate-300 bg-white font-medium"
-    onclick={exportCsv}
-  >
-    Ekspor semua transaksi (CSV)
+  <button class="btn btn-secondary min-h-12 lg:hidden" onclick={exportCsv}>
+    <Icon svg={icons.download} size={18} />Ekspor semua transaksi (CSV)
   </button>
 </main>

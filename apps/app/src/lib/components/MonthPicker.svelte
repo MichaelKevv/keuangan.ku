@@ -1,5 +1,7 @@
 <script lang="ts">
   import { periodRange, shiftMonth } from '@tl/core';
+  import Icon from './Icon.svelte';
+  import * as icons from '#lib/icons';
 
   let { month = $bindable(), startDay = 1 }: { month: string; startDay?: number } = $props();
 
@@ -19,23 +21,25 @@
   });
 </script>
 
-<div class="flex items-center justify-between rounded-xl bg-white p-1 shadow-sm">
+<div
+  class="flex items-center justify-between gap-1 rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow)]"
+>
   <button
-    class="min-h-11 min-w-11 rounded-lg text-lg"
+    class="btn btn-ghost btn-icon"
     aria-label="Bulan sebelumnya"
     onclick={() => (month = shiftMonth(month, -1))}
   >
-    ‹
+    <Icon svg={icons.left} />
   </button>
   <span class="text-center" aria-live="polite">
-    <span class="block font-semibold capitalize">{label}</span>
-    {#if range}<span class="block text-xs text-slate-500">{range}</span>{/if}
+    <span class="block text-[0.9375rem] font-bold capitalize">{label}</span>
+    {#if range}<span class="num block text-xs text-muted">{range}</span>{/if}
   </span>
   <button
-    class="min-h-11 min-w-11 rounded-lg text-lg"
+    class="btn btn-ghost btn-icon"
     aria-label="Bulan berikutnya"
     onclick={() => (month = shiftMonth(month, 1))}
   >
-    ›
+    <Icon svg={icons.right} />
   </button>
 </div>

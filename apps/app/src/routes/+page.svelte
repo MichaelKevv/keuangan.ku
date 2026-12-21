@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { BRAND } from '@tl/shared';
+  import { onMount, type Component } from 'svelte';
+  import { BRAND } from '@tl/shared/brand';
   import type { Transaction } from '@tl/shared';
   import {
     dayLabel,
@@ -9,20 +9,24 @@
     groupByDay,
     monthFeed,
     monthSummary,
-    parseAmount,
     periodOf,
-    parseQuickEntry,
     safeToSpend,
     walletBalance,
     type FeedFilter,
   } from '@tl/core';
   import { db } from '#lib/db';
-  import { addTransaction, ensureSeed, softDelete } from '#lib/repo';
+  import { ensureSeed } from '#lib/repo';
   import { runDueRecurring } from '#lib/recurring';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
+  import QuickEntry from '#lib/components/QuickEntry.svelte';
   import TransactionEditor from '#lib/components/TransactionEditor.svelte';
+
+  // Formulir rinci hanya tampil inline di web; di HP lewat tombol Catat (lembar input).
+  let EntryForm = $state<Component | null>(null);
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
@@ -47,339 +51,297 @@
     { value: 'transfer', label: 'Transfer' },
   ];
 
+  const todayText = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Asia/Jakarta',
+  }).format(now);
+
   const summary = $derived(monthSummary(txs.current, month, sd));
   const todaySpend = $derived(expenseOnDay(txs.current, now));
   const totalBalance = $derived(
     wallets.current.reduce((sum, w) => sum + walletBalance(w, txs.current), 0),
   );
   const groups = $derived(groupByDay(monthFeed(txs.current, month, filter, sd)));
+  const countOf = (kind: FeedFilter) => monthFeed(txs.current, month, kind, sd).length;
+
+  // "Aman dibelanjakan" selalu tentang hari ini (periode berjalan), apa pun bulan yang sedang dilihat.
   const monthBudget = $derived(
     budgets.current.find((b) => b.month === currentMonth && b.categoryId === null),
   );
-  const safe = $derived(
-    monthBudget
-      ? safeToSpend(monthBudget.limit, monthSummary(txs.current, currentMonth, sd).expense, now, sd)
-      : null,
+  const spentNow = $derived(monthSummary(txs.current, currentMonth, sd).expense);
+  const safe = $derived(monthBudget ? safeToSpend(monthBudget.limit, spentNow, now, sd) : null);
+  const budgetPct = $derived(
+    monthBudget && monthBudget.limit > 0 ? Math.min(100, (spentNow / monthBudget.limit) * 100) : 0,
   );
 
-  let kind = $state<'expense' | 'income'>('expense');
-  let amountText = $state('');
-  let categoryId = $state('');
-  let walletId = $state('');
-  let note = $state('');
-  let error = $state('');
-
-  const kindCategories = $derived(categories.current.filter((c) => c.kind === kind && !c.archived));
-  const activeWalletId = $derived(walletId || wallets.current[0]?.id || '');
-  const activeCategoryId = $derived(
-    kindCategories.some((c) => c.id === categoryId) ? categoryId : (kindCategories[0]?.id ?? ''),
-  );
   const categoryMap = $derived(new Map(categories.current.map((c) => [c.id, c])));
   const walletName = $derived(new Map(allWallets.current.map((w) => [w.id, w.name])));
   const catOf = (id: string | null) => (id ? categoryMap.get(id) : undefined);
 
   onMount(() => {
+    if (matchMedia('(min-width: 64rem)').matches) {
+      void import('#lib/components/EntryForm.svelte').then((m) => (EntryForm = m.default));
+    }
     // Seed dulu, lalu buat transaksi otomatis (gaji/cicilan) yang sudah jatuh tempo.
     void ensureSeed().then(() => runDueRecurring());
   });
 
-  async function submit(e: SubmitEvent) {
-    e.preventDefault();
-    const amount = parseAmount(amountText);
-    if (amount === null) {
-      error = 'Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt';
-      return;
-    }
-    if (!activeWalletId) {
-      error = 'Belum ada dompet.';
-      return;
-    }
-    error = '';
-    await addTransaction({
-      kind,
-      amount,
-      walletId: activeWalletId,
-      categoryId: activeCategoryId || null,
-      note,
-    });
-    amountText = '';
-    note = '';
-  }
-
-  // Input teks cepat ("bensin 20rb bca"): dibaca di perangkat, dengan pratinjau sebelum disimpan.
-  let quickText = $state('');
-  let quickError = $state('');
-  const quick = $derived.by(() => {
-    const p = parseQuickEntry(
-      quickText,
-      wallets.current,
-      categories.current.filter((c) => !c.archived),
-    );
-    if (!p) return null;
-    const fallback =
-      p.kind === 'transfer'
-        ? null
-        : (categories.current.find(
-            (c) => c.kind === p.kind && c.name === 'Lainnya' && !c.archived,
-          ) ?? null);
-    return {
-      ...p,
-      walletId: p.walletId ?? activeWalletId,
-      categoryId: p.categoryId ?? fallback?.id ?? null,
-    };
-  });
-  const KIND_LABEL = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer' } as const;
-
-  async function submitQuick(e: SubmitEvent) {
-    e.preventDefault();
-    if (!quick) {
-      quickError = 'Tulis nominalnya, mis. "bensin 20rb bca".';
-      return;
-    }
-    try {
-      await addTransaction({
-        kind: quick.kind,
-        amount: quick.amount,
-        walletId: quick.walletId,
-        toWalletId: quick.toWalletId,
-        categoryId: quick.categoryId,
-        note: quick.note,
-      });
-      quickText = '';
-      quickError = '';
-    } catch (err) {
-      quickError = err instanceof Error ? err.message : 'Terjadi kesalahan';
-    }
-  }
-
   const title = (t: Transaction) =>
     t.kind === 'transfer'
-      ? `Transfer · ${walletName.get(t.walletId) ?? '?'} → ${walletName.get(t.toWalletId ?? '') ?? '?'}`
+      ? `${walletName.get(t.walletId) ?? '?'} → ${walletName.get(t.toWalletId ?? '') ?? '?'}`
       : (catOf(t.categoryId)?.name ?? 'Tanpa kategori');
-  const sign = (t: Transaction) => (t.kind === 'income' ? '+' : t.kind === 'expense' ? '-' : '');
-  const net = (n: number) => `${n < 0 ? '-' : n > 0 ? '+' : ''}${formatRupiah(Math.abs(n))}`;
+  const sign = (t: Transaction) => (t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '');
+  const toneOf = (t: Transaction) =>
+    t.kind === 'income' ? 'text-income' : t.kind === 'expense' ? 'text-fg' : 'text-muted';
+  const net = (n: number) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${formatRupiah(Math.abs(n))}`;
 </script>
 
 <svelte:head>
   <title>{BRAND.name}</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <h1 class="text-xl font-bold">{BRAND.name}</h1>
-
-  <MonthPicker bind:month startDay={sd} />
-
-  <section class="rounded-2xl bg-emerald-600 p-4 text-white shadow-sm" aria-label="Ringkasan">
-    <p class="text-sm opacity-80">Pengeluaran bulan ini</p>
-    <p class="text-3xl font-bold">{formatRupiah(summary.expense)}</p>
-    <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+<main class="page">
+  <div class="home">
+    <header class="a-head page-head">
       <div>
-        <dt class="opacity-80">Pemasukan</dt>
-        <dd class="font-semibold">{formatRupiah(summary.income)}</dd>
+        <h1>Beranda</h1>
+        <p class="text-sm text-muted first-letter:uppercase">{todayText}</p>
       </div>
-      <div>
-        <dt class="opacity-80">Hari ini</dt>
-        <dd class="font-semibold">{formatRupiah(todaySpend)}</dd>
+      <div class="hidden w-72 lg:block">
+        <MonthPicker bind:month startDay={sd} />
       </div>
-      <div class="col-span-2">
-        <dt class="opacity-80">Total saldo</dt>
-        <dd class="font-semibold">{formatRupiah(totalBalance)}</dd>
-      </div>
-    </dl>
-    {#if safe}
-      <p class="mt-3 rounded-lg bg-white/15 p-2 text-sm">
-        {#if safe.over}
-          Anggaran bulan ini terlampaui {formatRupiah(-safe.remaining)}.
-        {:else}
-          Aman dibelanjakan hari ini: <strong>{formatRupiah(safe.perDay)}</strong>
-          <span class="opacity-80">({safe.daysLeft} hari tersisa)</span>
-        {/if}
-      </p>
-    {/if}
-  </section>
+    </header>
 
-  <form onsubmit={submitQuick} class="flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-sm">
-    <label class="flex flex-col gap-1 text-sm">
-      Catat cepat
-      <div class="flex gap-2">
-        <input
-          class="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3"
-          placeholder="bensin 20rb bca"
-          autocomplete="off"
-          enterkeyhint="done"
-          bind:value={quickText}
-        />
-        <button class="min-h-11 rounded-lg bg-emerald-600 px-4 font-semibold text-white">
-          Catat
-        </button>
-      </div>
-    </label>
-    {#if quick}
-      <p class="text-xs text-slate-600" aria-live="polite">
-        {KIND_LABEL[quick.kind]} <strong>{formatRupiah(quick.amount)}</strong>
-        {#if quick.kind === 'transfer'}
-          · {walletName.get(quick.walletId ?? '')} → {walletName.get(quick.toWalletId ?? '')}
-        {:else}
-          · {catOf(quick.categoryId)?.name ?? 'Tanpa kategori'} · {walletName.get(
-            quick.walletId ?? '',
-          )}
-        {/if}
-        {quick.note ? `· "${quick.note}"` : ''}
-      </p>
-    {/if}
-    {#if quickError}<p class="text-sm text-rose-600" role="alert">{quickError}</p>{/if}
-  </form>
-
-  <form onsubmit={submit} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-    <div class="grid grid-cols-2 gap-2" role="group" aria-label="Jenis transaksi">
-      <button
-        type="button"
-        class="min-h-11 rounded-lg border font-medium {kind === 'expense'
-          ? 'border-rose-500 bg-rose-50 text-rose-700'
-          : 'border-slate-200'}"
-        aria-pressed={kind === 'expense'}
-        onclick={() => (kind = 'expense')}
-      >
-        Pengeluaran
-      </button>
-      <button
-        type="button"
-        class="min-h-11 rounded-lg border font-medium {kind === 'income'
-          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-          : 'border-slate-200'}"
-        aria-pressed={kind === 'income'}
-        onclick={() => (kind = 'income')}
-      >
-        Pemasukan
-      </button>
-    </div>
-
-    <label class="flex flex-col gap-1 text-sm">
-      Nominal
-      <input
-        class="min-h-11 rounded-lg border border-slate-300 px-3 text-lg"
-        inputmode="decimal"
-        autocomplete="off"
-        placeholder="15rb / 15000 / 1,5jt"
-        bind:value={amountText}
-      />
-    </label>
-
-    <div class="grid grid-cols-2 gap-2">
-      <label class="flex flex-col gap-1 text-sm">
-        Kategori
-        <select
-          class="min-h-11 rounded-lg border border-slate-300 px-2"
-          value={activeCategoryId}
-          onchange={(e) => (categoryId = e.currentTarget.value)}
-        >
-          {#each kindCategories as c (c.id)}
-            <option value={c.id}>{c.icon} {c.name}</option>
-          {/each}
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Dompet
-        <select
-          class="min-h-11 rounded-lg border border-slate-300 px-2"
-          value={activeWalletId}
-          onchange={(e) => (walletId = e.currentTarget.value)}
-        >
-          {#each wallets.current as w (w.id)}
-            <option value={w.id}>{w.name}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-
-    <label class="flex flex-col gap-1 text-sm">
-      Catatan (opsional)
-      <input
-        class="min-h-11 rounded-lg border border-slate-300 px-3"
-        maxlength="500"
-        bind:value={note}
-      />
-    </label>
-
-    {#if error}
-      <p class="text-sm text-rose-600" role="alert">{error}</p>
-    {/if}
-
-    <button class="min-h-12 rounded-xl bg-emerald-600 font-semibold text-white" type="submit">
-      Simpan
-    </button>
-  </form>
-
-  <div class="grid grid-cols-4 gap-1" role="group" aria-label="Filter jenis transaksi">
-    {#each FILTERS as f (f.value)}
-      <button
-        class="min-h-11 rounded-lg text-sm font-medium {filter === f.value
-          ? 'bg-emerald-600 text-white'
-          : 'bg-white text-slate-600'}"
-        aria-pressed={filter === f.value}
-        onclick={() => (filter = f.value)}
-      >
-        {f.label}
-      </button>
-    {/each}
-  </div>
-
-  <section aria-label="Daftar transaksi" class="flex flex-col gap-4">
-    {#each groups as g (g.day)}
-      <div class="flex flex-col gap-2">
-        <h2 class="flex justify-between px-1 text-sm font-semibold text-slate-600">
-          <span>{dayLabel(g.day, now)}</span>
-          <span class={g.net < 0 ? 'text-rose-600' : g.net > 0 ? 'text-emerald-600' : ''}>
-            {net(g.net)}
+    <!-- Hari ini: satu angka yang menjawab "boleh belanja berapa?" -->
+    <section class="a-hero hero flex flex-col gap-1 p-5 lg:p-6" aria-labelledby="safe-title">
+      <h2 id="safe-title" class="text-sm font-medium text-white/75">Aman dibelanjakan hari ini</h2>
+      {#if safe && !safe.over}
+        <p class="num text-[2.5rem] leading-tight font-extrabold tracking-tight">
+          {formatRupiah(safe.perDay)}
+        </p>
+        <p class="text-sm text-white/75">
+          Sisa anggaran <span class="num font-semibold text-white">
+            {formatRupiah(safe.remaining)}
           </span>
-        </h2>
-        {#each g.items as t (t.id)}
-          {#if editingId === t.id}
-            <TransactionEditor
-              tx={t}
-              wallets={allWallets.current.filter((w) => !w.archived || w.id === t.walletId)}
-              categories={categories.current}
-              onclose={() => (editingId = null)}
-            />
-          {:else}
-            <article class="flex items-center gap-1 rounded-xl bg-white p-1 shadow-sm">
-              <button
-                class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg p-2 text-left"
-                aria-label="Ubah transaksi {title(t)}"
-                onclick={() => (editingId = t.id)}
-              >
-                <span class="text-2xl" aria-hidden="true">{catOf(t.categoryId)?.icon ?? '↔️'}</span>
-                <span class="min-w-0 flex-1">
-                  <span class="block truncate font-medium">{title(t)}</span>
-                  <span class="block truncate text-xs text-slate-500">
-                    {walletName.get(t.walletId) ?? ''}{t.note ? ` · ${t.note}` : ''}
-                  </span>
-                </span>
-                <span
-                  class="font-semibold {t.kind === 'income'
-                    ? 'text-emerald-600'
-                    : t.kind === 'expense'
-                      ? 'text-rose-600'
-                      : 'text-slate-600'}"
-                >
-                  {sign(t)}{formatRupiah(t.amount)}
-                </span>
-              </button>
-              <button
-                class="min-h-11 min-w-11 rounded-lg text-slate-400"
-                aria-label="Hapus transaksi {title(t)}"
-                onclick={() => softDelete('transaction', t.id)}
-              >
-                ✕
-              </button>
-            </article>
-          {/if}
-        {/each}
+          untuk {safe.daysLeft} hari
+        </p>
+      {:else if safe}
+        <p class="num text-[2.5rem] leading-tight font-extrabold tracking-tight text-[#fda4af]">
+          Rp 0
+        </p>
+        <p class="text-sm text-white/80">
+          Anggaran bulan ini terlampaui
+          <span class="num font-semibold text-white">{formatRupiah(-safe.remaining)}</span>.
+        </p>
+      {:else}
+        <p class="text-lg font-bold">Belum ada anggaran bulan ini</p>
+        <p class="text-sm text-white/75">
+          Atur batas pengeluaran, nanti batas aman per hari muncul di sini.
+        </p>
+        <a href="/budget" class="btn mt-3 self-start bg-white text-ink hover:bg-white/90">
+          Atur anggaran
+        </a>
+      {/if}
+      {#if monthBudget}
+        <div
+          class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15"
+          role="progressbar"
+          aria-label="Anggaran terpakai"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={Math.round(budgetPct)}
+        >
+          <div
+            class="h-full rounded-full {safe?.over ? 'bg-[#fda4af]' : 'bg-sky'}"
+            style="width:{budgetPct}%"
+          ></div>
+        </div>
+      {/if}
+      <div class="mt-3 flex items-center justify-between border-t border-white/15 pt-3 text-sm">
+        <span class="text-white/75">Keluar hari ini</span>
+        <span class="num font-semibold">{formatRupiah(todaySpend)}</span>
       </div>
-    {:else}
-      <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">
-        Tidak ada transaksi untuk bulan dan filter ini.
-      </p>
-    {/each}
-  </section>
+    </section>
+
+    <!-- Catat: di HP hanya kolom cepat (formulir rinci lewat tombol Catat), di web formulir lengkap. -->
+    <section class="a-side card flex flex-col gap-4 p-4 lg:p-5" aria-label="Catat transaksi">
+      <h2 class="hidden text-base font-bold lg:block">Catat transaksi</h2>
+      <QuickEntry />
+      <div class="hidden border-t border-line pt-4 lg:block">
+        {#if EntryForm}<EntryForm />{/if}
+      </div>
+    </section>
+
+    <!-- Bulan yang dipilih -->
+    <section class="a-stats flex flex-col gap-3" aria-label="Ringkasan bulan">
+      <div class="lg:hidden">
+        <MonthPicker bind:month startDay={sd} />
+      </div>
+      <dl
+        class="card grid divide-y divide-line lg:grid-cols-3 lg:gap-4 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none"
+      >
+        {#each [{ label: 'Pengeluaran', value: summary.expense, tone: 'text-expense', hint: `${countOf('expense')} transaksi` }, { label: 'Pemasukan', value: summary.income, tone: 'text-income', hint: `${countOf('income')} transaksi` }, { label: 'Total saldo', value: totalBalance, tone: '', hint: `${wallets.current.length} dompet aktif` }] as s (s.label)}
+          <div
+            class="flex min-w-0 items-center justify-between gap-3 px-4 py-3 lg:flex-col lg:items-stretch lg:justify-start lg:gap-0 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
+          >
+            <dt class="text-xs font-medium text-muted lg:text-sm">{s.label}</dt>
+            <dd
+              class="num truncate text-[0.9375rem] font-bold lg:mt-2 lg:text-xl lg:font-extrabold xl:text-[1.75rem] {s.tone}"
+            >
+              {formatRupiah(s.value)}
+            </dd>
+            <dd class="mt-1 hidden text-xs text-muted lg:mt-auto lg:block lg:pt-3">{s.hint}</dd>
+          </div>
+        {/each}
+      </dl>
+    </section>
+
+    <section class="a-list flex flex-col gap-3" aria-labelledby="tx-title">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <h2 id="tx-title" class="sr-only text-lg font-bold lg:not-sr-only">Transaksi</h2>
+        <div class="seg lg:w-[26rem]" role="group" aria-label="Filter jenis transaksi">
+          {#each FILTERS as f (f.value)}
+            <button aria-pressed={filter === f.value} onclick={() => (filter = f.value)}>
+              {f.label}
+            </button>
+          {/each}
+        </div>
+      </div>
+
+      <div
+        class="hidden grid-cols-[2.5rem_minmax(0,1fr)_7rem_8rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_10rem] gap-3 px-4 text-xs font-medium text-muted lg:grid"
+        aria-hidden="true"
+      >
+        <span></span><span>Kategori & catatan</span><span>Dompet</span><span class="text-right">
+          Nominal
+        </span>
+      </div>
+
+      {#each groups as g (g.day)}
+        <div class="flex flex-col gap-1.5">
+          <h3 class="flex justify-between px-1 text-xs font-semibold text-muted lg:px-4">
+            <span>{dayLabel(g.day, now)}</span>
+            <span class="num {g.net < 0 ? 'text-expense' : g.net > 0 ? 'text-income' : ''}">
+              {net(g.net)}
+            </span>
+          </h3>
+          <ul class="card divide-y divide-line overflow-hidden">
+            {#each g.items as t (t.id)}
+              <li>
+                {#if editingId === t.id}
+                  <div class="p-2">
+                    <TransactionEditor
+                      tx={t}
+                      wallets={allWallets.current.filter((w) => !w.archived || w.id === t.walletId)}
+                      categories={categories.current}
+                      onclose={() => (editingId = null)}
+                    />
+                  </div>
+                {:else}
+                  <button
+                    class="grid min-h-15 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-2 lg:grid-cols-[2.5rem_minmax(0,1fr)_7rem_8rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_10rem] lg:px-4"
+                    onclick={() => (editingId = t.id)}
+                  >
+                    <span
+                      class="flex size-10 items-center justify-center rounded-full bg-surface-2 text-lg"
+                      style={catOf(t.categoryId)
+                        ? `background:color-mix(in srgb, ${catOf(t.categoryId)?.color} 18%, transparent)`
+                        : ''}
+                      aria-hidden="true"
+                    >
+                      {#if t.kind === 'transfer'}<Icon
+                          svg={icons.transfer}
+                          size={18}
+                          class="text-muted"
+                        />{:else}{catOf(t.categoryId)?.icon ?? '•'}{/if}
+                    </span>
+                    <span class="min-w-0">
+                      <span class="sr-only">Ubah transaksi:</span>
+                      <span class="block truncate text-sm font-semibold">
+                        {t.kind === 'transfer' ? 'Transfer · ' : ''}{title(t)}
+                      </span>
+                      <span class="block truncate text-xs text-muted lg:hidden">
+                        {walletName.get(t.walletId) ?? ''}{t.note ? ` · ${t.note}` : ''}
+                      </span>
+                      {#if t.note}
+                        <span class="hidden truncate text-xs text-muted lg:block">{t.note}</span>
+                      {/if}
+                    </span>
+                    <span class="hidden truncate text-sm text-muted lg:block">
+                      {walletName.get(t.walletId) ?? ''}
+                    </span>
+                    <span class="num text-right text-sm font-bold {toneOf(t)}">
+                      {sign(t)}{formatRupiah(t.amount)}
+                    </span>
+                  </button>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        </div>
+      {:else}
+        <p class="empty">
+          {filter === 'all'
+            ? 'Belum ada transaksi di bulan ini. Coba ketik "makan 25rb" di Catat cepat.'
+            : 'Tidak ada transaksi untuk filter ini.'}
+        </p>
+      {/each}
+    </section>
+  </div>
 </main>
+
+<style>
+  /* HP: satu kolom berurutan. Web: kiri = bulan (ringkasan + transaksi), kanan = hari ini. */
+  .home {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .a-head {
+    order: 1;
+  }
+  .a-hero {
+    order: 2;
+  }
+  .a-side {
+    order: 3;
+  }
+  .a-stats {
+    order: 4;
+  }
+  .a-list {
+    order: 5;
+  }
+  @media (min-width: 64rem) {
+    .home {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 23rem;
+      grid-template-rows: auto auto auto auto 1fr;
+      grid-template-areas:
+        'head  head'
+        'stats hero'
+        'list  hero'
+        'list  side'
+        'list  .';
+      gap: 1.5rem 2rem;
+      align-items: start;
+    }
+    .a-head {
+      grid-area: head;
+    }
+    .a-hero {
+      grid-area: hero;
+    }
+    .a-side {
+      grid-area: side;
+    }
+    .a-stats {
+      grid-area: stats;
+    }
+    .a-list {
+      grid-area: list;
+    }
+  }
+</style>

@@ -11,6 +11,8 @@
   import { settings } from '#lib/settings.svelte';
   import { setBudget, softDelete } from '#lib/repo';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
 
   const sd = settings.startDay;
   let month = $state(periodOf(Date.now(), sd));
@@ -68,34 +70,45 @@
 
   const pct = (p: BudgetProgress) => Math.min(100, (Number.isFinite(p.ratio) ? p.ratio : 1) * 100);
   const barColor = (p: BudgetProgress) =>
-    p.over ? 'bg-rose-500' : p.ratio >= 0.8 ? 'bg-amber-500' : 'bg-emerald-500';
+    p.over ? 'bg-expense' : p.ratio >= 0.8 ? 'bg-warn-bright' : 'bg-accent-bright';
 </script>
 
-{#snippet bar(p: BudgetProgress, label: string)}
-  <article class="rounded-xl bg-white p-3 shadow-sm">
+{#snippet bar(p: BudgetProgress, label: string, big = false)}
+  <article class="card flex flex-col gap-2 p-4 {big ? 'lg:p-6' : ''}">
     <div class="flex items-center justify-between gap-2">
-      <p class="min-w-0 flex-1 truncate font-medium">{label}</p>
+      <p class="min-w-0 flex-1 truncate font-semibold">{label}</p>
       <button
-        class="min-h-11 min-w-11 rounded-lg text-slate-400"
+        class="btn btn-ghost btn-icon -my-2 -mr-2"
         aria-label="Hapus anggaran {label}"
+        title="Hapus"
         onclick={() => softDelete('budget', p.budgetId)}
       >
-        ✕
+        <Icon svg={icons.x} size={18} />
       </button>
     </div>
+    {#if big}
+      <p class="num text-3xl font-extrabold">
+        {formatRupiah(p.spent)}
+        <span class="text-base font-semibold text-muted">dari {formatRupiah(p.limit)}</span>
+      </p>
+    {/if}
     <div
-      class="h-2 overflow-hidden rounded-full bg-slate-100"
+      class="track {big ? 'h-3' : ''}"
       role="progressbar"
       aria-label={label}
       aria-valuemin="0"
       aria-valuemax="100"
       aria-valuenow={Math.round(pct(p))}
     >
-      <div class="h-full {barColor(p)}" style="width:{pct(p)}%"></div>
+      <div class="h-full rounded-full {barColor(p)}" style="width:{pct(p)}%"></div>
     </div>
-    <p class="mt-1 flex justify-between text-xs text-slate-600">
-      <span>{formatRupiah(p.spent)} / {formatRupiah(p.limit)}</span>
-      <span class={p.over ? 'font-semibold text-rose-600' : ''}>
+    <p class="num flex justify-between text-xs text-muted">
+      <span>
+        {big
+          ? `${Math.round(pct(p))}% terpakai`
+          : `${formatRupiah(p.spent)} / ${formatRupiah(p.limit)}`}
+      </span>
+      <span class={p.over ? 'font-semibold text-expense' : ''}>
         {p.over ? `Lebih ${formatRupiah(-p.remaining)}` : `Sisa ${formatRupiah(p.remaining)}`}
       </span>
     </p>
@@ -106,69 +119,79 @@
   <title>Anggaran</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <h1 class="text-xl font-bold">Anggaran</h1>
-  <MonthPicker bind:month startDay={sd} />
+<main class="page">
+  <header class="page-head">
+    <h1>Anggaran</h1>
+    <div class="hidden w-72 lg:block"><MonthPicker bind:month startDay={sd} /></div>
+  </header>
+  <div class="lg:hidden"><MonthPicker bind:month startDay={sd} /></div>
 
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
 
-  <section class="flex flex-col gap-2" aria-label="Anggaran total">
-    <h2 class="font-semibold">Total bulan ini</h2>
-    {#if progress.total}
-      {@render bar(progress.total, 'Semua pengeluaran')}
-    {/if}
-    <form onsubmit={saveTotal} class="flex gap-2">
-      <input
-        class="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3"
-        inputmode="decimal"
-        autocomplete="off"
-        placeholder={progress.total ? 'Ubah batas total' : 'Batas total, mis. 3jt'}
-        aria-label="Batas anggaran total"
-        bind:value={totalText}
-      />
-      <button class="min-h-11 rounded-lg bg-emerald-600 px-4 font-medium text-white">Atur</button>
-    </form>
-  </section>
-
-  <section class="flex flex-col gap-2" aria-label="Anggaran per kategori">
-    <h2 class="font-semibold">Per kategori</h2>
-    {#each progress.byCategory as p (p.budgetId)}
-      {@render bar(p, label(p.categoryId))}
-    {:else}
-      <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">
-        Belum ada anggaran per kategori.
-      </p>
-    {/each}
-
-    {#if unbudgeted.length}
-      <form
-        onsubmit={addCategoryBudget}
-        class="flex flex-col gap-2 rounded-2xl bg-white p-3 shadow-sm"
-      >
-        <div class="flex gap-2">
-          <select
-            class="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-2"
-            aria-label="Kategori"
-            value={newCategoryId}
-            onchange={(e) => (newCategory = e.currentTarget.value)}
-          >
-            {#each unbudgeted as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
-          </select>
-          <input
-            class="min-h-11 w-28 rounded-lg border border-slate-300 px-3"
-            inputmode="decimal"
-            autocomplete="off"
-            placeholder="500rb"
-            aria-label="Batas anggaran kategori"
-            bind:value={newText}
-          />
-        </div>
-        <button class="min-h-11 rounded-lg bg-emerald-600 font-medium text-white">
-          Tambah anggaran kategori
-        </button>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <section class="flex flex-col gap-3" aria-labelledby="total-title">
+      <h2 id="total-title" class="section-title">Total bulan ini</h2>
+      {#if progress.total}
+        {@render bar(progress.total, 'Semua pengeluaran', true)}
+      {:else}
+        <p class="empty">
+          Belum ada batas total. Dengan batas total, Beranda bisa menampilkan berapa yang aman
+          dibelanjakan per hari.
+        </p>
+      {/if}
+      <form onsubmit={saveTotal} class="flex gap-2">
+        <input
+          class="field num flex-1"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder={progress.total ? 'Ubah batas total' : 'Batas total, mis. 3jt'}
+          aria-label="Batas anggaran total"
+          bind:value={totalText}
+        />
+        <button class="btn btn-primary">Atur</button>
       </form>
-    {/if}
-  </section>
+    </section>
+
+    <section class="flex flex-col gap-3" aria-labelledby="cat-title">
+      <h2 id="cat-title" class="section-title">Per kategori</h2>
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        {#each progress.byCategory as p (p.budgetId)}
+          {@render bar(p, label(p.categoryId))}
+        {:else}
+          <p class="empty lg:col-span-2">Belum ada anggaran per kategori.</p>
+        {/each}
+      </div>
+
+      {#if unbudgeted.length}
+        <form
+          onsubmit={addCategoryBudget}
+          class="card flex flex-col gap-2 p-4 lg:flex-row lg:items-end"
+        >
+          <label class="field-label flex-1">
+            Kategori
+            <select
+              class="field px-2"
+              value={newCategoryId}
+              onchange={(e) => (newCategory = e.currentTarget.value)}
+            >
+              {#each unbudgeted as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
+            </select>
+          </label>
+          <label class="field-label lg:w-40">
+            Batas
+            <input
+              class="field num"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="500rb"
+              bind:value={newText}
+            />
+          </label>
+          <button class="btn btn-primary">Tambah anggaran</button>
+        </form>
+      {/if}
+    </section>
+  </div>
 </main>

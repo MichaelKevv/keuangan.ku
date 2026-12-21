@@ -1,7 +1,9 @@
 <script lang="ts">
   import { dayKey, moveToDay, parseAmount } from '@tl/core';
   import type { Category, Transaction, Wallet } from '@tl/shared';
-  import { updateTransaction } from '#lib/repo';
+  import { softDelete, updateTransaction } from '#lib/repo';
+  import Icon from './Icon.svelte';
+  import * as icons from '#lib/icons';
 
   let {
     tx,
@@ -59,16 +61,22 @@
       error = err instanceof Error ? err.message : 'Terjadi kesalahan';
     }
   }
+
+  async function remove() {
+    if (!confirm('Hapus transaksi ini?')) return;
+    await softDelete('transaction', tx.id);
+    onclose();
+  }
 </script>
 
 <form
   onsubmit={save}
-  class="flex flex-col gap-3 rounded-xl bg-white p-3 shadow-sm ring-2 ring-emerald-500"
+  class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 ring-2 ring-accent-bright lg:p-4"
 >
-  <label class="flex flex-col gap-1 text-sm">
+  <label class="field-label">
     Nominal
     <input
-      class="min-h-11 rounded-lg border border-slate-300 px-3 text-lg"
+      class="field num text-lg font-bold"
       inputmode="decimal"
       autocomplete="off"
       bind:value={amountText}
@@ -76,60 +84,58 @@
   </label>
   <div class="grid grid-cols-2 gap-2">
     {#if tx.kind === 'transfer'}
-      <label class="flex flex-col gap-1 text-sm">
+      <label class="field-label">
         Dari
-        <select class="min-h-11 rounded-lg border border-slate-300 px-2" bind:value={walletId}>
+        <select class="field px-2" bind:value={walletId}>
           {#each wallets as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
         </select>
       </label>
-      <label class="flex flex-col gap-1 text-sm">
+      <label class="field-label">
         Ke
-        <select class="min-h-11 rounded-lg border border-slate-300 px-2" bind:value={toWalletId}>
+        <select class="field px-2" bind:value={toWalletId}>
           {#each wallets.filter((w) => w.id !== walletId) as w (w.id)}
             <option value={w.id}>{w.name}</option>
           {/each}
         </select>
       </label>
     {:else}
-      <label class="flex flex-col gap-1 text-sm">
+      <label class="field-label">
         Kategori
-        <select class="min-h-11 rounded-lg border border-slate-300 px-2" bind:value={categoryId}>
+        <select class="field px-2" bind:value={categoryId}>
           <option value="">Tanpa kategori</option>
           {#each options as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
         </select>
       </label>
-      <label class="flex flex-col gap-1 text-sm">
+      <label class="field-label">
         Dompet
-        <select class="min-h-11 rounded-lg border border-slate-300 px-2" bind:value={walletId}>
+        <select class="field px-2" bind:value={walletId}>
           {#each wallets as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
         </select>
       </label>
     {/if}
   </div>
   <div class="grid grid-cols-2 gap-2">
-    <label class="flex flex-col gap-1 text-sm">
+    <label class="field-label">
       Tanggal
-      <input
-        type="date"
-        required
-        class="min-h-11 rounded-lg border border-slate-300 px-2"
-        bind:value={day}
-      />
+      <input type="date" required class="field px-2" bind:value={day} />
     </label>
-    <label class="flex flex-col gap-1 text-sm">
+    <label class="field-label">
       Catatan
-      <input
-        class="min-h-11 rounded-lg border border-slate-300 px-3"
-        maxlength="500"
-        bind:value={note}
-      />
+      <input class="field" maxlength="500" bind:value={note} />
     </label>
   </div>
-  {#if error}<p class="text-sm text-rose-600" role="alert">{error}</p>{/if}
-  <div class="grid grid-cols-2 gap-2">
-    <button type="button" class="min-h-11 rounded-lg border border-slate-300" onclick={onclose}>
-      Batal
+  {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
+  <div class="flex gap-2">
+    <button
+      type="button"
+      class="btn btn-danger btn-icon"
+      aria-label="Hapus transaksi"
+      title="Hapus"
+      onclick={remove}
+    >
+      <Icon svg={icons.trash} size={18} />
     </button>
-    <button class="min-h-11 rounded-lg bg-emerald-600 font-semibold text-white">Simpan</button>
+    <button type="button" class="btn btn-secondary flex-1" onclick={onclose}>Batal</button>
+    <button class="btn btn-primary flex-1">Simpan</button>
   </div>
 </form>

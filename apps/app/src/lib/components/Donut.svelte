@@ -29,7 +29,7 @@
 </script>
 
 <svg viewBox="0 0 100 100" class="mx-auto w-full max-w-60" role="img" aria-label={label}>
-  <circle cx="50" cy="50" r={R} fill="none" stroke="#e2e8f0" stroke-width="14" />
+  <circle cx="50" cy="50" r={R} fill="none" style="stroke:var(--surface-2)" stroke-width="14" />
   {#if total > 0}
     <g transform="rotate(-90 50 50)">
       {#each arcs as a, i (i)}
@@ -47,7 +47,7 @@
     </g>
   {/if}
   {#if center}
-    <text x="50" y="52" text-anchor="middle" font-size="7" font-weight="600" fill="#0f172a">
+    <text x="50" y="52" text-anchor="middle" font-size="7" font-weight="700" style="fill:var(--fg)">
       {center}
     </text>
   {/if}

@@ -5,6 +5,8 @@
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
   import { addWallet, deleteWallet, updateWallet } from '#lib/manage';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null).sortBy('sortOrder'),
@@ -129,212 +131,213 @@
   <title>Dompet</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <header class="flex items-center justify-between">
-    <h1 class="text-xl font-bold">Dompet</h1>
-    <button
-      class="min-h-11 rounded-lg bg-emerald-600 px-4 font-medium text-white"
-      onclick={startAdd}
-    >
-      + Tambah
+<main class="page">
+  <header class="page-head">
+    <h1>Dompet</h1>
+    <button class="btn btn-primary" onclick={startAdd}>
+      <Icon svg={icons.plus} size={18} />Tambah dompet
     </button>
   </header>
 
-  <section class="rounded-2xl bg-emerald-600 p-4 text-white" aria-label="Total saldo">
-    <p class="text-sm opacity-80">Total saldo (dompet aktif)</p>
-    <p class="text-2xl font-bold">{formatRupiah(total)}</p>
-  </section>
-
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
 
-  {#if formOpen}
-    <form onsubmit={save} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 class="font-semibold">{editingId ? 'Ubah dompet' : 'Dompet baru'}</h2>
-      <label class="flex flex-col gap-1 text-sm">
-        Nama
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          maxlength="60"
-          required
-          bind:value={name}
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Jenis
-        <select class="min-h-11 rounded-lg border border-slate-300 px-2" bind:value={kind}>
-          {#each KINDS as k (k.value)}
-            <option value={k.value}>{k.label}</option>
-          {/each}
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Saldo awal
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="0"
-          bind:value={openingText}
-        />
-      </label>
-      <div class="grid grid-cols-2 gap-2">
-        <button
-          type="button"
-          class="min-h-11 rounded-lg border border-slate-300"
-          onclick={() => (formOpen = false)}
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8">
+    <div class="flex flex-col gap-4">
+      <section class="hero p-5 lg:hidden" aria-label="Total saldo">
+        <p class="text-sm text-white/75">Total saldo dompet aktif</p>
+        <p class="num text-3xl font-extrabold">{formatRupiah(total)}</p>
+      </section>
+
+      {#if formOpen}
+        <form onsubmit={save} class="card flex flex-col gap-3 p-4 lg:p-5">
+          <h2 class="section-title">{editingId ? 'Ubah dompet' : 'Dompet baru'}</h2>
+          <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
+            <label class="field-label">
+              Nama
+              <input class="field" maxlength="60" required bind:value={name} />
+            </label>
+            <label class="field-label">
+              Jenis
+              <select class="field px-2" bind:value={kind}>
+                {#each KINDS as k (k.value)}
+                  <option value={k.value}>{k.label}</option>
+                {/each}
+              </select>
+            </label>
+            <label class="field-label">
+              Saldo awal
+              <input
+                class="field num"
+                inputmode="decimal"
+                autocomplete="off"
+                placeholder="0"
+                bind:value={openingText}
+              />
+            </label>
+          </div>
+          <div class="flex gap-2 lg:justify-end">
+            <button
+              type="button"
+              class="btn btn-secondary flex-1 lg:flex-none"
+              onclick={() => (formOpen = false)}
+            >
+              Batal
+            </button>
+            <button class="btn btn-primary flex-1 lg:flex-none lg:px-8">Simpan</button>
+          </div>
+        </form>
+      {/if}
+
+      <section aria-label="Daftar dompet">
+        <ul
+          class="card divide-y divide-line lg:grid lg:grid-cols-2 lg:gap-4 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none xl:grid-cols-3"
         >
-          Batal
-        </button>
-        <button class="min-h-11 rounded-lg bg-emerald-600 font-semibold text-white">Simpan</button>
-      </div>
-    </form>
-  {/if}
+          {#each active as w (w.id)}
+            <li
+              class="flex items-center gap-3 p-3 lg:flex-col lg:items-stretch lg:gap-4 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
+            >
+              <span
+                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"
+                aria-hidden="true"
+              >
+                <Icon svg={icons.wallet} size={19} />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-semibold">{w.name}</p>
+                <p class="text-xs text-muted">{KINDS.find((k) => k.value === w.kind)?.label}</p>
+                <p class="num mt-2 hidden text-2xl font-extrabold lg:block">
+                  {formatRupiah(walletBalance(w, txs.current))}
+                </p>
+              </div>
+              <p class="num font-bold lg:hidden">{formatRupiah(walletBalance(w, txs.current))}</p>
+              <div class="flex shrink-0 lg:-mx-2 lg:-mb-2 lg:border-t lg:border-line lg:pt-2">
+                <button
+                  class="btn btn-ghost btn-icon"
+                  aria-label="Ubah {w.name}"
+                  title="Ubah"
+                  onclick={() => startEdit(w)}
+                >
+                  <Icon svg={icons.pencil} size={18} />
+                </button>
+                <button
+                  class="btn btn-ghost btn-icon"
+                  aria-label="Arsipkan {w.name}"
+                  title="Arsipkan"
+                  onclick={() => archive(w, true)}
+                >
+                  <Icon svg={icons.archive} size={18} />
+                </button>
+                <button
+                  class="btn btn-ghost btn-icon hover:text-expense"
+                  aria-label="Hapus {w.name}"
+                  title="Hapus"
+                  onclick={() => remove(w)}
+                >
+                  <Icon svg={icons.trash} size={18} />
+                </button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      </section>
 
-  <section class="flex flex-col gap-2" aria-label="Daftar dompet">
-    {#each active as w (w.id)}
-      <article class="rounded-xl bg-white p-3 shadow-sm">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="font-medium">{w.name}</p>
-            <p class="text-xs text-slate-500">{KINDS.find((k) => k.value === w.kind)?.label}</p>
-          </div>
-          <p class="font-semibold">{formatRupiah(walletBalance(w, txs.current))}</p>
-        </div>
-        <div class="mt-2 flex gap-2 text-sm">
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => startEdit(w)}
-          >
-            Ubah
-          </button>
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => archive(w, true)}
-          >
-            Arsipkan
-          </button>
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-rose-200 text-rose-700"
-            onclick={() => remove(w)}
-          >
-            Hapus
-          </button>
-        </div>
-      </article>
-    {/each}
-  </section>
+      <!-- HP: halaman lain yang tidak ada di tab bawah. Di web semuanya ada di sidebar. -->
+      <nav class="card divide-y divide-line lg:hidden" aria-label="Kelola uang">
+        {#each [{ href: '/budget', label: 'Anggaran', icon: icons.target }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/goals', label: 'Tujuan tabungan', icon: icons.piggy }, { href: '/debts', label: 'Utang piutang', icon: icons.people }] as l (l.href)}
+          <a href={l.href} class="flex min-h-13 items-center gap-3 px-4">
+            <Icon svg={l.icon} class="text-muted" />
+            <span class="flex-1 font-medium">{l.label}</span>
+            {#if l.href === '/recurring' && unpaidBills}
+              <span class="text-sm font-semibold text-expense">{unpaidBills} belum dibayar</span>
+            {/if}
+            <Icon svg={icons.right} size={18} class="text-muted" />
+          </a>
+        {/each}
+      </nav>
 
-  {#if active.length >= 2}
-    <form onsubmit={transfer} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 class="font-semibold">Transfer antar dompet</h2>
-      <div class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-sm">
-          Dari
-          <select
-            class="min-h-11 rounded-lg border border-slate-300 px-2"
-            value={fromId}
-            onchange={(e) => (from = e.currentTarget.value)}
-          >
-            {#each active as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
-          </select>
-        </label>
-        <label class="flex flex-col gap-1 text-sm">
-          Ke
-          <select
-            class="min-h-11 rounded-lg border border-slate-300 px-2"
-            value={toId}
-            onchange={(e) => (to = e.currentTarget.value)}
-          >
-            {#each active.filter((w) => w.id !== fromId) as w (w.id)}
-              <option value={w.id}>{w.name}</option>
+      {#if archived.length}
+        <section class="flex flex-col gap-2" aria-labelledby="arch-title">
+          <h2 id="arch-title" class="text-sm font-semibold text-muted">Diarsipkan</h2>
+          <ul class="card divide-y divide-line">
+            {#each archived as w (w.id)}
+              <li class="flex items-center justify-between gap-2 p-3">
+                <div class="min-w-0">
+                  <p class="truncate font-medium text-muted">{w.name}</p>
+                  <p class="num text-xs text-muted">
+                    {formatRupiah(walletBalance(w, txs.current))}
+                  </p>
+                </div>
+                <div class="flex gap-2">
+                  <button class="btn btn-secondary" onclick={() => archive(w, false)}>
+                    Pulihkan
+                  </button>
+                  <button class="btn btn-danger" onclick={() => remove(w)}>Hapus</button>
+                </div>
+              </li>
             {/each}
-          </select>
-        </label>
-      </div>
-      <label class="flex flex-col gap-1 text-sm">
-        Nominal
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="50rb"
-          bind:value={transferText}
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Catatan (opsional)
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          maxlength="500"
-          bind:value={transferNote}
-        />
-      </label>
-      {#if transferOk}<p class="text-sm text-emerald-700" role="status">{transferOk}</p>{/if}
-      <button class="min-h-12 rounded-xl bg-emerald-600 font-semibold text-white">Transfer</button>
-    </form>
-  {/if}
+          </ul>
+        </section>
+      {/if}
+    </div>
 
-  <a
-    href="/budget"
-    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
-  >
-    <span class="font-medium">🎯 Anggaran</span>
-    <span class="text-sm text-slate-500">Atur ›</span>
-  </a>
+    <aside class="flex flex-col gap-4 lg:sticky lg:top-10">
+      <section class="hero hidden p-6 lg:block" aria-label="Total saldo">
+        <p class="text-sm text-white/75">Total saldo dompet aktif</p>
+        <p class="num mt-1 text-[2.25rem] leading-tight font-extrabold">{formatRupiah(total)}</p>
+        <p class="mt-3 border-t border-white/15 pt-3 text-sm text-white/75">
+          {active.length} dompet aktif{unpaidBills ? ` · ${unpaidBills} tagihan belum dibayar` : ''}
+        </p>
+      </section>
 
-  <a
-    href="/goals"
-    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
-  >
-    <span class="font-medium">🐷 Tujuan tabungan</span>
-    <span class="text-sm text-slate-500">Kelola ›</span>
-  </a>
-
-  <a
-    href="/debts"
-    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
-  >
-    <span class="font-medium">🤝 Utang piutang</span>
-    <span class="text-sm text-slate-500">Kelola ›</span>
-  </a>
-
-  <a
-    href="/recurring"
-    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
-  >
-    <span class="font-medium">Tagihan & berulang</span>
-    <span class="text-sm {unpaidBills ? 'font-semibold text-rose-600' : 'text-slate-500'}">
-      {unpaidBills ? `${unpaidBills} belum dibayar` : 'Kelola'} ›
-    </span>
-  </a>
-
-  {#if archived.length}
-    <section class="flex flex-col gap-2" aria-label="Dompet diarsipkan">
-      <h2 class="text-sm font-semibold text-slate-500">Diarsipkan</h2>
-      {#each archived as w (w.id)}
-        <article class="flex items-center justify-between rounded-xl bg-white p-3 opacity-80">
-          <div>
-            <p class="font-medium">{w.name}</p>
-            <p class="text-xs text-slate-500">{formatRupiah(walletBalance(w, txs.current))}</p>
+      {#if active.length >= 2}
+        <form onsubmit={transfer} class="card flex flex-col gap-3 p-4 lg:p-5">
+          <h2 class="section-title flex items-center gap-2">
+            <Icon svg={icons.transfer} size={18} class="text-accent" />Transfer antar dompet
+          </h2>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="field-label">
+              Dari
+              <select
+                class="field px-2"
+                value={fromId}
+                onchange={(e) => (from = e.currentTarget.value)}
+              >
+                {#each active as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+              </select>
+            </label>
+            <label class="field-label">
+              Ke
+              <select
+                class="field px-2"
+                value={toId}
+                onchange={(e) => (to = e.currentTarget.value)}
+              >
+                {#each active.filter((w) => w.id !== fromId) as w (w.id)}
+                  <option value={w.id}>{w.name}</option>
+                {/each}
+              </select>
+            </label>
           </div>
-          <div class="flex gap-2 text-sm">
-            <button
-              class="min-h-11 rounded-lg border border-slate-200 px-3"
-              onclick={() => archive(w, false)}
-            >
-              Pulihkan
-            </button>
-            <button
-              class="min-h-11 rounded-lg border border-rose-200 px-3 text-rose-700"
-              onclick={() => remove(w)}
-            >
-              Hapus
-            </button>
-          </div>
-        </article>
-      {/each}
-    </section>
-  {/if}
+          <label class="field-label">
+            Nominal
+            <input
+              class="field num"
+              inputmode="decimal"
+              autocomplete="off"
+              placeholder="50rb"
+              bind:value={transferText}
+            />
+          </label>
+          <label class="field-label">
+            Catatan (opsional)
+            <input class="field" maxlength="500" bind:value={transferNote} />
+          </label>
+          {#if transferOk}<p class="text-sm text-income" role="status">{transferOk}</p>{/if}
+          <button class="btn btn-primary min-h-12">Transfer</button>
+        </form>
+      {/if}
+    </aside>
+  </div>
 </main>

@@ -4,7 +4,7 @@ import { withPwa } from '@vite-pwa/sveltekit';
 import { defineConfig } from 'vite';
 
 const BRAND_NAME = 'Keuangan'; // TODO: samakan dengan packages/shared/src/brand.ts saat nama final
-const THEME = '#059669';
+const THEME = '#0A1230';
 
 export default defineConfig({
   plugins: [

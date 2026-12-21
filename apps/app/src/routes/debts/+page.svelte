@@ -3,6 +3,8 @@
   import type { Debt } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
   import { addDebt, addDebtPayment, deleteDebt, deleteDebtPayment } from '#lib/debts';
 
   const debts = live(() => db.debts.filter((d) => d.deletedAt === null).toArray(), []);
@@ -83,168 +85,171 @@
   <title>Utang piutang</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <header class="flex items-center justify-between">
-    <h1 class="text-xl font-bold">Utang piutang</h1>
-    <button
-      class="min-h-11 rounded-lg bg-emerald-600 px-4 font-medium text-white"
-      onclick={() => (formOpen = !formOpen)}
-    >
-      + Tambah
+{#snippet card(r: (typeof rows)[number])}
+  <article class="card flex flex-col gap-2 p-4">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0">
+        <p class="truncate font-semibold">{r.debt.person}</p>
+        <p class="text-xs text-muted">
+          {r.debt.direction === 'lend' ? 'Piutang' : 'Utang'} · {dateOf(r.debt.occurredAt)}
+          {r.debt.note ? '· ' + r.debt.note : ''}
+        </p>
+      </div>
+      <div class="text-right">
+        {#if r.settled}
+          <span class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income">
+            Lunas
+          </span>
+        {:else}
+          <p
+            class="num text-lg font-extrabold {r.debt.direction === 'lend'
+              ? 'text-income'
+              : 'text-expense'}"
+          >
+            {formatRupiah(r.remaining)}
+          </p>
+          <p class="num text-xs text-muted">dari {formatRupiah(r.debt.amount)}</p>
+        {/if}
+      </div>
+    </div>
+    {#if r.payments.length}
+      <ul class="divide-y divide-line rounded-lg bg-surface-2 px-3 text-sm">
+        {#each r.payments as p (p.id)}
+          <li class="flex min-h-11 items-center justify-between">
+            <span class="num">{dateOf(p.paidAt)} · {formatRupiah(p.amount)}</span>
+            <button
+              class="btn btn-ghost btn-icon -mr-3 hover:text-expense"
+              aria-label="Hapus pembayaran {dateOf(p.paidAt)}"
+              title="Hapus pembayaran"
+              onclick={() => deleteDebtPayment(p.id)}
+            >
+              <Icon svg={icons.x} size={16} />
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if payingId === r.debt.id}
+      <form onsubmit={(e) => pay(e, r.debt)} class="flex gap-2">
+        <input
+          class="field num flex-1"
+          inputmode="decimal"
+          autocomplete="off"
+          placeholder="Nominal bayar"
+          aria-label="Nominal pembayaran"
+          bind:value={payText}
+        />
+        <button class="btn btn-primary">Simpan</button>
+      </form>
+    {/if}
+    <div class="mt-auto flex gap-2 border-t border-line pt-2">
+      {#if !r.settled}
+        <button
+          class="btn btn-secondary flex-1"
+          onclick={() => ((payingId = payingId === r.debt.id ? null : r.debt.id), (payText = ''))}
+        >
+          {r.debt.direction === 'lend' ? 'Terima pembayaran' : 'Bayar'}
+        </button>
+      {/if}
+      <button
+        class="btn btn-ghost btn-icon hover:text-expense"
+        aria-label="Hapus catatan {r.debt.person}"
+        title="Hapus"
+        onclick={() => removeDebt(r.debt)}
+      >
+        <Icon svg={icons.trash} size={18} />
+      </button>
+    </div>
+  </article>
+{/snippet}
+
+<main class="page">
+  <header class="page-head">
+    <h1>Utang piutang</h1>
+    <button class="btn btn-primary" onclick={() => (formOpen = !formOpen)}>
+      <Icon svg={icons.plus} size={18} />Tambah<span class="hidden lg:inline">&nbsp;catatan</span>
     </button>
   </header>
 
-  <section class="grid grid-cols-2 gap-2 text-center" aria-label="Total">
-    <div class="rounded-xl bg-white p-3 shadow-sm">
-      <p class="text-sm text-slate-500">Piutang (dipinjam orang)</p>
-      <p class="font-bold text-emerald-700">{formatRupiah(totals.receivable)}</p>
+  <dl class="grid grid-cols-2 gap-3 lg:max-w-2xl lg:gap-4">
+    <div class="card p-4 lg:p-5">
+      <dt class="text-xs font-medium text-muted lg:text-sm">Piutang (dipinjam orang)</dt>
+      <dd class="num mt-1 text-lg font-extrabold text-income lg:text-[1.75rem]">
+        {formatRupiah(totals.receivable)}
+      </dd>
     </div>
-    <div class="rounded-xl bg-white p-3 shadow-sm">
-      <p class="text-sm text-slate-500">Utang (saya pinjam)</p>
-      <p class="font-bold text-rose-600">{formatRupiah(totals.payable)}</p>
+    <div class="card p-4 lg:p-5">
+      <dt class="text-xs font-medium text-muted lg:text-sm">Utang (saya pinjam)</dt>
+      <dd class="num mt-1 text-lg font-extrabold text-expense lg:text-[1.75rem]">
+        {formatRupiah(totals.payable)}
+      </dd>
     </div>
-  </section>
+  </dl>
 
-  <p class="text-xs text-slate-500">
+  <p class="text-xs text-muted">
     Catatan ini hanya pengingat dan tidak mengubah saldo dompet. Catat uang masuk/keluarnya sebagai
     transaksi biasa bila perlu.
   </p>
 
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
 
   {#if formOpen}
-    <form onsubmit={save} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <div class="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Jenis">
+    <form onsubmit={save} class="card flex flex-col gap-3 p-4 lg:p-5">
+      <div class="seg" role="radiogroup" aria-label="Jenis">
         {#each [{ v: 'lend', l: 'Piutang (saya meminjamkan)' }, { v: 'borrow', l: 'Utang (saya meminjam)' }] as o (o.v)}
           <button
             type="button"
             role="radio"
             aria-checked={direction === o.v}
-            class="min-h-11 rounded-lg border px-2 text-sm {direction === o.v
-              ? 'border-emerald-600 bg-emerald-50 font-semibold'
-              : 'border-slate-300'}"
             onclick={() => (direction = o.v as Debt['direction'])}
           >
             {o.l}
           </button>
         {/each}
       </div>
-      <label class="flex flex-col gap-1 text-sm">
-        Nama orang
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          maxlength="60"
-          required
-          bind:value={person}
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Nominal
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="500rb"
-          required
-          bind:value={amountText}
-        />
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Catatan (opsional)
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          maxlength="500"
-          bind:value={note}
-        />
-      </label>
-      <button class="min-h-11 rounded-lg bg-emerald-600 font-semibold text-white">Simpan</button>
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <label class="field-label">
+          Nama orang
+          <input class="field" maxlength="60" required bind:value={person} />
+        </label>
+        <label class="field-label">
+          Nominal
+          <input
+            class="field num"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="500rb"
+            required
+            bind:value={amountText}
+          />
+        </label>
+        <label class="field-label">
+          Catatan (opsional)
+          <input class="field" maxlength="500" bind:value={note} />
+        </label>
+      </div>
+      <button class="btn btn-primary lg:self-end lg:px-8">Simpan</button>
     </form>
   {/if}
 
-  {#snippet card(r: (typeof rows)[number])}
-    <article class="rounded-xl bg-white p-3 shadow-sm">
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <p class="truncate font-medium">{r.debt.person}</p>
-          <p class="text-xs text-slate-500">
-            {r.debt.direction === 'lend' ? 'Piutang' : 'Utang'} · {dateOf(r.debt.occurredAt)}
-            {r.debt.note ? '· ' + r.debt.note : ''}
-          </p>
-        </div>
-        <div class="text-right">
-          {#if r.settled}
-            <p class="text-sm font-semibold text-emerald-700">Lunas</p>
-          {:else}
-            <p class="font-semibold">{formatRupiah(r.remaining)}</p>
-            <p class="text-xs text-slate-500">dari {formatRupiah(r.debt.amount)}</p>
-          {/if}
-        </div>
+  <section aria-label="Belum lunas">
+    {#if open.length}
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+        {#each open as r (r.debt.id)}{@render card(r)}{/each}
       </div>
-      {#if r.payments.length}
-        <p class="mt-1 text-xs text-slate-500">Terakhir bayar: {dateOf(r.payments[0].paidAt)}</p>
-        <ul class="mt-1 text-sm">
-          {#each r.payments as p (p.id)}
-            <li class="flex items-center justify-between">
-              <span>{dateOf(p.paidAt)} · {formatRupiah(p.amount)}</span>
-              <button
-                class="min-h-11 px-2 text-xs text-rose-700"
-                aria-label="Hapus pembayaran"
-                onclick={() => deleteDebtPayment(p.id)}
-              >
-                Hapus
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      {#if payingId === r.debt.id}
-        <form onsubmit={(e) => pay(e, r.debt)} class="mt-2 flex gap-2">
-          <input
-            class="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3"
-            inputmode="decimal"
-            autocomplete="off"
-            placeholder="Nominal bayar"
-            aria-label="Nominal pembayaran"
-            bind:value={payText}
-          />
-          <button class="min-h-11 rounded-lg bg-emerald-600 px-4 font-semibold text-white">
-            Simpan
-          </button>
-        </form>
-      {/if}
-      <div class="mt-2 flex gap-2 text-sm">
-        {#if !r.settled}
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => ((payingId = payingId === r.debt.id ? null : r.debt.id), (payText = ''))}
-          >
-            {r.debt.direction === 'lend' ? 'Terima pembayaran' : 'Bayar'}
-          </button>
-        {/if}
-        <button
-          class="min-h-11 flex-1 rounded-lg border border-rose-200 text-rose-700"
-          onclick={() => removeDebt(r.debt)}
-        >
-          Hapus
-        </button>
-      </div>
-    </article>
-  {/snippet}
-
-  <section class="flex flex-col gap-2" aria-label="Belum lunas">
-    {#each open as r (r.debt.id)}{@render card(r)}{:else}
-      <p class="py-6 text-center text-sm text-slate-500">Belum ada utang atau piutang aktif.</p>
-    {/each}
+    {:else}
+      <p class="empty">Belum ada utang atau piutang aktif.</p>
+    {/if}
   </section>
 
   {#if settled.length}
-    <details>
-      <summary class="min-h-11 py-2 text-sm font-semibold text-slate-500">
+    <details class="group">
+      <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted">
         Lunas ({settled.length})
       </summary>
-      <div class="flex flex-col gap-2">
+      <div class="mt-2 grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
         {#each settled as r (r.debt.id)}{@render card(r)}{/each}
       </div>
     </details>

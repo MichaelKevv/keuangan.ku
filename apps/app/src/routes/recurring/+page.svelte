@@ -3,6 +3,8 @@
   import type { Recurring } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
   import {
     addRecurring,
     deleteRecurring,
@@ -145,73 +147,71 @@
   <title>Tagihan & Berulang</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <header class="flex items-center justify-between">
-    <h1 class="text-xl font-bold">Tagihan & Berulang</h1>
-    <button
-      class="min-h-11 rounded-lg bg-emerald-600 px-4 font-medium text-white"
-      onclick={startAdd}
-    >
-      + Tambah
+<main class="page">
+  <header class="page-head">
+    <h1>Tagihan & berulang</h1>
+    <button class="btn btn-primary" onclick={startAdd}>
+      <Icon svg={icons.plus} size={18} />Tambah jadwal
     </button>
   </header>
 
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
 
   {#if formOpen}
-    <form onsubmit={save} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <h2 class="font-semibold">{editingId ? 'Ubah jadwal' : 'Jadwal baru'}</h2>
-      <label class="flex flex-col gap-1 text-sm">
-        Nama
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          maxlength="60"
-          required
-          placeholder="Kos, Gaji, Cicilan…"
-          bind:value={name}
-        />
-      </label>
-      <div class="grid grid-cols-2 gap-2" role="group" aria-label="Jenis">
-        {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
-          <button
-            type="button"
-            class="min-h-11 rounded-lg border font-medium {kind === k
-              ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-              : 'border-slate-200'}"
-            aria-pressed={kind === k}
-            onclick={() => (kind = k)}
-          >
-            {label}
-          </button>
-        {/each}
-      </div>
-      <label class="flex flex-col gap-1 text-sm">
-        Nominal
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3 text-lg"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder="800rb"
-          bind:value={amountText}
-        />
-      </label>
-      <div class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-sm">
+    <form onsubmit={save} class="card flex flex-col gap-3 p-4 lg:p-6">
+      <h2 class="section-title">{editingId ? 'Ubah jadwal' : 'Jadwal baru'}</h2>
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <label class="field-label">
+          Nama
+          <input
+            class="field"
+            maxlength="60"
+            required
+            placeholder="Kos, Gaji, Cicilan…"
+            bind:value={name}
+          />
+        </label>
+        <div class="field-label">
+          Jenis
+          <div class="seg" role="group" aria-label="Jenis">
+            {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
+              <button
+                type="button"
+                data-tone={k}
+                aria-pressed={kind === k}
+                onclick={() => (kind = k)}
+              >
+                {label}
+              </button>
+            {/each}
+          </div>
+        </div>
+        <label class="field-label">
+          Nominal
+          <input
+            class="field num text-lg font-bold"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="800rb"
+            bind:value={amountText}
+          />
+        </label>
+        <label class="field-label">
           Dompet
           <select
-            class="min-h-11 rounded-lg border border-slate-300 px-2"
+            class="field px-2"
             value={activeWalletId}
             onchange={(e) => (walletId = e.currentTarget.value)}
           >
             {#each wallets.current as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
           </select>
         </label>
-        <label class="flex flex-col gap-1 text-sm">
+        <label class="field-label">
           Kategori
           <select
-            class="min-h-11 rounded-lg border border-slate-300 px-2"
+            class="field px-2"
             value={activeCategoryId}
             onchange={(e) => (categoryId = e.currentTarget.value)}
           >
@@ -219,138 +219,137 @@
             {#each kindCategories as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
           </select>
         </label>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <label class="flex flex-col gap-1 text-sm">
-          Tanggal tiap bulan
-          <input
-            type="number"
-            min="1"
-            max="31"
-            required
-            class="min-h-11 rounded-lg border border-slate-300 px-3"
-            bind:value={day}
-          />
+        <div class="grid grid-cols-2 gap-2">
+          <label class="field-label">
+            Tanggal tiap bulan
+            <input type="number" min="1" max="31" required class="field num" bind:value={day} />
+          </label>
+          <label class="field-label">
+            Mulai bulan
+            <input type="month" required class="field px-2" bind:value={startMonth} />
+          </label>
+        </div>
+        <label class="field-label lg:col-span-2">
+          Cara
+          <select class="field px-2" bind:value={mode}>
+            <option value="bill">Pengingat tagihan (saya tandai sudah bayar)</option>
+            <option value="auto">Catat otomatis saat jatuh tempo</option>
+          </select>
         </label>
-        <label class="flex flex-col gap-1 text-sm">
-          Mulai bulan
-          <input
-            type="month"
-            required
-            class="min-h-11 rounded-lg border border-slate-300 px-2"
-            bind:value={startMonth}
-          />
+        <label class="field-label">
+          Catatan (opsional)
+          <input class="field" maxlength="400" bind:value={note} />
         </label>
       </div>
-      <label class="flex flex-col gap-1 text-sm">
-        Cara
-        <select class="min-h-11 rounded-lg border border-slate-300 px-2" bind:value={mode}>
-          <option value="bill">Pengingat tagihan (saya tandai sudah bayar)</option>
-          <option value="auto">Catat otomatis saat jatuh tempo</option>
-        </select>
-      </label>
-      <label class="flex flex-col gap-1 text-sm">
-        Catatan (opsional)
-        <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
-          maxlength="400"
-          bind:value={note}
-        />
-      </label>
-      <div class="grid grid-cols-2 gap-2">
+      <div class="flex gap-2 lg:justify-end">
         <button
           type="button"
-          class="min-h-11 rounded-lg border border-slate-300"
+          class="btn btn-secondary flex-1 lg:flex-none"
           onclick={() => (formOpen = false)}
         >
           Batal
         </button>
-        <button class="min-h-11 rounded-lg bg-emerald-600 font-semibold text-white">Simpan</button>
+        <button class="btn btn-primary flex-1 lg:flex-none lg:px-8">Simpan</button>
       </div>
     </form>
   {/if}
 
-  <section class="flex flex-col gap-2" aria-label="Tagihan">
-    <h2 class="font-semibold">Tagihan</h2>
-    <MonthPicker bind:month />
-    {#each bills as b (b.item.id)}
-      <article class="rounded-xl bg-white p-3 shadow-sm">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <p class="truncate font-medium">{b.item.name}</p>
-            <p class="text-xs text-slate-500">
-              Jatuh tempo tgl {dueDay(month, b.item.dayOfMonth)} · {walletName.get(
-                b.item.walletId,
-              ) ?? 'Dompet?'}
-            </p>
-          </div>
-          <p class="font-semibold">{formatRupiah(b.item.amount)}</p>
-        </div>
-        <label class="mt-1 flex min-h-11 items-center justify-between text-sm">
-          <span class={b.overdue ? 'font-semibold text-rose-600' : 'text-slate-600'}>
-            {b.paid ? 'Sudah dibayar' : b.overdue ? 'Terlambat' : 'Belum dibayar'}
-          </span>
-          <input
-            type="checkbox"
-            class="size-6"
-            checked={b.paid}
-            aria-label="Sudah bayar {b.item.name}"
-            onchange={(e) => toggle(b.item, e.currentTarget.checked)}
-          />
-        </label>
-      </article>
-    {:else}
-      <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">
-        Tidak ada tagihan bulan ini. Tambahkan dengan cara "Pengingat tagihan".
-      </p>
-    {/each}
-  </section>
+  <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+    <section class="flex flex-col gap-3" aria-labelledby="bills-title">
+      <h2 id="bills-title" class="section-title">Tagihan</h2>
+      <MonthPicker bind:month />
+      {#if bills.length}
+        <ul class="card divide-y divide-line">
+          {#each bills as b (b.item.id)}
+            <li>
+              <label class="flex min-h-15 cursor-pointer items-center gap-3 p-3 lg:px-4">
+                <input
+                  type="checkbox"
+                  class="size-5 shrink-0 accent-[var(--accent-bright)]"
+                  checked={b.paid}
+                  aria-label="Sudah bayar {b.item.name}"
+                  onchange={(e) => toggle(b.item, e.currentTarget.checked)}
+                />
+                <span class="min-w-0 flex-1">
+                  <span
+                    class="block truncate font-semibold {b.paid ? 'text-muted line-through' : ''}"
+                  >
+                    {b.item.name}
+                  </span>
+                  <span class="block text-xs text-muted">
+                    Tgl {dueDay(month, b.item.dayOfMonth)} · {walletName.get(b.item.walletId) ??
+                      'Dompet?'}
+                  </span>
+                </span>
+                <span class="text-right">
+                  <span class="num block text-sm font-bold">{formatRupiah(b.item.amount)}</span>
+                  <span
+                    class="block text-xs {b.paid
+                      ? 'text-income'
+                      : b.overdue
+                        ? 'font-semibold text-expense'
+                        : 'text-muted'}"
+                  >
+                    {b.paid ? 'Sudah dibayar' : b.overdue ? 'Terlambat' : 'Belum dibayar'}
+                  </span>
+                </span>
+              </label>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Tidak ada tagihan bulan ini. Tambahkan dengan cara "Pengingat tagihan".</p>
+      {/if}
+    </section>
 
-  <section class="flex flex-col gap-2" aria-label="Semua jadwal">
-    <h2 class="font-semibold">Semua jadwal</h2>
-    {#each sorted as r (r.id)}
-      <article class="rounded-xl bg-white p-3 shadow-sm {r.archived ? 'opacity-60' : ''}">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <p class="truncate font-medium">
-              {r.name}{#if r.archived}<span class="ml-2 text-xs text-slate-500">
-                  (dihentikan)
-                </span>{/if}
-            </p>
-            <p class="text-xs text-slate-500">
-              {r.autoPost ? 'Otomatis' : 'Tagihan'} · {dueText(r)} · {walletName.get(r.walletId) ??
-                'Dompet?'}
-            </p>
-          </div>
-          <p class="font-semibold {r.kind === 'income' ? 'text-emerald-600' : 'text-rose-600'}">
-            {r.kind === 'income' ? '+' : '-'}{formatRupiah(r.amount)}
-          </p>
-        </div>
-        <div class="mt-2 flex gap-2 text-sm">
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => startEdit(r)}
-          >
-            Ubah
-          </button>
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-slate-200"
-            onclick={() => toggleActive(r)}
-          >
-            {r.archived ? 'Aktifkan' : 'Hentikan'}
-          </button>
-          <button
-            class="min-h-11 flex-1 rounded-lg border border-rose-200 text-rose-700"
-            onclick={() => remove(r)}
-          >
-            Hapus
-          </button>
-        </div>
-      </article>
-    {:else}
-      <p class="rounded-xl bg-white p-4 text-center text-sm text-slate-500">
-        Belum ada jadwal. Contoh: gaji tiap tanggal 25, kos tiap tanggal 5.
-      </p>
-    {/each}
-  </section>
+    <section class="flex flex-col gap-3" aria-labelledby="all-title">
+      <h2 id="all-title" class="section-title">Semua jadwal</h2>
+      {#if sorted.length}
+        <ul class="card divide-y divide-line">
+          {#each sorted as r (r.id)}
+            <li class="flex items-center gap-3 p-3 lg:px-4 {r.archived ? 'opacity-60' : ''}">
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-semibold">
+                  {r.name}{#if r.archived}<span class="ml-2 text-xs font-normal text-muted">
+                      (dihentikan)
+                    </span>{/if}
+                </p>
+                <p class="text-xs text-muted">
+                  {r.autoPost ? 'Otomatis' : 'Tagihan'} · {dueText(r)} · {walletName.get(
+                    r.walletId,
+                  ) ?? 'Dompet?'}
+                </p>
+                <p class="num text-sm font-bold {r.kind === 'income' ? 'text-income' : ''}">
+                  {r.kind === 'income' ? '+' : '−'}{formatRupiah(r.amount)}
+                </p>
+              </div>
+              <div class="flex shrink-0">
+                <button
+                  class="btn btn-ghost btn-icon"
+                  aria-label="Ubah {r.name}"
+                  title="Ubah"
+                  onclick={() => startEdit(r)}
+                >
+                  <Icon svg={icons.pencil} size={18} />
+                </button>
+                <button class="btn btn-ghost px-2 text-xs" onclick={() => toggleActive(r)}>
+                  {r.archived ? 'Aktifkan' : 'Hentikan'}
+                </button>
+                <button
+                  class="btn btn-ghost btn-icon hover:text-expense"
+                  aria-label="Hapus {r.name}"
+                  title="Hapus"
+                  onclick={() => remove(r)}
+                >
+                  <Icon svg={icons.trash} size={18} />
+                </button>
+              </div>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="empty">Belum ada jadwal. Contoh: gaji tiap tanggal 25, kos tiap tanggal 5.</p>
+      {/if}
+    </section>
+  </div>
 </main>

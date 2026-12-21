@@ -1,24 +1,54 @@
 <script lang="ts">
   import './layout.css';
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import favicon from '#lib/assets/favicon.svg';
   import { page } from '$app/state';
   import { settings } from '#lib/settings.svelte';
+  import { entry } from '#lib/entry.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons-nav';
   import type { LayoutProps } from './$types';
 
   let { children }: LayoutProps = $props();
 
-  const NAV = [
-    { href: '/', label: 'Beranda', icon: '🏠' },
-    { href: '/wallets', label: 'Dompet', icon: '👛' },
-    { href: '/reports', label: 'Ringkasan', icon: '📊' },
-    { href: '/profile', label: 'Profil', icon: '👤' },
+  type Item = { href: string; label: string; icon: string };
+
+  /* Web: sidebar dimuat hanya di layar ≥1024px (ruangnya sudah dipesan lewat lg:pl-64). */
+  let Sidebar = $state<Component | null>(null);
+
+  /* HP: empat tab + tombol catat di tengah; menu lain lewat Dompet dan Profil. */
+  const TABS: Item[] = [
+    { href: '/', label: 'Beranda', icon: icons.home },
+    { href: '/wallets', label: 'Dompet', icon: icons.wallet },
+    { href: '/reports', label: 'Ringkasan', icon: icons.chart },
+    { href: '/profile', label: 'Profil', icon: icons.user },
   ];
+
   const isActive = (href: string) =>
     href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
+  // Lembar input dimuat saat pertama dibuka (tidak menambah JS awal).
+  const loadSheet = () => import('#lib/components/EntrySheet.svelte');
+
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== 'n' && e.key !== 'N') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || entry.open) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+    entry.show();
+  }
+
   onMount(() => {
     settings.init();
+    const wide = matchMedia('(min-width: 64rem)');
+    const loadSidebar = () => {
+      if (wide.matches && !Sidebar) {
+        void import('#lib/components/Sidebar.svelte').then((m) => (Sidebar = m.default));
+      }
+    };
+    loadSidebar();
+    wide.addEventListener('change', loadSidebar);
     // Service worker hanya di produksi (PWA offline). Dev server tidak memakainya.
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {
@@ -32,28 +62,67 @@
   <link rel="icon" href={favicon} />
 </svelte:head>
 
-<div class="pb-20">
+<svelte:window onkeydown={onKey} />
+
+<a
+  href="#isi"
+  class="sr-only z-50 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+>
+  Lewati ke isi
+</a>
+
+<!-- Web (≥1024px): sidebar ink -->
+<div class="fixed inset-y-0 left-0 hidden w-64 bg-ink lg:block" aria-hidden="true"></div>
+{#if Sidebar}<Sidebar />{/if}
+
+<div id="isi" class="min-h-dvh lg:pl-64">
   {@render children()}
 </div>
 
+<!-- HP (<1024px): tab bawah dengan tombol catat di tengah -->
 <nav
-  class="fixed inset-x-0 bottom-0 z-10 border-t border-slate-200 bg-white"
   aria-label="Navigasi utama"
+  class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
 >
-  <ul class="mx-auto flex max-w-md">
-    {#each NAV as item (item.href)}
-      <li class="flex-1">
+  <ul class="mx-auto grid max-w-md grid-cols-5">
+    {#each TABS as item, i (item.href)}
+      {#if i === 2}
+        <li class="flex justify-center">
+          <button
+            class="-mt-5 flex flex-col items-center gap-1 text-[11px] font-semibold text-fg"
+            onclick={() => entry.show()}
+          >
+            <span
+              class="flex size-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-[var(--shadow-float)] ring-4 ring-canvas"
+            >
+              <Icon svg={icons.plus} size={26} />
+            </span>
+            Catat
+          </button>
+        </li>
+      {/if}
+      <li>
         <a
           href={item.href}
-          class="flex min-h-14 flex-col items-center justify-center text-xs {isActive(item.href)
-            ? 'font-semibold text-emerald-700'
-            : 'text-slate-500'}"
           aria-current={isActive(item.href) ? 'page' : undefined}
+          class="flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-semibold {isActive(
+            item.href,
+          )
+            ? 'text-accent'
+            : 'text-muted'}"
         >
-          <span class="text-lg" aria-hidden="true">{item.icon}</span>
+          <span class="rounded-full px-4 py-1 {isActive(item.href) ? 'bg-accent-soft' : ''}">
+            <Icon svg={item.icon} size={22} />
+          </span>
           {item.label}
         </a>
       </li>
     {/each}
   </ul>
 </nav>
+
+{#if entry.open}
+  {#await loadSheet() then m}
+    <m.default />
+  {/await}
+{/if}

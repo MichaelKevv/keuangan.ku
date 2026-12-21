@@ -4,7 +4,7 @@
     current,
     previous,
     label,
-    color = '#059669',
+    color = 'var(--accent-bright)',
   }: { current: number[]; previous: number[]; label: string; color?: string } = $props();
 
   const W = 300;
@@ -21,20 +21,26 @@
 </script>
 
 <svg viewBox="0 0 {W} {H}" class="w-full" role="img" aria-label={label}>
-  <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} stroke="#e2e8f0" />
+  <line x1={PAD} y1={H - PAD} x2={W - PAD} y2={H - PAD} style="stroke:var(--line)" />
   {#if previous.length > 1}
     <path
       d={path(previous)}
       fill="none"
-      stroke="#cbd5e1"
+      style="stroke:var(--line-strong)"
       stroke-width="2"
       stroke-linejoin="round"
     />
   {/if}
   {#if current.length > 1}
-    <path d={path(current)} fill="none" stroke={color} stroke-width="2.5" stroke-linejoin="round" />
+    <path
+      d={path(current)}
+      fill="none"
+      style="stroke:{color}"
+      stroke-width="2.5"
+      stroke-linejoin="round"
+    />
   {/if}
   {#if last >= 0}
-    <circle cx={x(last)} cy={y(current[last] ?? 0)} r="3.5" fill={color} />
+    <circle cx={x(last)} cy={y(current[last] ?? 0)} r="3.5" style="fill:{color}" />
   {/if}
 </svg>

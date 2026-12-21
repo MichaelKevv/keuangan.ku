@@ -3,6 +3,8 @@
   import type { Goal } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
   import { addGoal, addGoalDeposit, deleteGoal, updateGoal } from '#lib/goals';
 
   const goals = live(() => db.goals.filter((g) => g.deletedAt === null).toArray(), []);
@@ -84,40 +86,34 @@
   <title>Tujuan tabungan</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <header class="flex items-center justify-between">
-    <h1 class="text-xl font-bold">Tujuan tabungan</h1>
-    <button
-      class="min-h-11 rounded-lg bg-emerald-600 px-4 font-medium text-white"
-      onclick={() => (formOpen = !formOpen)}
-    >
-      + Tambah
+<main class="page">
+  <header class="page-head">
+    <div>
+      <h1>Tujuan tabungan</h1>
+      <p class="text-sm text-muted">
+        Setoran di sini hanya penanda progres dan tidak mengubah saldo dompet.
+      </p>
+    </div>
+    <button class="btn btn-primary shrink-0" onclick={() => (formOpen = !formOpen)}>
+      <Icon svg={icons.plus} size={18} />Tambah<span class="hidden lg:inline">&nbsp;tujuan</span>
     </button>
   </header>
 
-  <p class="text-xs text-slate-500">
-    Setoran di sini hanya penanda progres dan tidak mengubah saldo dompet.
-  </p>
-
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
 
   {#if formOpen}
-    <form onsubmit={save} class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm">
-      <div class="grid grid-cols-[4rem_1fr] gap-2">
-        <label class="flex flex-col gap-1 text-sm">
+    <form onsubmit={save} class="card flex flex-col gap-3 p-4 lg:flex-row lg:items-end lg:p-5">
+      <div class="grid flex-1 grid-cols-[4rem_1fr] gap-2">
+        <label class="field-label">
           Ikon
-          <input
-            class="min-h-11 rounded-lg border border-slate-300 px-2 text-center"
-            maxlength="4"
-            bind:value={icon}
-          />
+          <input class="field px-2 text-center" maxlength="4" bind:value={icon} />
         </label>
-        <label class="flex flex-col gap-1 text-sm">
+        <label class="field-label">
           Nama tujuan
           <input
-            class="min-h-11 rounded-lg border border-slate-300 px-3"
+            class="field"
             maxlength="60"
             required
             placeholder="Liburan, HP baru, dana darurat"
@@ -125,10 +121,10 @@
           />
         </label>
       </div>
-      <label class="flex flex-col gap-1 text-sm">
+      <label class="field-label lg:w-48">
         Target
         <input
-          class="min-h-11 rounded-lg border border-slate-300 px-3"
+          class="field num"
           inputmode="decimal"
           autocomplete="off"
           placeholder="5jt"
@@ -136,78 +132,104 @@
           bind:value={targetText}
         />
       </label>
-      <button class="min-h-11 rounded-lg bg-emerald-600 font-semibold text-white">Simpan</button>
+      <button class="btn btn-primary">Simpan</button>
     </form>
   {/if}
 
-  <section class="flex flex-col gap-2" aria-label="Daftar tujuan">
-    {#each rows as r (r.goal.id)}
-      <article class="rounded-xl bg-white p-3 shadow-sm">
-        <div class="flex items-center justify-between gap-2">
-          <p class="min-w-0 truncate font-medium">{r.goal.icon} {r.goal.name}</p>
-          {#if r.done}<span class="text-sm font-semibold text-emerald-700">Tercapai</span>{/if}
-        </div>
-        <div
-          class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200"
-          role="progressbar"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow={Math.round(r.ratio * 100)}
-          aria-label="Progres {r.goal.name}"
-        >
-          <div class="h-full bg-emerald-600" style="width:{Math.min(100, r.ratio * 100)}%"></div>
-        </div>
-        <p class="mt-1 text-sm">
-          {formatRupiah(r.saved)}
-          <span class="text-slate-500">dari {formatRupiah(r.goal.targetAmount)}</span>
-          {#if !r.done}<span class="text-slate-500">
-              · kurang {formatRupiah(r.remaining)}
-            </span>{/if}
-        </p>
-        {#if activeId === r.goal.id}
-          <form onsubmit={(e) => submit(e, r.goal)} class="mt-2 flex gap-2">
-            <input
-              class="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 px-3"
-              inputmode="decimal"
-              autocomplete="off"
-              placeholder={mode === 'target' ? 'Target baru' : 'Nominal'}
-              aria-label="Nominal"
-              bind:value={amountText}
-            />
-            <button class="min-h-11 rounded-lg bg-emerald-600 px-4 font-semibold text-white">
-              OK
-            </button>
-          </form>
-        {/if}
-        <div class="mt-2 grid grid-cols-4 gap-1 text-xs">
-          <button
-            class="min-h-11 rounded-lg border border-slate-200"
-            onclick={() => openPanel(r.goal.id, 'deposit')}
-          >
-            Setor
-          </button>
-          <button
-            class="min-h-11 rounded-lg border border-slate-200"
-            onclick={() => openPanel(r.goal.id, 'withdraw')}
-          >
-            Tarik
-          </button>
-          <button
-            class="min-h-11 rounded-lg border border-slate-200"
-            onclick={() => openPanel(r.goal.id, 'target')}
-          >
-            Target
-          </button>
-          <button
-            class="min-h-11 rounded-lg border border-rose-200 text-rose-700"
-            onclick={() => remove(r.goal)}
-          >
-            Hapus
-          </button>
-        </div>
-      </article>
+  <section aria-label="Daftar tujuan">
+    {#if rows.length}
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+        {#each rows as r (r.goal.id)}
+          <article class="card flex flex-col gap-3 p-4 lg:p-5">
+            <div class="flex items-center justify-between gap-2">
+              <p class="min-w-0 truncate font-semibold">
+                <span aria-hidden="true">{r.goal.icon}</span>
+                {r.goal.name}
+              </p>
+              {#if r.done}
+                <span
+                  class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income"
+                >
+                  Tercapai
+                </span>
+              {:else}
+                <span class="num text-sm font-semibold text-muted">
+                  {Math.round(r.ratio * 100)}%
+                </span>
+              {/if}
+            </div>
+            <p class="num text-2xl font-extrabold">
+              {formatRupiah(r.saved)}
+              <span class="text-sm font-semibold text-muted">
+                dari {formatRupiah(r.goal.targetAmount)}
+              </span>
+            </p>
+            <div
+              class="track"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow={Math.round(r.ratio * 100)}
+              aria-label="Progres {r.goal.name}"
+            >
+              <div
+                class="h-full rounded-full {r.done ? 'bg-income' : 'bg-accent-bright'}"
+                style="width:{Math.min(100, r.ratio * 100)}%"
+              ></div>
+            </div>
+            {#if !r.done}
+              <p class="num -mt-1 text-xs text-muted">Kurang {formatRupiah(r.remaining)}</p>
+            {/if}
+            {#if activeId === r.goal.id}
+              <form onsubmit={(e) => submit(e, r.goal)} class="flex gap-2">
+                <input
+                  class="field num flex-1"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  placeholder={mode === 'target'
+                    ? 'Target baru'
+                    : mode === 'withdraw'
+                      ? 'Nominal tarik'
+                      : 'Nominal setor'}
+                  aria-label="Nominal"
+                  bind:value={amountText}
+                />
+                <button class="btn btn-primary">OK</button>
+              </form>
+            {/if}
+            <div class="mt-auto flex gap-1 border-t border-line pt-2">
+              <button
+                class="btn btn-ghost flex-1 px-2"
+                onclick={() => openPanel(r.goal.id, 'deposit')}
+              >
+                Setor
+              </button>
+              <button
+                class="btn btn-ghost flex-1 px-2"
+                onclick={() => openPanel(r.goal.id, 'withdraw')}
+              >
+                Tarik
+              </button>
+              <button
+                class="btn btn-ghost flex-1 px-2"
+                onclick={() => openPanel(r.goal.id, 'target')}
+              >
+                Target
+              </button>
+              <button
+                class="btn btn-ghost btn-icon hover:text-expense"
+                aria-label="Hapus {r.goal.name}"
+                title="Hapus"
+                onclick={() => remove(r.goal)}
+              >
+                <Icon svg={icons.trash} size={18} />
+              </button>
+            </div>
+          </article>
+        {/each}
+      </div>
     {:else}
-      <p class="py-6 text-center text-sm text-slate-500">Belum ada tujuan tabungan.</p>
-    {/each}
+      <p class="empty">Belum ada tujuan tabungan.</p>
+    {/if}
   </section>
 </main>

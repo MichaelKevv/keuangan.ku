@@ -1,8 +1,10 @@
 <script lang="ts">
   import { dayKey, transactionsToCsv } from '@tl/core';
-  import { BRAND } from '@tl/shared';
+  import { BRAND } from '@tl/shared/brand';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import Icon from '#lib/components/Icon.svelte';
+  import * as icons from '#lib/icons';
   import { settings, type Theme } from '#lib/settings.svelte';
   import AccountBar from '#lib/components/AccountBar.svelte';
   import { downloadText } from '#lib/download';
@@ -103,96 +105,102 @@
   <title>Profil</title>
 </svelte:head>
 
-<main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
-  <h1 class="text-xl font-bold">Profil</h1>
-
-  <AccountBar />
+<main class="page">
+  <header class="page-head">
+    <h1>Profil</h1>
+  </header>
 
   {#if error}
-    <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
+    <p class="notice notice-error" role="alert">{error}</p>
   {/if}
   {#if message}
-    <p class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{message}</p>
+    <p class="notice notice-ok" role="status">{message}</p>
   {/if}
 
-  <section class="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-sm" aria-label="Kelola">
-    <h2 class="font-semibold">Kelola</h2>
-    {#each [{ href: '/categories', label: '🏷️ Kategori' }, { href: '/recurring', label: '🔁 Tagihan & berulang' }] as l (l.href)}
-      <a href={l.href} class="flex min-h-11 items-center justify-between">
-        <span>{l.label}</span><span class="text-slate-400">›</span>
-      </a>
-    {/each}
-  </section>
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start lg:gap-6">
+    <div class="flex flex-col gap-4 lg:gap-6">
+      <AccountBar />
 
-  <section class="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-sm" aria-label="Tampilan">
-    <h2 class="font-semibold">Tampilan</h2>
-    <div class="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tema">
-      {#each THEMES as t (t.value)}
-        <button
-          role="radio"
-          aria-checked={settings.theme === t.value}
-          class="min-h-11 rounded-lg border px-2 text-sm {settings.theme === t.value
-            ? 'border-emerald-600 bg-emerald-50 font-semibold'
-            : 'border-slate-300'}"
-          onclick={() => settings.setTheme(t.value)}
-        >
-          {t.label}
-        </button>
-      {/each}
-    </div>
-    <div class="flex items-center justify-between text-sm">
-      <span>Bahasa</span>
-      <span class="text-slate-500">Indonesia (English menyusul)</span>
-    </div>
-    <label class="flex flex-col gap-1 text-sm">
-      Awal bulan keuangan (tanggal gajian)
-      <select
-        class="min-h-11 rounded-lg border border-slate-300 px-2"
-        value={settings.startDay}
-        onchange={(e) => settings.setStartDay(Number(e.currentTarget.value))}
-      >
-        {#each DAYS as d (d)}
-          <option value={d}>{d === 1 ? 'Tanggal 1 (bulan kalender)' : `Tanggal ${d}`}</option>
+      <nav class="card divide-y divide-line lg:hidden" aria-label="Kelola">
+        {#each [{ href: '/categories', label: 'Kategori', icon: icons.tag }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/budget', label: 'Anggaran', icon: icons.target }] as l (l.href)}
+          <a href={l.href} class="flex min-h-13 items-center gap-3 px-4">
+            <Icon svg={l.icon} class="text-muted" />
+            <span class="flex-1 font-medium">{l.label}</span>
+            <Icon svg={icons.right} size={18} class="text-muted" />
+          </a>
         {/each}
-      </select>
-      <span class="text-xs text-slate-500">
-        Berlaku untuk Beranda, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut
-        tersinkron.
-      </span>
-    </label>
-  </section>
+      </nav>
 
-  <section class="flex flex-col gap-2 rounded-2xl bg-white p-4 shadow-sm" aria-label="Data">
-    <h2 class="font-semibold">Data</h2>
-    <button class="min-h-11 rounded-lg border border-slate-300 text-left px-3" onclick={exportCsv}>
-      Ekspor transaksi (CSV)
-    </button>
-    <button class="min-h-11 rounded-lg border border-slate-300 text-left px-3" onclick={backup}>
-      Unduh cadangan lengkap (JSON)
-    </button>
-    <label
-      class="flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-300 px-3"
-    >
-      Pulihkan dari cadangan (JSON)
-      <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
-    </label>
-    <label
-      class="flex min-h-11 cursor-pointer items-center rounded-lg border border-slate-300 px-3"
-    >
-      Impor transaksi (CSV)
-      <input type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
-    </label>
-    <p class="text-xs text-slate-500">
-      Impor CSV memakai format yang sama dengan ekspor di atas. Mengimpor berkas yang sama dua kali
-      tidak menggandakan data. Impor Excel/PDF belum tersedia.
-    </p>
-    <button
-      class="min-h-11 rounded-lg border border-rose-200 px-3 text-left text-rose-700"
-      onclick={wipe}
-    >
-      Hapus semua transaksi
-    </button>
-  </section>
+      <section class="card flex flex-col gap-4 p-4 lg:p-5" aria-labelledby="look-title">
+        <h2 id="look-title" class="section-title">Tampilan</h2>
+        <div class="field-label">
+          Tema
+          <div class="seg" role="radiogroup" aria-label="Tema">
+            {#each THEMES as t (t.value)}
+              <button
+                role="radio"
+                aria-checked={settings.theme === t.value}
+                onclick={() => settings.setTheme(t.value)}
+              >
+                {t.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-sm">
+          <span class="font-semibold text-muted">Bahasa</span>
+          <span>Indonesia <span class="text-muted">(English menyusul)</span></span>
+        </div>
+        <label class="field-label">
+          Awal bulan keuangan (tanggal gajian)
+          <select
+            class="field px-2"
+            value={settings.startDay}
+            onchange={(e) => settings.setStartDay(Number(e.currentTarget.value))}
+          >
+            {#each DAYS as d (d)}
+              <option value={d}>{d === 1 ? 'Tanggal 1 (bulan kalender)' : `Tanggal ${d}`}</option>
+            {/each}
+          </select>
+          <span class="text-xs font-normal">
+            Berlaku untuk Beranda, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut
+            tersinkron.
+          </span>
+        </label>
+      </section>
+    </div>
 
-  <p class="text-center text-xs text-slate-500">{BRAND.name} · data tersimpan di perangkat Anda</p>
+    <section class="card flex flex-col gap-3 p-4 lg:p-5" aria-labelledby="data-title">
+      <h2 id="data-title" class="section-title">Data</h2>
+      <div class="grid grid-cols-1 gap-2">
+        <button class="btn btn-secondary justify-start" onclick={exportCsv}>
+          <Icon svg={icons.download} size={18} class="text-muted" />Ekspor transaksi (CSV)
+        </button>
+        <button class="btn btn-secondary justify-start" onclick={backup}>
+          <Icon svg={icons.download} size={18} class="text-muted" />Unduh cadangan lengkap (JSON)
+        </button>
+        <label class="btn btn-secondary cursor-pointer justify-start">
+          <Icon svg={icons.archive} size={18} class="text-muted" />Pulihkan dari cadangan (JSON)
+          <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
+        </label>
+        <label class="btn btn-secondary cursor-pointer justify-start">
+          <Icon svg={icons.archive} size={18} class="text-muted" />Impor transaksi (CSV)
+          <input type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
+        </label>
+      </div>
+      <p class="text-xs text-muted">
+        Impor CSV memakai format yang sama dengan ekspor di atas. Mengimpor berkas yang sama dua
+        kali tidak menggandakan data. Impor Excel/PDF belum tersedia.
+      </p>
+      <div class="border-t border-line pt-3">
+        <button class="btn btn-danger w-full justify-start" onclick={wipe}>
+          <Icon svg={icons.trash} size={18} />Hapus semua transaksi
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <p class="text-center text-xs text-muted lg:text-left">
+    {BRAND.name} oleh {BRAND.owner} · data tersimpan di perangkat Anda
+  </p>
 </main>

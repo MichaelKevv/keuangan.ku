@@ -37,10 +37,8 @@
 <main
   class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-3 p-6 text-center"
 >
-  <p role="status" class={failed ? 'text-rose-600' : 'text-slate-600'}>{message}</p>
+  <p role="status" class={failed ? 'text-expense' : 'text-muted'}>{message}</p>
   {#if failed}
-    <a class="min-h-11 rounded-lg border border-slate-300 px-4 py-2" href="/">
-      Kembali ke aplikasi
-    </a>
+    <a class="btn btn-secondary" href="/">Kembali ke aplikasi</a>
   {/if}
 </main>
