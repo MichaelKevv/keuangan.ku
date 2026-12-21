@@ -5,25 +5,28 @@
     monthCompare,
     monthOf,
     monthSummary,
+    periodOf,
     transactionsToCsv,
   } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import { settings } from '#lib/settings.svelte';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
   import Donut from '#lib/components/Donut.svelte';
   import CompareChart from '#lib/components/CompareChart.svelte';
 
-  let month = $state(monthOf(Date.now()));
+  const sd = settings.startDay;
+  let month = $state(periodOf(Date.now(), sd));
   let tab = $state<'expense' | 'income'>('expense');
 
   const categories = live(() => db.categories.filter((c) => c.deletedAt === null).toArray(), []);
   const wallets = live(() => db.wallets.filter((w) => w.deletedAt === null).toArray(), []);
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
-  const summary = $derived(monthSummary(txs.current, month));
-  const rows = $derived(categoryBreakdown(txs.current, month, tab));
+  const summary = $derived(monthSummary(txs.current, month, sd));
+  const rows = $derived(categoryBreakdown(txs.current, month, tab, sd));
   const now = Date.now();
-  const cmp = $derived(monthCompare(txs.current, month, tab, now));
+  const cmp = $derived(monthCompare(txs.current, month, tab, now, sd));
   const total = $derived(rows.reduce((sum, r) => sum + r.total, 0));
   const catOf = (id: string | null) => categories.current.find((c) => c.id === id);
 
@@ -50,7 +53,7 @@
 
 <main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
   <h1 class="text-xl font-bold">Ringkasan</h1>
-  <MonthPicker bind:month />
+  <MonthPicker bind:month startDay={sd} />
 
   <section class="grid grid-cols-3 gap-2 text-center text-sm" aria-label="Ringkasan bulan">
     <div class="rounded-xl bg-white p-3 shadow-sm">

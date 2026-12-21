@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import favicon from '#lib/assets/favicon.svg';
   import { page } from '$app/state';
+  import { settings } from '#lib/settings.svelte';
   import type { LayoutProps } from './$types';
 
   let { children }: LayoutProps = $props();
@@ -10,14 +11,14 @@
   const NAV = [
     { href: '/', label: 'Beranda', icon: '🏠' },
     { href: '/wallets', label: 'Dompet', icon: '👛' },
-    { href: '/budget', label: 'Anggaran', icon: '🎯' },
     { href: '/reports', label: 'Ringkasan', icon: '📊' },
-    { href: '/categories', label: 'Kategori', icon: '🏷️' },
+    { href: '/profile', label: 'Profil', icon: '👤' },
   ];
   const isActive = (href: string) =>
     href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
   onMount(() => {
+    settings.init();
     // Service worker hanya di produksi (PWA offline). Dev server tidak memakainya.
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {

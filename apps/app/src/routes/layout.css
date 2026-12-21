@@ -1,1 +1,40 @@
 @import 'tailwindcss';
+
+/*
+ * Mode gelap tanpa menambah varian `dark:` di tiap komponen: skala warna slate dibalik dan beberapa
+ * warna tint diredupkan lewat variabel tema Tailwind, aktif saat <html> punya kelas "dark"
+ * (diatur oleh settings.svelte.ts / skrip kecil di app.html agar tidak berkedip saat memuat).
+ */
+body {
+  background: var(--color-slate-50);
+  color: var(--color-slate-900);
+}
+
+.dark {
+  color-scheme: dark;
+  --color-slate-50: #0b1220;
+  --color-slate-100: #1e293b;
+  --color-slate-200: #334155;
+  --color-slate-300: #475569;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #a3b1c6;
+  --color-slate-600: #cbd5e1;
+  --color-slate-700: #e2e8f0;
+  --color-slate-800: #f1f5f9;
+  --color-slate-900: #f8fafc;
+  --color-emerald-50: #053a2c;
+  --color-emerald-600: #10b981;
+  --color-emerald-700: #6ee7b7;
+  --color-rose-50: #4a0d1c;
+  --color-rose-500: #fb7185;
+  --color-rose-600: #fb7185;
+  --color-rose-700: #fda4af;
+  --color-amber-500: #fbbf24;
+}
+.dark .bg-white {
+  background-color: #162033;
+}
+/* Tombol utama tetap hijau pekat dengan teks putih di mode gelap. */
+.dark .bg-emerald-600 {
+  background-color: #047857;
+}

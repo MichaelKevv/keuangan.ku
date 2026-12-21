@@ -8,9 +8,9 @@
     formatRupiah,
     groupByDay,
     monthFeed,
-    monthOf,
     monthSummary,
     parseAmount,
+    periodOf,
     parseQuickEntry,
     safeToSpend,
     walletBalance,
@@ -20,7 +20,7 @@
   import { addTransaction, ensureSeed, softDelete } from '#lib/repo';
   import { runDueRecurring } from '#lib/recurring';
   import { live } from '#lib/live.svelte';
-  import AccountBar from '#lib/components/AccountBar.svelte';
+  import { settings } from '#lib/settings.svelte';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
   import TransactionEditor from '#lib/components/TransactionEditor.svelte';
 
@@ -34,7 +34,8 @@
   const budgets = live(() => db.budgets.filter((b) => b.deletedAt === null).toArray(), []);
 
   const now = Date.now();
-  const currentMonth = monthOf(now);
+  const sd = settings.startDay;
+  const currentMonth = periodOf(now, sd);
   let month = $state(currentMonth);
   let filter = $state<FeedFilter>('all');
   let editingId = $state<string | null>(null);
@@ -46,18 +47,18 @@
     { value: 'transfer', label: 'Transfer' },
   ];
 
-  const summary = $derived(monthSummary(txs.current, month));
+  const summary = $derived(monthSummary(txs.current, month, sd));
   const todaySpend = $derived(expenseOnDay(txs.current, now));
   const totalBalance = $derived(
     wallets.current.reduce((sum, w) => sum + walletBalance(w, txs.current), 0),
   );
-  const groups = $derived(groupByDay(monthFeed(txs.current, month, filter)));
+  const groups = $derived(groupByDay(monthFeed(txs.current, month, filter, sd)));
   const monthBudget = $derived(
     budgets.current.find((b) => b.month === currentMonth && b.categoryId === null),
   );
   const safe = $derived(
     monthBudget
-      ? safeToSpend(monthBudget.limit, monthSummary(txs.current, currentMonth).expense, now)
+      ? safeToSpend(monthBudget.limit, monthSummary(txs.current, currentMonth, sd).expense, now, sd)
       : null,
   );
 
@@ -166,9 +167,7 @@
 <main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
   <h1 class="text-xl font-bold">{BRAND.name}</h1>
 
-  <MonthPicker bind:month />
-
-  <AccountBar />
+  <MonthPicker bind:month startDay={sd} />
 
   <section class="rounded-2xl bg-emerald-600 p-4 text-white shadow-sm" aria-label="Ringkasan">
     <p class="text-sm opacity-80">Pengeluaran bulan ini</p>
@@ -315,7 +314,7 @@
     {#each FILTERS as f (f.value)}
       <button
         class="min-h-11 rounded-lg text-sm font-medium {filter === f.value
-          ? 'bg-slate-900 text-white'
+          ? 'bg-emerald-600 text-white'
           : 'bg-white text-slate-600'}"
         aria-pressed={filter === f.value}
         onclick={() => (filter = f.value)}

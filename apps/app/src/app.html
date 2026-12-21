@@ -7,6 +7,17 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <script>
+      // Terapkan tema sebelum render agar tidak berkedip. Pengaturan disimpan lokal (localStorage).
+      try {
+        var t = (JSON.parse(localStorage.getItem('settings') || '{}') || {}).theme;
+        var dark =
+          t === 'dark' ||
+          ((t === undefined || t === 'system') &&
+            matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('dark');
+      } catch (e) {}
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-preload-data="hover">

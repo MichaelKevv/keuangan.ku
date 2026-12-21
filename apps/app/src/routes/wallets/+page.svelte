@@ -277,6 +277,30 @@
   {/if}
 
   <a
+    href="/budget"
+    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
+  >
+    <span class="font-medium">🎯 Anggaran</span>
+    <span class="text-sm text-slate-500">Atur ›</span>
+  </a>
+
+  <a
+    href="/goals"
+    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
+  >
+    <span class="font-medium">🐷 Tujuan tabungan</span>
+    <span class="text-sm text-slate-500">Kelola ›</span>
+  </a>
+
+  <a
+    href="/debts"
+    class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
+  >
+    <span class="font-medium">🤝 Utang piutang</span>
+    <span class="text-sm text-slate-500">Kelola ›</span>
+  </a>
+
+  <a
     href="/recurring"
     class="flex min-h-12 items-center justify-between rounded-xl bg-white p-3 shadow-sm"
   >

@@ -2,16 +2,18 @@
   import {
     budgetProgress,
     formatRupiah,
-    monthOf,
+    periodOf,
     parseAmount,
     type BudgetProgress,
   } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import { settings } from '#lib/settings.svelte';
   import { setBudget, softDelete } from '#lib/repo';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
 
-  let month = $state(monthOf(Date.now()));
+  const sd = settings.startDay;
+  let month = $state(periodOf(Date.now(), sd));
 
   const categories = live(
     () => db.categories.filter((c) => c.deletedAt === null && c.kind === 'expense').toArray(),
@@ -20,7 +22,7 @@
   const budgets = live(() => db.budgets.filter((b) => b.deletedAt === null).toArray(), []);
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
-  const progress = $derived(budgetProgress(budgets.current, txs.current, month));
+  const progress = $derived(budgetProgress(budgets.current, txs.current, month, sd));
   const catOf = (id: string | null) => categories.current.find((c) => c.id === id);
   const label = (id: string | null) => {
     const c = catOf(id);
@@ -106,7 +108,7 @@
 
 <main class="mx-auto flex min-h-dvh max-w-md flex-col gap-4 bg-slate-50 p-4 text-slate-900">
   <h1 class="text-xl font-bold">Anggaran</h1>
-  <MonthPicker bind:month />
+  <MonthPicker bind:month startDay={sd} />
 
   {#if error}
     <p class="rounded-lg bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>
