@@ -10,15 +10,40 @@
     logout,
     type Session,
   } from '#lib/auth';
-  import { SyncHttpError, syncOnce } from '#lib/sync';
+  import { SyncHttpError, claimSyncUser, syncOnce } from '#lib/sync';
+  import { initNativeStorage, isNative, listenForLogin, startNativeLogin } from '#lib/native';
 
   let session = $state<Session | null>(null);
   let status = $state('');
   let busy = $state(false);
 
   onMount(() => {
-    session = loadSession();
-    if (session) void sync();
+    let stopListening = () => {};
+    let alive = true;
+    void (async () => {
+      // Di Android, token ada di Keystore: pasang penyimpanan itu sebelum membaca sesi.
+      await initNativeStorage();
+      session = await loadSession();
+      if (session) void sync();
+      if (isNative()) {
+        const stop = await listenForLogin(async (r) => {
+          if (r.status === 'ok') {
+            await claimSyncUser(r.session.user.id);
+            session = r.session;
+            status = '';
+            void sync();
+          } else {
+            status = r.status === 'cancelled' ? 'Login dibatalkan.' : r.message;
+          }
+        });
+        if (alive) stopListening = stop;
+        else stop();
+      }
+    })();
+    return () => {
+      alive = false;
+      stopListening();
+    };
   });
 
   async function sync() {
@@ -31,7 +56,7 @@
       status = `Tersinkron ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
     } catch (e) {
       if (e instanceof SyncHttpError && e.status === 401) {
-        clearSession();
+        await clearSession();
         session = null;
         status = 'Sesi berakhir. Masuk lagi untuk sinkron.';
       } else {
@@ -42,7 +67,15 @@
     }
   }
 
-  function signIn() {
+  async function signIn() {
+    if (isNative()) {
+      try {
+        await startNativeLogin();
+      } catch {
+        status = 'Tidak bisa membuka browser untuk login.';
+      }
+      return;
+    }
     window.location.href = loginUrl(`${window.location.origin}/auth/callback`);
   }
 

@@ -1,0 +1,115 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NATIVE_RETURN_TO, createLoginAttempt, nativeLoginUrl, parseNativeCallback } from './auth';
+
+describe('login native: PKCE tahap tukar-kode', () => {
+  it('verifier & challenge: S256 base64url 43 karakter, acak tiap percobaan', async () => {
+    const a = await createLoginAttempt();
+    const b = await createLoginAttempt();
+    expect(a.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(a.challenge).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(a.verifier).not.toBe(b.verifier);
+    // RFC 7636 lampiran B: S256("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") = E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+    const digest = await crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
+    );
+    const expected = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replaceAll('=', '');
+    expect(expected).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+    // verifier tidak pernah ikut ke URL login; hanya challenge
+    expect(nativeLoginUrl(a.challenge, 'https://api.test')).not.toContain(a.verifier);
+  });
+
+  it('URL login memakai return_to skema kustom dan app_challenge', () => {
+    const u = new URL(nativeLoginUrl('c'.repeat(43), 'https://api.test'));
+    expect(u.origin + u.pathname).toBe('https://api.test/auth/google/start');
+    expect(u.searchParams.get('return_to')).toBe(NATIVE_RETURN_TO);
+    expect(u.searchParams.get('app_challenge')).toBe('c'.repeat(43));
+  });
+});
+
+describe('parseNativeCallback', () => {
+  it('mengambil code atau error', () => {
+    expect(parseNativeCallback(`${NATIVE_RETURN_TO}?code=abc`)).toEqual({ code: 'abc' });
+    expect(parseNativeCallback(`${NATIVE_RETURN_TO}?error=access_denied`)).toEqual({
+      error: 'access_denied',
+    });
+    expect(parseNativeCallback(`${NATIVE_RETURN_TO}`)).toEqual({ error: 'login_failed' });
+  });
+  it('mengabaikan URL lain (skema/host/path berbeda, bukan URL)', () => {
+    expect(parseNativeCallback('https://evil.test/auth?code=abc')).toBeNull();
+    expect(parseNativeCallback('id.trilinedlabs.keuangan://lain?code=abc')).toBeNull();
+    expect(parseNativeCallback('id.lain.app://auth?code=abc')).toBeNull();
+    expect(parseNativeCallback('bukan url')).toBeNull();
+  });
+});
+
+describe('handleLoginUrl', () => {
+  const store = new Map<string, string>();
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+  });
+
+  it('tanpa verifier tersimpan, kode ditolak tanpa menghubungi server', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const { handleLoginUrl } = await import('./native');
+    const r = await handleLoginUrl(`${NATIVE_RETURN_TO}?code=${'k'.repeat(30)}`);
+    expect(r.status).toBe('failed');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('verifier kedaluwarsa (>10 menit) ditolak dan dibuang', async () => {
+    store.set(
+      'login_attempt',
+      JSON.stringify({ verifier: 'v'.repeat(43), at: Date.now() - 11 * 60_000 }),
+    );
+    const { handleLoginUrl } = await import('./native');
+    expect((await handleLoginUrl(`${NATIVE_RETURN_TO}?code=${'k'.repeat(30)}`)).status).toBe(
+      'failed',
+    );
+    expect(store.has('login_attempt')).toBe(false);
+  });
+
+  it('URL bukan callback diabaikan dan tidak menyentuh verifier', async () => {
+    store.set('login_attempt', 'x');
+    const { handleLoginUrl } = await import('./native');
+    expect((await handleLoginUrl('https://lain.test/')).status).toBe('ignored');
+    expect(store.get('login_attempt')).toBe('x');
+  });
+
+  it('sukses: mengirim verifier tersimpan ke /auth/token, lalu verifier dibuang', async () => {
+    store.set('login_attempt', JSON.stringify({ verifier: 'v'.repeat(43), at: Date.now() }));
+    let sent: unknown;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => {
+        sent = JSON.parse(String(init.body));
+        return Response.json({
+          token: 't',
+          expiresAt: Date.now() + 1e6,
+          user: { id: 'u', email: 'a@b.id' },
+        });
+      }),
+    );
+    const { handleLoginUrl } = await import('./native');
+    const r = await handleLoginUrl(`${NATIVE_RETURN_TO}?code=${'k'.repeat(30)}`);
+    expect(r.status).toBe('ok');
+    expect(sent).toEqual({ code: 'k'.repeat(30), verifier: 'v'.repeat(43) });
+    expect(store.has('login_attempt')).toBe(false);
+  });
+
+  it('access_denied = cancelled', async () => {
+    const { handleLoginUrl } = await import('./native');
+    expect((await handleLoginUrl(`${NATIVE_RETURN_TO}?error=access_denied`)).status).toBe(
+      'cancelled',
+    );
+  });
+});

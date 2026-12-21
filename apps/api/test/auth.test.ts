@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { uuidv7 } from '@tl/core';
 import { createApp } from '../src/app';
-import { base64url, pkceChallenge } from '../src/auth/crypto';
+import { base64url, pkceChallenge, randomToken } from '../src/auth/crypto';
 import { createSessionAuth, SESSION_TTL_MS } from '../src/auth/session';
 import { createTestD1 } from './d1-shim';
 
@@ -71,8 +71,9 @@ const goodClaims = (nonce: string, over: Record<string, unknown> = {}) => ({
 });
 
 /** Jalankan /auth/google/start dan kembalikan {state, nonce, authUrl}. */
-async function start(returnTo = WEB_RETURN) {
-  const res = await req(`/auth/google/start?return_to=${encodeURIComponent(returnTo)}`);
+async function start(returnTo = WEB_RETURN, appChallenge?: string) {
+  const extra = appChallenge ? `&app_challenge=${appChallenge}` : '';
+  const res = await req(`/auth/google/start?return_to=${encodeURIComponent(returnTo)}${extra}`);
   expect(res.status).toBe(302);
   const authUrl = new URL(res.headers.get('location')!);
   challenge = authUrl.searchParams.get('code_challenge')!;
@@ -84,8 +85,12 @@ async function start(returnTo = WEB_RETURN) {
 }
 
 /** Sampai callback: kembalikan kode tukar dari redirect. */
-async function reachCode(over: Record<string, unknown> = {}, returnTo = WEB_RETURN) {
-  const { state, nonce } = await start(returnTo);
+async function reachCode(
+  over: Record<string, unknown> = {},
+  returnTo = WEB_RETURN,
+  appChallenge?: string,
+) {
+  const { state, nonce } = await start(returnTo, appChallenge);
   claims = goodClaims(nonce, over);
   const cb = await req(`/auth/google/callback?code=google-code&state=${state}`);
   expect(cb.status).toBe(302);
@@ -94,12 +99,15 @@ async function reachCode(over: Record<string, unknown> = {}, returnTo = WEB_RETU
 
 /** Login penuh sampai dapat token sesi. */
 async function login(opts: { sub?: string; email?: string; returnTo?: string } = {}) {
+  const native = opts.returnTo === NATIVE_RETURN;
+  const verifier = randomToken();
   const { code } = await reachCode(
     { sub: opts.sub ?? 'sub-1', email: opts.email ?? 'budi@example.com' },
     opts.returnTo,
+    native ? await pkceChallenge(verifier) : undefined,
   );
   expect(code).toBeTruthy();
-  const tok = await req('/auth/token', json({ code }));
+  const tok = await req('/auth/token', json(native ? { code, verifier } : { code }));
   expect(tok.status).toBe(200);
   return (await tok.json()) as {
     token: string;
@@ -160,8 +168,42 @@ describe('alur login Google', () => {
   });
 
   it('return_to skema kustom (aplikasi Android) didukung', async () => {
-    const { cb } = await reachCode({}, NATIVE_RETURN);
+    const { cb } = await reachCode({}, NATIVE_RETURN, await pkceChallenge(randomToken()));
     expect(cb.headers.get('location')).toMatch(/^id\.trilinedlabs\.keuangan:\/\/auth\?code=/);
+  });
+
+  describe('PKCE tahap tukar-kode (anti pembajakan skema kustom)', () => {
+    const startNative = (q = '') =>
+      req(`/auth/google/start?return_to=${encodeURIComponent(NATIVE_RETURN)}${q}`);
+
+    it('return_to native tanpa app_challenge ditolak; challenge cacat ditolak', async () => {
+      expect((await startNative()).status).toBe(400);
+      expect((await startNative('&app_challenge=pendek')).status).toBe(400);
+      expect((await startNative(`&app_challenge=${'a'.repeat(44)}`)).status).toBe(400);
+    });
+
+    it('login native berhasil dengan verifier yang benar', async () => {
+      const s = await login({ returnTo: NATIVE_RETURN });
+      expect(s.user.email).toBe('budi@example.com');
+    });
+
+    it('kode yang dicegat tidak berguna tanpa verifier, atau dengan verifier salah', async () => {
+      const verifier = randomToken();
+      const { code } = await reachCode({}, NATIVE_RETURN, await pkceChallenge(verifier));
+      expect((await req('/auth/token', json({ code }))).status).toBe(400);
+      // Kode sudah hangus pada percobaan gagal: verifier benar pun tidak lagi bisa memakainya.
+      expect((await req('/auth/token', json({ code, verifier }))).status).toBe(400);
+
+      const second = await reachCode({}, NATIVE_RETURN, await pkceChallenge(verifier));
+      const wrong = await req('/auth/token', json({ code: second.code, verifier: randomToken() }));
+      expect(wrong.status).toBe(400);
+      expect(await count('SELECT COUNT(*) AS n FROM sessions')).toBe(0);
+    });
+
+    it('web (https) tetap tanpa verifier; verifier ekstra diabaikan', async () => {
+      const { code } = await reachCode();
+      expect((await req('/auth/token', json({ code, verifier: 'x'.repeat(50) }))).status).toBe(200);
+    });
   });
 
   it('sesi bisa dipakai untuk sync, dan data terikat ke pengguna login', async () => {

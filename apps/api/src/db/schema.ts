@@ -66,6 +66,8 @@ export const authFlows = sqliteTable('auth_flows', {
   codeVerifier: text('code_verifier').notNull(),
   nonce: text('nonce').notNull(),
   returnTo: text('return_to').notNull(),
+  /** PKCE untuk tahap tukar-kode ke aplikasi native; null untuk web (https). */
+  appChallenge: text('app_challenge'),
   expiresAt: integer('expires_at').notNull(),
 });
 
@@ -75,6 +77,7 @@ export const authCodes = sqliteTable(
   {
     codeHash: text('code_hash').primaryKey(),
     userId: text('user_id').notNull(),
+    appChallenge: text('app_challenge'),
     expiresAt: integer('expires_at').notNull(),
   },
   (t) => [index('auth_codes_user_idx').on(t.userId)],

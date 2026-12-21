@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { uuidv7 } from '@tl/core';
 import { requireUser, type AuthProvider } from '../auth';
 import type { AppEnv, Env } from '../env';
-import { randomToken, sha256Hex } from './crypto';
+import { pkceChallenge, randomToken, sha256Hex } from './crypto';
 import { buildAuthUrl, exchangeAndVerify, type GoogleConfig } from './google';
 import { bearerToken, CODE_TTL_MS, FLOW_TTL_MS, issueSession } from './session';
 
@@ -73,6 +73,17 @@ export function authRoutes(deps: AuthDeps) {
       return c.json({ error: 'invalid_return_to' }, 400);
     }
 
+    // PKCE untuk tahap tukar-kode ke aplikasi: skema kustom (Android) bisa dibajak aplikasi lain
+    // yang mendaftarkan skema sama, jadi kode yang dicegat tidak boleh cukup untuk mengambil sesi.
+    // Aplikasi menyimpan verifier di perangkat dan mengirim hash-nya (challenge) di sini.
+    const appChallenge = c.req.query('app_challenge') ?? null;
+    if (appChallenge !== null && !/^[A-Za-z0-9_-]{43}$/.test(appChallenge)) {
+      return c.json({ error: 'invalid_app_challenge' }, 400);
+    }
+    if (appChallenge === null && !/^https?:$/.test(new URL(canonical).protocol)) {
+      return c.json({ error: 'app_challenge_required' }, 400);
+    }
+
     const state = randomToken();
     const codeVerifier = randomToken();
     const nonce = randomToken(16);
@@ -83,8 +94,8 @@ export function authRoutes(deps: AuthDeps) {
       c.env.DB.prepare('DELETE FROM auth_codes WHERE expires_at < ?').bind(t),
       c.env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(t),
       c.env.DB.prepare(
-        'INSERT INTO auth_flows (state_hash, code_verifier, nonce, return_to, expires_at) VALUES (?, ?, ?, ?, ?)',
-      ).bind(await sha256Hex(state), codeVerifier, nonce, requested, t + FLOW_TTL_MS),
+        'INSERT INTO auth_flows (state_hash, code_verifier, nonce, return_to, app_challenge, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+      ).bind(await sha256Hex(state), codeVerifier, nonce, requested, appChallenge, t + FLOW_TTL_MS),
     ]);
     return c.redirect(await buildAuthUrl(cfg.google, { state, nonce, codeVerifier }), 302);
   });
@@ -98,10 +109,16 @@ export function authRoutes(deps: AuthDeps) {
 
     // Sekali pakai: baris dihapus saat dibaca, jadi state yang sama tidak bisa diputar ulang.
     const flow = await c.env.DB.prepare(
-      'DELETE FROM auth_flows WHERE state_hash = ? RETURNING code_verifier, nonce, return_to, expires_at',
+      'DELETE FROM auth_flows WHERE state_hash = ? RETURNING code_verifier, nonce, return_to, app_challenge, expires_at',
     )
       .bind(await sha256Hex(state))
-      .first<{ code_verifier: string; nonce: string; return_to: string; expires_at: number }>();
+      .first<{
+        code_verifier: string;
+        nonce: string;
+        return_to: string;
+        app_challenge: string | null;
+        expires_at: number;
+      }>();
     const t = now();
     // Tanpa flow valid, return_to tidak bisa dipercaya: jangan redirect ke mana pun.
     if (!flow || flow.expires_at <= t) return c.json({ error: 'invalid_state' }, 400);
@@ -123,9 +140,9 @@ export function authRoutes(deps: AuthDeps) {
     const userId = await findOrCreateUser(c.env.DB, 'google', verified.identity, t);
     const exchangeCode = randomToken();
     await c.env.DB.prepare(
-      'INSERT INTO auth_codes (code_hash, user_id, expires_at) VALUES (?, ?, ?)',
+      'INSERT INTO auth_codes (code_hash, user_id, app_challenge, expires_at) VALUES (?, ?, ?, ?)',
     )
-      .bind(await sha256Hex(exchangeCode), userId, t + CODE_TTL_MS)
+      .bind(await sha256Hex(exchangeCode), userId, flow.app_challenge, t + CODE_TTL_MS)
       .run();
     return c.redirect(withParams(flow.return_to, { code: exchangeCode }), 302);
   });
@@ -134,18 +151,31 @@ export function authRoutes(deps: AuthDeps) {
     '/token',
     bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'payload_too_large' }, 413) }),
     async (c) => {
-      const body = (await c.req.json().catch(() => null)) as { code?: unknown } | null;
+      const body = (await c.req.json().catch(() => null)) as {
+        code?: unknown;
+        verifier?: unknown;
+      } | null;
       if (typeof body?.code !== 'string' || body.code.length < 20 || body.code.length > 128) {
         return c.json({ error: 'invalid_code' }, 400);
       }
       const t = now();
       // Sekali pakai + kedaluwarsa pendek.
       const row = await c.env.DB.prepare(
-        'DELETE FROM auth_codes WHERE code_hash = ? AND expires_at > ? RETURNING user_id',
+        'DELETE FROM auth_codes WHERE code_hash = ? AND expires_at > ? RETURNING user_id, app_challenge',
       )
         .bind(await sha256Hex(body.code), t)
-        .first<{ user_id: string }>();
+        .first<{ user_id: string; app_challenge: string | null }>();
       if (!row) return c.json({ error: 'invalid_code' }, 400);
+      // Kode sudah terhapus di atas: tebakan verifier yang salah tidak bisa diulang.
+      if (row.app_challenge !== null) {
+        const v = body.verifier;
+        if (typeof v !== 'string' || v.length < 43 || v.length > 128) {
+          return c.json({ error: 'invalid_code' }, 400);
+        }
+        if ((await pkceChallenge(v)) !== row.app_challenge) {
+          return c.json({ error: 'invalid_code' }, 400);
+        }
+      }
 
       const session = await issueSession(c.env.DB, row.user_id, t);
       const user = await c.env.DB.prepare('SELECT id, email FROM users WHERE id = ?')

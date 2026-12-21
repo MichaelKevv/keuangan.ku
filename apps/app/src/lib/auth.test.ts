@@ -34,13 +34,13 @@ const reply = (status: number, body: unknown = {}) =>
   (async () => Response.json(body, { status })) as unknown as typeof fetch;
 
 describe('sesi klien', () => {
-  it('loginUrl meng-encode return_to', () => {
+  it('loginUrl meng-encode return_to', async () => {
     expect(loginUrl('https://app.test/auth/callback', API)).toBe(
       `${API}/auth/google/start?return_to=https%3A%2F%2Fapp.test%2Fauth%2Fcallback`,
     );
   });
 
-  it('login dinonaktifkan tanpa URL API (mode lokal murni)', () => {
+  it('login dinonaktifkan tanpa URL API (mode lokal murni)', async () => {
     expect(loginEnabled('')).toBe(false);
     expect(loginEnabled(API)).toBe(true);
   });
@@ -53,7 +53,7 @@ describe('sesi klien', () => {
       now: 1,
     });
     expect(got).toEqual(session);
-    expect(loadSession({ storage, now: 1 })).toEqual(session);
+    expect(await loadSession({ storage, now: 1 })).toEqual(session);
   });
 
   it('exchangeCode gagal tidak menyimpan apa pun dan memberi pesan jelas', async () => {
@@ -64,20 +64,20 @@ describe('sesi klien', () => {
         fetchImpl: reply(400, { error: 'invalid_code' }),
       }),
     ).rejects.toThrow(/tidak valid/);
-    expect(loadSession({ storage, now: 1 })).toBeNull();
+    expect(await loadSession({ storage, now: 1 })).toBeNull();
   });
 
-  it('sesi kedaluwarsa dibuang saat dibaca', () => {
+  it('sesi kedaluwarsa dibuang saat dibaca', async () => {
     storage.setItem('session', JSON.stringify(session));
-    expect(loadSession({ storage, now: 2_001 })).toBeNull();
-    expect(storage.getItem('session')).toBeNull();
+    expect(await loadSession({ storage, now: 2_001 })).toBeNull();
+    expect(await storage.getItem('session')).toBeNull();
   });
 
-  it('data sesi rusak/ngawur diabaikan, tidak melempar error', () => {
+  it('data sesi rusak/ngawur diabaikan, tidak melempar error', async () => {
     storage.setItem('session', '{bukan json');
-    expect(loadSession({ storage })).toBeNull();
+    expect(await loadSession({ storage })).toBeNull();
     storage.setItem('session', JSON.stringify({ token: 1 }));
-    expect(loadSession({ storage })).toBeNull();
+    expect(await loadSession({ storage })).toBeNull();
   });
 
   it('logout menghapus sesi lokal walau server tidak terjangkau', async () => {
@@ -86,7 +86,7 @@ describe('sesi klien', () => {
       throw new TypeError('network');
     }) as unknown as typeof fetch;
     await logout({ apiUrl: API, storage, fetchImpl: offline, now: 1 });
-    expect(loadSession({ storage, now: 1 })).toBeNull();
+    expect(await loadSession({ storage, now: 1 })).toBeNull();
   });
 
   it('logout memanggil server dengan token Bearer', async () => {
@@ -105,9 +105,9 @@ describe('sesi klien', () => {
     await expect(
       deleteAccount({ apiUrl: API, storage, fetchImpl: reply(500), now: 1 }),
     ).rejects.toThrow();
-    expect(loadSession({ storage, now: 1 })).toEqual(session);
+    expect(await loadSession({ storage, now: 1 })).toEqual(session);
     await deleteAccount({ apiUrl: API, storage, fetchImpl: reply(200), now: 1 });
-    expect(loadSession({ storage, now: 1 })).toBeNull();
+    expect(await loadSession({ storage, now: 1 })).toBeNull();
   });
 
   it('deleteAccount tanpa login ditolak', async () => {
@@ -116,9 +116,9 @@ describe('sesi klien', () => {
     );
   });
 
-  it('clearSession idempoten', () => {
-    clearSession({ storage });
-    clearSession({ storage });
-    expect(loadSession({ storage })).toBeNull();
+  it('clearSession idempoten', async () => {
+    await clearSession({ storage });
+    await clearSession({ storage });
+    expect(await loadSession({ storage })).toBeNull();
   });
 });
