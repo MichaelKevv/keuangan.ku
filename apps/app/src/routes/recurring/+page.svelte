@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { billsForMonth, dueDay, formatRupiah, monthOf, parseAmount } from '@tl/core';
+  import { billsForMonth, formatRupiah, monthOf, parseAmount } from '@tl/core';
   import type { Recurring } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -36,9 +36,9 @@
   let error = $state('');
   const fail = (e: unknown) => (error = e instanceof Error ? e.message : 'Terjadi kesalahan');
 
-  async function toggle(item: Recurring, paid: boolean) {
+  async function toggle(item: Recurring, key: string, paid: boolean) {
     try {
-      await setBillPaid(item, month, paid);
+      await setBillPaid(item, key, paid);
       error = '';
     } catch (e) {
       fail(e);
@@ -51,7 +51,12 @@
   let name = $state('');
   let kind = $state<'expense' | 'income' | 'transfer'>('expense');
   let toWalletId = $state('');
-  let everyMonths = $state<1 | 3 | 6 | 12>(1);
+  /** Gabungan frekuensi untuk satu select: "m1|m3|m6|m12" (bulanan) atau "w1|w2" (mingguan). */
+  type Repeat = 'm1' | 'm3' | 'm6' | 'm12' | 'w1' | 'w2';
+  let repeat = $state<Repeat>('m1');
+  const weekly = $derived(repeat.startsWith('w'));
+  const today = new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
+  let startDate = $state(today);
   let amountText = $state('');
   let walletId = $state('');
   let categoryId = $state('');
@@ -76,14 +81,12 @@
     name = '';
     kind = 'expense';
     toWalletId = '';
-    everyMonths = 1;
+    repeat = 'm1';
+    startDate = today;
     amountText = '';
     walletId = '';
     categoryId = '';
-    day = Math.min(
-      31,
-      Math.max(1, Number(new Date(now + 7 * 3_600_000).toISOString().slice(8, 10))),
-    );
+    day = Number(today.slice(8, 10));
     mode = 'bill';
     note = '';
     startMonth = monthOf(now);
@@ -95,7 +98,8 @@
     name = r.name;
     kind = r.kind;
     toWalletId = r.toWalletId ?? '';
-    everyMonths = r.everyMonths;
+    repeat = r.freq === 'weekly' ? `w${r.everyWeeks}` : `m${r.everyMonths}`;
+    startDate = r.startDate ?? today;
     amountText = String(r.amount);
     walletId = r.walletId;
     categoryId = r.categoryId ?? '';
@@ -114,18 +118,33 @@
       error = 'Nominal tidak valid. Contoh: 800000, 800rb, 1,5jt';
       return;
     }
+    const n = Number(repeat.slice(1));
     const data = {
       name,
       kind,
       amount,
       walletId: activeWalletId,
       toWalletId: kind === 'transfer' ? activeToId : null,
-      everyMonths,
       categoryId: kind === 'transfer' ? null : activeCategoryId || null,
       note,
-      dayOfMonth: Math.trunc(day),
-      startMonth,
       autoPost: mode === 'auto',
+      ...(weekly
+        ? {
+            freq: 'weekly' as const,
+            everyWeeks: n as 1 | 2,
+            everyMonths: 1 as const,
+            startDate,
+            startMonth: startDate.slice(0, 7),
+            dayOfMonth: Number(startDate.slice(8, 10)),
+          }
+        : {
+            freq: 'monthly' as const,
+            everyMonths: n as 1 | 3 | 6 | 12,
+            everyWeeks: 1 as const,
+            startDate: null,
+            startMonth,
+            dayOfMonth: Math.trunc(day),
+          }),
     };
     try {
       if (editingId) await updateRecurring(editingId, data);
@@ -150,10 +169,25 @@
     await deleteRecurring(r.id);
   }
 
-  const dueText = (r: Recurring) =>
-    r.dayOfMonth > 28
-      ? `tgl ${r.dayOfMonth} (akhir bulan bila lebih pendek)`
-      : `tgl ${r.dayOfMonth}`;
+  const WEEKDAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
+
+  const dueText = (r: Recurring) => {
+    if (r.freq === 'weekly' && r.startDate) {
+      return r.everyWeeks === 2
+        ? `tiap 2 minggu, ${weekdayOf(r.startDate)}`
+        : `tiap ${weekdayOf(r.startDate)}`;
+    }
+    const base =
+      r.dayOfMonth > 28
+        ? `tgl ${r.dayOfMonth} (akhir bulan bila lebih pendek)`
+        : `tgl ${r.dayOfMonth}`;
+    return r.everyMonths === 1
+      ? base
+      : r.everyMonths === 12
+        ? `${base} · tiap tahun`
+        : `${base} · tiap ${r.everyMonths} bulan`;
+  };
 </script>
 
 <svelte:head>
@@ -252,23 +286,35 @@
         {/if}
         <label class="field-label">
           Berulang
-          <select class="field px-2" bind:value={everyMonths}>
-            <option value={1}>Tiap bulan</option>
-            <option value={3}>Tiap 3 bulan</option>
-            <option value={6}>Tiap 6 bulan</option>
-            <option value={12}>Tiap tahun</option>
+          <select class="field px-2" bind:value={repeat}>
+            <option value="w1">Tiap minggu</option>
+            <option value="w2">Tiap 2 minggu</option>
+            <option value="m1">Tiap bulan</option>
+            <option value="m3">Tiap 3 bulan</option>
+            <option value="m6">Tiap 6 bulan</option>
+            <option value="m12">Tiap tahun</option>
           </select>
         </label>
-        <div class="grid grid-cols-2 gap-2">
+        {#if weekly}
           <label class="field-label">
-            Tanggal tiap bulan
-            <input type="number" min="1" max="31" required class="field num" bind:value={day} />
+            Mulai tanggal
+            <input type="date" required class="field px-2" bind:value={startDate} />
+            <span class="text-xs font-normal text-muted">
+              {startDate ? `Berulang tiap hari ${weekdayOf(startDate)}` : ''}
+            </span>
           </label>
-          <label class="field-label">
-            Mulai bulan
-            <input type="month" required class="field px-2" bind:value={startMonth} />
-          </label>
-        </div>
+        {:else}
+          <div class="grid grid-cols-2 gap-2">
+            <label class="field-label">
+              Tanggal tiap bulan
+              <input type="number" min="1" max="31" required class="field num" bind:value={day} />
+            </label>
+            <label class="field-label">
+              Mulai bulan
+              <input type="month" required class="field px-2" bind:value={startMonth} />
+            </label>
+          </div>
+        {/if}
         <label class="field-label lg:col-span-2">
           Cara
           <select class="field px-2" bind:value={mode}>
@@ -300,7 +346,7 @@
       <MonthPicker bind:month />
       {#if bills.length}
         <ul class="card divide-y divide-line">
-          {#each bills as b (b.item.id)}
+          {#each bills as b (`${b.item.id}:${b.key}`)}
             <li>
               <label class="flex min-h-15 cursor-pointer items-center gap-3 p-3 lg:px-4">
                 <input
@@ -308,7 +354,7 @@
                   class="size-5 shrink-0 accent-[var(--accent-bright)]"
                   checked={b.paid}
                   aria-label="Sudah bayar {b.item.name}"
-                  onchange={(e) => toggle(b.item, e.currentTarget.checked)}
+                  onchange={(e) => toggle(b.item, b.key, e.currentTarget.checked)}
                 />
                 <span class="min-w-0 flex-1">
                   <span
@@ -317,7 +363,9 @@
                     {b.item.name}
                   </span>
                   <span class="block text-xs text-muted">
-                    Tgl {dueDay(month, b.item.dayOfMonth)} · {walletName.get(b.item.walletId) ??
+                    {b.item.freq === 'weekly'
+                      ? `${weekdayOf(b.dueDate)}, ${Number(b.dueDate.slice(8))}`
+                      : `Tgl ${Number(b.dueDate.slice(8))}`} · {walletName.get(b.item.walletId) ??
                       'Dompet?'}
                   </span>
                 </span>
@@ -355,12 +403,9 @@
                     </span>{/if}
                 </p>
                 <p class="text-xs text-muted">
-                  {r.autoPost ? 'Otomatis' : 'Tagihan'} · {dueText(r)}{r.everyMonths === 1
-                    ? ''
-                    : r.everyMonths === 12
-                      ? ' · tiap tahun'
-                      : ` · tiap ${r.everyMonths} bulan`} · {walletName.get(r.walletId) ??
-                    'Dompet?'}
+                  {r.autoPost ? 'Otomatis' : 'Tagihan'} · {dueText(r)} · {walletName.get(
+                    r.walletId,
+                  ) ?? 'Dompet?'}
                 </p>
                 <p class="num text-sm font-bold {r.kind === 'income' ? 'text-income' : ''}">
                   {r.kind === 'income' ? '+' : r.kind === 'transfer' ? '⇄ ' : '−'}{formatRupiah(

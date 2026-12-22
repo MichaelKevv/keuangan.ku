@@ -1,4 +1,4 @@
-import { autoMonths, occurrenceId, occurrenceTime, uuidv7 } from '@tl/core';
+import { autoOccurrences, occurrenceId, uuidv7 } from '@tl/core';
 import { recurringSchema, transactionSchema, type Recurring } from '@tl/shared';
 import { db } from './db';
 
@@ -15,7 +15,8 @@ type Input = Pick<
   | 'autoPost'
   | 'everyMonths'
   | 'toWalletId'
->;
+> &
+  Partial<Pick<Recurring, 'freq' | 'everyWeeks' | 'startDate'>>;
 
 /** Pastikan dompet/kategori ada dan cocok; kembalikan dompet. */
 async function validateRefs(r: Pick<Recurring, 'walletId' | 'categoryId' | 'kind' | 'toWalletId'>) {
@@ -106,8 +107,8 @@ export async function runDueRecurring(now = Date.now()): Promise<number> {
         const categoryId = categoryFor(item, cat);
         const dest = item.toWalletId ? await db.wallets.get(item.toWalletId) : undefined;
         if (item.kind === 'transfer' && (!dest || dest.deletedAt !== null)) continue;
-        for (const month of autoMonths(item, now)) {
-          const id = occurrenceId(item.id, month);
+        for (const occ of autoOccurrences(item, now)) {
+          const id = occurrenceId(item.id, occ.key);
           if (await db.transactions.get(id)) continue;
           await db.transactions.add(
             transactionSchema.parse({
@@ -119,7 +120,7 @@ export async function runDueRecurring(now = Date.now()): Promise<number> {
               toWalletId: item.kind === 'transfer' ? item.toWalletId : null,
               categoryId,
               note: noteOf(item),
-              occurredAt: occurrenceTime(month, item.dayOfMonth),
+              occurredAt: occ.at,
               updatedAt: now,
               deletedAt: null,
             }),
@@ -132,14 +133,17 @@ export async function runDueRecurring(now = Date.now()): Promise<number> {
   return created;
 }
 
-/** Tandai tagihan bulan `month` sudah/belum dibayar (membuat atau menghapus transaksinya). */
+/**
+ * Tandai satu kejadian tagihan sudah/belum dibayar (membuat atau menghapus transaksinya).
+ * `key` = Bill.key: "YYYY-MM" untuk jadwal bulanan, "YYYY-MM-DD" untuk mingguan.
+ */
 export async function setBillPaid(
   item: Recurring,
-  month: string,
+  key: string,
   paid: boolean,
   now = Date.now(),
 ): Promise<void> {
-  const id = occurrenceId(item.id, month);
+  const id = occurrenceId(item.id, key);
   await db.transaction('rw', db.transactions, db.wallets, db.categories, async () => {
     const existing = await db.transactions.get(id);
     const updatedAt = Math.max(now, (existing?.updatedAt ?? 0) + 1);

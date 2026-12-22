@@ -9,12 +9,8 @@
   import AccountBar from '#lib/components/AccountBar.svelte';
   import { onMount, type Component } from 'svelte';
   import { downloadText } from '#lib/download';
-  import {
-    deleteAllTransactions,
-    exportBackup,
-    importBackup,
-    importTransactionsCsv,
-  } from '#lib/backup';
+  // Cadangan/impor (menyeret semua skema Zod) dimuat saat tombol ditekan saja.
+  const backupLib = () => import('#lib/backup');
 
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
   const wallets = live(() => db.wallets.filter((w) => w.deletedAt === null).toArray(), []);
@@ -88,7 +84,11 @@
   }
   async function backup() {
     try {
-      downloadText(`cadangan-${today()}.json`, await exportBackup(), 'application/json');
+      downloadText(
+        `cadangan-${today()}.json`,
+        await (await backupLib()).exportBackup(),
+        'application/json',
+      );
       ok(
         'Cadangan diunduh. Simpan di tempat yang aman: berkas ini berisi seluruh data keuangan Anda.',
       );
@@ -102,7 +102,7 @@
     input.value = '';
     if (!file) return;
     try {
-      const r = await importBackup(await file.text());
+      const r = await (await backupLib()).importBackup(await file.text());
       ok(
         `Dipulihkan: ${r.added} baru, ${r.updated} diperbarui, ${r.unchanged} sudah terbaru` +
           (r.invalid ? `, ${r.invalid} dilewati karena tidak valid.` : '.'),
@@ -117,7 +117,7 @@
     input.value = '';
     if (!file) return;
     try {
-      const r = await importTransactionsCsv(await file.text());
+      const r = await (await backupLib()).importTransactionsCsv(await file.text());
       const extra = [
         r.duplicates ? `${r.duplicates} sudah ada` : '',
         r.createdWallets.length ? `dompet baru: ${r.createdWallets.join(', ')}` : '',
@@ -136,7 +136,7 @@
     if (!confirm('Yakin? Sebaiknya unduh cadangan dulu. Tindakan ini ikut tersinkron ke akun.'))
       return;
     try {
-      ok(`${await deleteAllTransactions()} transaksi dihapus.`);
+      ok(`${await (await backupLib()).deleteAllTransactions()} transaksi dihapus.`);
     } catch (e) {
       fail(e);
     }

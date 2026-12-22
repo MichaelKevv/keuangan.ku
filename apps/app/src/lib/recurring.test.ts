@@ -242,3 +242,41 @@ describe('transfer berulang & selang bulan', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('jadwal mingguan', () => {
+  const mingguan = async (over: Record<string, unknown> = {}) =>
+    gaji({
+      name: 'Uang jajan',
+      kind: 'expense',
+      amount: 50_000,
+      categoryId: null,
+      freq: 'weekly',
+      everyWeeks: 1,
+      startDate: '2026-12-07',
+      startMonth: '2026-12',
+      dayOfMonth: 7,
+      ...over,
+    });
+
+  it('mencatat tiap minggu, idempoten', async () => {
+    await mingguan();
+    const now = at('2026-12-22T08:00:00+07:00');
+    expect(await runDueRecurring(now)).toBe(3);
+    expect(await runDueRecurring(now)).toBe(0);
+    const txs = await db.transactions.orderBy('occurredAt').toArray();
+    expect(txs.map((t) => t.occurredAt)).toEqual([
+      at('2026-12-07T12:00:00+07:00'),
+      at('2026-12-14T12:00:00+07:00'),
+      at('2026-12-21T12:00:00+07:00'),
+    ]);
+  });
+
+  it('tagihan mingguan ditandai bayar per tanggal', async () => {
+    const r = await mingguan({ autoPost: false });
+    const now = at('2026-12-22T08:00:00+07:00');
+    await setBillPaid(r, '2026-12-14', true, now);
+    const txs = await db.transactions.toArray();
+    const bills = billsForMonth([r], txs, '2026-12', now);
+    expect(bills.filter((b) => b.paid).map((b) => b.key)).toEqual(['2026-12-14']);
+  });
+});

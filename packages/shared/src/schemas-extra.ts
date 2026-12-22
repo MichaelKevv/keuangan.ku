@@ -20,17 +20,34 @@ export const recurringSchema = z
     toWalletId: z.string().uuid().nullable().default(null),
     categoryId: z.string().uuid().nullable(),
     note: z.string().max(500),
-    /** Tanggal jatuh tempo; bulan yang lebih pendek memakai hari terakhirnya. */
+    /** monthly = per tanggal tiap N bulan; weekly = tiap N minggu sejak startDate. */
+    freq: z.enum(['monthly', 'weekly']).default('monthly'),
+    /** Tanggal jatuh tempo (monthly); bulan yang lebih pendek memakai hari terakhirnya. */
     dayOfMonth: z.number().int().min(1).max(31),
-    /** Bulan pertama berlaku, format YYYY-MM. */
     /** Selang bulan: 1 = tiap bulan, 3 = tiap 3 bulan, 6, 12 = tahunan (dihitung dari startMonth). */
     everyMonths: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]).default(1),
+    /** Bulan pertama berlaku, format YYYY-MM (weekly: bulan dari startDate). */
     startMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+    /** weekly: selang minggu (1 = tiap minggu, 2 = dua mingguan). */
+    everyWeeks: z.union([z.literal(1), z.literal(2)]).default(1),
+    /** weekly: kejadian pertama "YYYY-MM-DD" (WIB); harinya menentukan hari dalam minggu. */
+    startDate: z
+      .string()
+      .regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+      .nullable()
+      .default(null),
     autoPost: z.boolean(),
     /** true = dihentikan (riwayat transaksinya tetap). */
     archived: z.boolean(),
   })
   .superRefine((r, ctx) => {
+    if (r.freq === 'weekly' && (!r.startDate || r.startDate.slice(0, 7) !== r.startMonth)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['startDate'],
+        message: 'Jadwal mingguan butuh tanggal mulai',
+      });
+    }
     if (r.kind === 'transfer') {
       if (!r.toWalletId || r.toWalletId === r.walletId) {
         ctx.addIssue({

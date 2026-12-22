@@ -3,12 +3,14 @@ import { recurringSchema, transactionSchema } from '@tl/shared';
 import { uuidv7 } from './id';
 import {
   autoMonths,
+  autoOccurrences,
   billsForMonth,
   dueDate,
   dueDay,
   isDueMonth,
   occurrenceId,
   occurrenceTime,
+  weeklyDates,
 } from './recurring';
 
 const at = (iso: string) => Date.parse(iso);
@@ -219,5 +221,98 @@ describe('billsForMonth', () => {
         now,
       ),
     ).toEqual([]);
+  });
+});
+
+describe('jadwal mingguan', () => {
+  // 2026-12-07 = Senin
+  const weekly = (over: Record<string, unknown> = {}) =>
+    sched({
+      freq: 'weekly',
+      everyWeeks: 1,
+      startDate: '2026-12-07',
+      startMonth: '2026-12',
+      ...over,
+    });
+
+  it('weeklyDates sefase dengan startDate, termasuk selang 2 minggu', () => {
+    expect(weeklyDates({ startDate: '2026-12-07' }, '2026-12-01', '2026-12-31')).toEqual([
+      '2026-12-07',
+      '2026-12-14',
+      '2026-12-21',
+      '2026-12-28',
+    ]);
+    expect(
+      weeklyDates({ startDate: '2026-12-07', everyWeeks: 2 }, '2027-01-01', '2027-01-31'),
+    ).toEqual(['2027-01-04', '2027-01-18']);
+    // sebelum mulai: kosong
+    expect(weeklyDates({ startDate: '2026-12-07' }, '2026-11-01', '2026-11-30')).toEqual([]);
+  });
+
+  it('autoOccurrences hanya kejadian yang waktunya sudah lewat (tengah hari WIB)', () => {
+    const occ = autoOccurrences(weekly(), at('2026-12-21T11:00:00+07:00'));
+    expect(occ.map((o) => o.key)).toEqual(['2026-12-07', '2026-12-14']);
+    expect(occ[0]!.at).toBe(at('2026-12-07T12:00:00+07:00'));
+    expect(autoOccurrences(weekly(), at('2026-12-21T12:00:00+07:00'))).toHaveLength(3);
+    expect(autoOccurrences(weekly({ autoPost: false }), at('2026-12-21T12:00:00+07:00'))).toEqual(
+      [],
+    );
+    // autoMonths tidak ikut memproses jadwal mingguan
+    expect(autoMonths(weekly(), at('2026-12-26T12:00:00+07:00'))).toEqual([]);
+  });
+
+  it('mengejar maksimal 12 bulan ke belakang', () => {
+    const occ = autoOccurrences(
+      weekly({ startDate: '2020-01-06', startMonth: '2020-01' }),
+      at('2026-12-21T13:00:00+07:00'),
+    );
+    expect(occ[0]!.key >= '2025-12-01').toBe(true);
+    expect(occ.length).toBeGreaterThan(50);
+    expect(occ.length).toBeLessThan(60);
+  });
+
+  it('id per tanggal unik, berbeda dari id bulanan, dan tetap UUID valid', () => {
+    const rid = uuidv7();
+    const a = occurrenceId(rid, '2026-12-07');
+    expect(a).not.toBe(occurrenceId(rid, '2026-12-14'));
+    expect(a).not.toBe(occurrenceId(rid, '2026-12'));
+    expect(() =>
+      transactionSchema.parse({
+        id: a,
+        kind: 'expense',
+        amount: 1,
+        currency: 'IDR',
+        walletId: uuidv7(),
+        toWalletId: null,
+        categoryId: null,
+        note: '',
+        occurredAt: 1,
+        updatedAt: 1,
+        deletedAt: null,
+      }),
+    ).not.toThrow();
+  });
+
+  it('tagihan mingguan: satu baris per kejadian dalam bulan, status bayar per kejadian', () => {
+    const kos = weekly({ autoPost: false });
+    const txs = [{ id: occurrenceId(kos.id, '2026-12-14'), deletedAt: null }];
+    const bills = billsForMonth([kos], txs, '2026-12', at('2026-12-20T10:00:00+07:00'));
+    expect(bills.map((b) => [b.key, b.paid, b.overdue])).toEqual([
+      ['2026-12-07', false, true],
+      ['2026-12-14', true, false],
+      ['2026-12-21', false, false],
+      ['2026-12-28', false, false],
+    ]);
+  });
+
+  it('skema: mingguan wajib startDate yang sebulan dengan startMonth; data lama tetap valid', () => {
+    expect(recurringSchema.parse(base).freq).toBe('monthly');
+    expect(() => recurringSchema.parse({ ...base, freq: 'weekly' })).toThrow();
+    expect(() =>
+      recurringSchema.parse({ ...base, freq: 'weekly', startDate: '2026-11-30' }),
+    ).toThrow();
+    expect(
+      recurringSchema.parse({ ...base, freq: 'weekly', startDate: '2026-12-07' }).everyWeeks,
+    ).toBe(1);
   });
 });

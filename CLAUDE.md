@@ -143,13 +143,18 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 - Proyek Android (Capacitor) sudah dibuat; **belum pernah di-build** (mesin dev ini belum punya JDK/Android SDK).
 
 **Belum (urutan kerja berikutnya):**
-1. **Login di Android native: kode selesai, BELUM dibangun/diuji di perangkat** (mesin ini tanpa JDK/Android SDK; `SecureTokenPlugin.java` belum pernah dikompilasi). Alur: `@capacitor/browser` (Custom Tabs) → Google → server mengalihkan ke `id.trilinedlabs.keuangan://auth?code=…` (intent-filter di manifest) → `@capacitor/app` `appUrlOpen`/`getLaunchUrl` → tukar kode. Skema kustom bisa dibajak aplikasi lain, jadi tahap tukar-kode memakai PKCE sendiri (`app_challenge` di `/auth/google/start`, `verifier` di `POST /auth/token`; wajib untuk return_to non-http; kode hangus bila verifier salah). Token sesi disimpan terenkripsi AES-GCM di Android Keystore lewat plugin lokal `SecureToken` (tidak memakai plugin pihak ketiga karena yang ada baru mendukung Capacitor 8). Kode: `apps/app/src/lib/native.ts`, `auth.ts`, `AccountBar.svelte`. **Sebelum rilis:** build di Android Studio, uji login di perangkat (termasuk cold start via deep link dan batal di Custom Tab), tambahkan `id.trilinedlabs.keuangan://auth` ke `AUTH_RETURN_ALLOWLIST`, dan terapkan migrasi `0002`.
+1. **Login di Android native: kode selesai, BELUM dibangun/diuji di perangkat** (allowlist skema kustom dan migrasi `0002` sudah diterapkan di produksi) (mesin ini tanpa JDK/Android SDK; `SecureTokenPlugin.java` belum pernah dikompilasi). Alur: `@capacitor/browser` (Custom Tabs) → Google → server mengalihkan ke `id.trilinedlabs.keuangan://auth?code=…` (intent-filter di manifest) → `@capacitor/app` `appUrlOpen`/`getLaunchUrl` → tukar kode. Skema kustom bisa dibajak aplikasi lain, jadi tahap tukar-kode memakai PKCE sendiri (`app_challenge` di `/auth/google/start`, `verifier` di `POST /auth/token`; wajib untuk return_to non-http; kode hangus bila verifier salah). Token sesi disimpan terenkripsi AES-GCM di Android Keystore lewat plugin lokal `SecureToken` (tidak memakai plugin pihak ketiga karena yang ada baru mendukung Capacitor 8). Kode: `apps/app/src/lib/native.ts`, `auth.ts`, `AccountBar.svelte`. **Sebelum rilis:** build di Android Studio, uji login di perangkat (termasuk cold start via deep link dan batal di Custom Tab), tambahkan `id.trilinedlabs.keuangan://auth` ke `AUTH_RETURN_ALLOWLIST`, dan terapkan migrasi `0002`.
 2. **Gerbang premium**: sync sudah ditegakkan di server; sisanya: Play Billing, auto-catat sebagai fitur premium (keputusan produk), uji Midtrans sungguhan.
-3. Belum ada: i18n (en), multi-mata uang, jadwal mingguan, biometrik, OCR struk (native), widget layar utama, impor Excel/aplikasi lain, backup Drive, split bill lintas perangkat sungguhan, dompet keluarga, enkripsi end-to-end, Sentry/UptimeRobot, ikon final, `database_id` D1 asli, deploy.
-3. Paywall/langganan (Play Billing + Midtrans/Xendit) dan pembedaan fitur gratis/premium.
-4. Plugin Kotlin: auto-catat notifikasi, widget, biometrik.
-5. Rate limiting (Cloudflare Rate Limiting/WAF), Sentry, backup D1 terjadwal.
-6. Ikon final (sekarang placeholder dari `apps/app/scripts/gen-icons.mjs`), `database_id` D1 asli di `wrangler.toml`.
+3. Bisa dikerjakan di mesin ini: i18n (en), multi-mata uang, jadwal mingguan, impor Excel/format aplikasi lain, pembedaan fitur gratis/premium di UI (batas dompet/anggaran), "hapus data lokal saat keluar", ekspor D1 terjadwal ke R2.
+4. Butuh Android Studio/perangkat: build APK, uji auto-catat dengan notifikasi asli, biometrik, widget layar utama, notifikasi pengingat tagihan, OCR struk (ML Kit) + UI kamera, Play Billing.
+5. Butuh akun/layanan luar: backup Google Drive, Sentry/UptimeRobot, dompet keluarga & split bill lintas perangkat (butuh desain berbagi data di server), enkripsi end-to-end.
+6. Ikon final (sekarang placeholder dari `apps/app/scripts/gen-icons.mjs`).
+
+**Menunggu pemilik (konfigurasi, bukan kode):**
+- **Login Google (sync):** buat OAuth client "Web application" dengan redirect URI `https://api-keuanganku.project-kevin.my.id/auth/google/callback`, isi `GOOGLE_CLIENT_ID` di `apps/api/wrangler.toml`, lalu `wrangler secret put GOOGLE_CLIENT_SECRET`. Sampai itu, `/auth/*` menjawab 503 dan sync mati.
+- **Midtrans:** `wrangler secret put MIDTRANS_SERVER_KEY` dan Notification URL `https://api-keuanganku.project-kevin.my.id/webhooks/midtrans`. Sampai itu, checkout menjawab 503.
+
+**Deploy (sudah jalan):** web `https://keuanganku.project-kevin.my.id` (Worker `keuangan-web`, aset statis + fallback SPA, `apps/app/wrangler.toml`), API `https://api-keuanganku.project-kevin.my.id` (Worker `keuangan-api`), D1 `keuangan`. Setiap push ke `main-prod` menjalankan job `verify` lalu `deploy` (migrasi D1 remote → deploy API → build web dengan `VITE_API_URL` → deploy web → smoke test). Secret GitHub: `CLOUDFLARE_API_TOKEN` (butuh izin Workers + D1 Edit + zona) dan `CLOUDFLARE_ACCOUNT_ID`.
 
 **Setup login Google (sekali):** Google Cloud Console → OAuth client "Web application" → Authorized redirect URI `<PUBLIC_API_URL>/auth/google/callback`; isi `GOOGLE_CLIENT_ID`, `PUBLIC_API_URL`, `AUTH_RETURN_ALLOWLIST` di `wrangler.toml`, dan `GOOGLE_CLIENT_SECRET` via `wrangler secret put` (lokal: `apps/api/.dev.vars`, lihat `.dev.vars.example`). Terapkan migrasi `0001_auth`. Di `apps/app/.env` isi `VITE_API_URL`. Belum pernah dicoba terhadap Google sungguhan (tes memakai Google palsu).
 
@@ -227,8 +232,11 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 
 - Model: freemium, tanpa iklan, sync web ↔ aplikasi di premium.
 - iOS: **ditunda** (setelah Android + web stabil).
-- Domain: **ditunda**.
-- Hosting: Cloudflare (Pages + Workers + D1).
+- Domain: sementara subdomain `project-kevin.my.id` (lihat bagian Deploy).
+- Hosting: Cloudflare (Workers + aset statis + D1).
+- **Batas paket gratis (22 Des 2026):** 3 dompet aktif, 3 anggaran, 3 tagihan, 2 tujuan tabungan, dan kuota catat cepat lewat teks. Premium membuka semua batas itu. **Tidak ada fitur yang wajib login**; belum login = paket gratis. Data yang sudah ada tidak pernah dikunci/dihapus saat langganan berakhir, hanya menambah baru di atas batas yang ditolak.
+- **Multi-mata uang:** dompet non-IDR ditampilkan terpisah, tidak pernah dikonversi atau dijumlahkan ke total Rupiah (tanpa kurs).
+- **Cadangan D1 terjadwal ke R2:** ditunda; cukup Time Travel D1.
 
 ## Distribusi Android (hemat biaya)
 
