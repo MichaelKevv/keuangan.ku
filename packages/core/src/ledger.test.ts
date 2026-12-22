@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { debtBalance, debtTotals, goalProgress } from './ledger';
+import {
+  allocatePayment,
+  debtBalance,
+  debtTotals,
+  goalProgress,
+  groupDebts,
+  personKey,
+} from './ledger';
 
 const debt = (
   id: string,
@@ -74,5 +81,75 @@ describe('goalProgress', () => {
     expect(goalProgress(goal, [dep(-5)]).saved).toBe(0);
     const done = goalProgress(goal, [dep(1_500_000)]);
     expect(done).toMatchObject({ done: true, ratio: 1, remaining: 0, saved: 1_500_000 });
+  });
+});
+
+describe('utang per orang', () => {
+  const d = (id: string, person: string, amount: number, at: number, direction = 'lend') => ({
+    id,
+    person,
+    direction: direction as 'lend' | 'borrow',
+    amount,
+    note: '',
+    occurredAt: at,
+    deletedAt: null as number | null,
+  });
+  const p = (id: string, debtId: string, amount: number, at: number) => ({
+    id,
+    debtId,
+    amount,
+    note: '',
+    paidAt: at,
+    deletedAt: null as number | null,
+  });
+
+  it('personKey mengabaikan huruf besar/kecil dan spasi', () => {
+    expect(personKey('  Faruq ')).toBe(personKey('faruq'));
+    expect(personKey('Budi  Santoso')).toBe('budi santoso');
+  });
+
+  it('nama sama digabung per arah, dengan riwayat terbaru dulu', () => {
+    const debts = [
+      d('a', 'Faruq', 500_000, 1),
+      d('b', 'faruq ', 1_000_000, 2),
+      d('c', 'Faruq', 200_000, 3, 'borrow'),
+      d('x', 'Faruq', 9, 4),
+    ];
+    debts[3]!.deletedAt = 5;
+    const groups = groupDebts(debts, [p('p1', 'a', 300_000, 10)]);
+    expect(groups).toHaveLength(2);
+    const lend = groups.find((g) => g.direction === 'lend')!;
+    expect(lend).toMatchObject({ person: 'faruq', total: 1_500_000, paid: 300_000 });
+    expect(lend.remaining).toBe(1_200_000);
+    expect(lend.events.map((e) => [e.type, e.id])).toEqual([
+      ['payment', 'p1'],
+      ['loan', 'b'],
+      ['loan', 'a'],
+    ]);
+    expect(groups.find((g) => g.direction === 'borrow')!.remaining).toBe(200_000);
+  });
+
+  it('lunas semua ditaruh di belakang', () => {
+    const groups = groupDebts(
+      [d('a', 'Ani', 100, 1), d('b', 'Budi', 100, 2)],
+      [p('p', 'b', 100, 3)],
+    );
+    expect(groups.map((g) => [g.person, g.settled])).toEqual([
+      ['Ani', false],
+      ['Budi', true],
+    ]);
+  });
+
+  it('allocatePayment melunasi pinjaman tertua dulu', () => {
+    const debts = [d('baru', 'F', 1_000_000, 2), d('lama', 'F', 500_000, 1)];
+    expect(allocatePayment(debts, [], 700_000)).toEqual([
+      { debtId: 'lama', amount: 500_000 },
+      { debtId: 'baru', amount: 200_000 },
+    ]);
+    expect(allocatePayment(debts, [p('q', 'lama', 500_000, 3)], 100)).toEqual([
+      { debtId: 'baru', amount: 100 },
+    ]);
+    expect(() => allocatePayment(debts, [], 1_500_001)).toThrow(/melebihi/);
+    expect(() => allocatePayment(debts, [], 0)).toThrow(RangeError);
   });
 });

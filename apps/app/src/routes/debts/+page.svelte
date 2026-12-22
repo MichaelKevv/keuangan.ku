@@ -1,30 +1,29 @@
 <script lang="ts">
-  import { debtBalance, debtTotals, dayKey, formatRupiah, parseAmount } from '@tl/core';
+  import {
+    dayKey,
+    debtTotals,
+    formatRupiah,
+    groupDebts,
+    parseAmount,
+    type LedgerEvent,
+    type PersonLedger,
+  } from '@tl/core';
   import type { Debt } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
-  import { addDebt, addDebtPayment, deleteDebt, deleteDebtPayment } from '#lib/debts';
+  import { addDebt, addPersonPayment, deleteDebt, deleteDebtPayment } from '#lib/debts';
 
   const debts = live(() => db.debts.filter((d) => d.deletedAt === null).toArray(), []);
   const payments = live(() => db.debtPayments.filter((p) => p.deletedAt === null).toArray(), []);
 
   const totals = $derived(debtTotals(debts.current, payments.current));
-  const rows = $derived(
-    debts.current
-      .map((d) => {
-        const mine = payments.current
-          .filter((p) => p.debtId === d.id)
-          .sort((a, b) => b.paidAt - a.paidAt);
-        return { debt: d, payments: mine, ...debtBalance(d, mine) };
-      })
-      .sort(
-        (a, b) => Number(a.settled) - Number(b.settled) || b.debt.occurredAt - a.debt.occurredAt,
-      ),
-  );
-  const open = $derived(rows.filter((r) => !r.settled));
-  const settled = $derived(rows.filter((r) => r.settled));
+  /** Satu kartu per orang + arah; catatan dengan nama sama digabung. */
+  const people = $derived(groupDebts(debts.current, payments.current));
+  const open = $derived(people.filter((g) => !g.settled));
+  const settled = $derived(people.filter((g) => g.settled));
+  const knownNames = $derived([...new Set(people.map((g) => g.person))]);
 
   let error = $state('');
   const fail = (e: unknown) => (error = e instanceof Error ? e.message : 'Terjadi kesalahan');
@@ -52,9 +51,18 @@
     }
   }
 
-  let payingId = $state<string | null>(null);
+  /** Tambah pinjaman baru untuk orang yang sudah ada (form terisi namanya). */
+  function addMore(g: PersonLedger) {
+    person = g.person;
+    direction = g.direction;
+    amountText = note = '';
+    formOpen = true;
+    scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  let payingKey = $state<string | null>(null);
   let payText = $state('');
-  async function pay(e: SubmitEvent, debt: Debt) {
+  async function pay(e: SubmitEvent, g: PersonLedger) {
     e.preventDefault();
     const amount = parseAmount(payText);
     if (amount === null) {
@@ -62,18 +70,31 @@
       return;
     }
     try {
-      await addDebtPayment(debt.id, amount);
+      await addPersonPayment(g.person, g.direction, amount);
       payText = '';
-      payingId = null;
+      payingKey = null;
       error = '';
     } catch (err) {
       fail(err);
     }
   }
-  async function removeDebt(d: Debt) {
-    if (!confirm(`Hapus catatan "${d.person}" beserta riwayat pembayarannya?`)) return;
+
+  async function removeEvent(ev: LedgerEvent) {
     try {
-      await deleteDebt(d.id);
+      if (ev.type === 'payment') {
+        await deleteDebtPayment(ev.id);
+      } else {
+        if (!confirm('Hapus pinjaman ini beserta pembayaran yang tercatat untuknya?')) return;
+        await deleteDebt(ev.debtId);
+      }
+    } catch (err) {
+      fail(err);
+    }
+  }
+  async function removePerson(g: PersonLedger) {
+    if (!confirm(`Hapus semua catatan "${g.person}" beserta riwayatnya?`)) return;
+    try {
+      for (const d of g.debts) await deleteDebt(d.id);
     } catch (err) {
       fail(err);
     }
@@ -85,52 +106,73 @@
   <title>Utang piutang</title>
 </svelte:head>
 
-{#snippet card(r: (typeof rows)[number])}
+{#snippet card(g: PersonLedger)}
   <article class="card flex flex-col gap-2 p-4">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <p class="truncate font-semibold">{r.debt.person}</p>
+        <p class="truncate font-semibold">{g.person}</p>
         <p class="text-xs text-muted">
-          {r.debt.direction === 'lend' ? 'Piutang' : 'Utang'} · {dateOf(r.debt.occurredAt)}
-          {r.debt.note ? '· ' + r.debt.note : ''}
+          {g.direction === 'lend' ? 'Piutang' : 'Utang'} · {g.debts.length} pinjaman · terakhir {dateOf(
+            g.lastAt,
+          )}
         </p>
       </div>
       <div class="text-right">
-        {#if r.settled}
+        {#if g.settled}
           <span class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income">
             Lunas
           </span>
         {:else}
           <p
-            class="num text-lg font-extrabold {r.debt.direction === 'lend'
+            class="num text-lg font-extrabold {g.direction === 'lend'
               ? 'text-income'
               : 'text-expense'}"
           >
-            {formatRupiah(r.remaining)}
+            {formatRupiah(g.remaining)}
           </p>
-          <p class="num text-xs text-muted">dari {formatRupiah(r.debt.amount)}</p>
+          <p class="num text-xs text-muted">dari {formatRupiah(g.total)}</p>
         {/if}
       </div>
     </div>
-    {#if r.payments.length}
-      <ul class="divide-y divide-line rounded-lg bg-surface-2 px-3 text-sm">
-        {#each r.payments as p (p.id)}
-          <li class="flex min-h-11 items-center justify-between">
-            <span class="num">{dateOf(p.paidAt)} · {formatRupiah(p.amount)}</span>
+
+    <details class="rounded-lg bg-surface-2 px-3 text-sm">
+      <summary class="flex min-h-11 cursor-pointer items-center font-semibold">
+        Riwayat ({g.events.length})
+      </summary>
+      <ul class="divide-y divide-line">
+        {#each g.events as ev (ev.type + ev.id)}
+          <li class="flex min-h-11 items-center gap-2">
+            <span class="min-w-0 flex-1">
+              <span class="block">
+                {ev.type === 'loan'
+                  ? g.direction === 'lend'
+                    ? 'Dipinjamkan'
+                    : 'Dipinjam'
+                  : g.direction === 'lend'
+                    ? 'Dibayar kembali'
+                    : 'Saya bayar'}
+                <span class="text-xs text-muted">· {dateOf(ev.at)}</span>
+              </span>
+              {#if ev.note}<span class="block truncate text-xs text-muted">{ev.note}</span>{/if}
+            </span>
+            <span class="num font-semibold {ev.type === 'payment' ? 'text-muted' : ''}">
+              {ev.type === 'payment' ? '−' : '+'}{formatRupiah(ev.amount)}
+            </span>
             <button
               class="btn btn-ghost btn-icon -mr-3 hover:text-expense"
-              aria-label="Hapus pembayaran {dateOf(p.paidAt)}"
-              title="Hapus pembayaran"
-              onclick={() => deleteDebtPayment(p.id)}
+              aria-label="Hapus {ev.type === 'loan' ? 'pinjaman' : 'pembayaran'} {dateOf(ev.at)}"
+              title="Hapus"
+              onclick={() => removeEvent(ev)}
             >
               <Icon svg={icons.x} size={16} />
             </button>
           </li>
         {/each}
       </ul>
-    {/if}
-    {#if payingId === r.debt.id}
-      <form onsubmit={(e) => pay(e, r.debt)} class="flex gap-2">
+    </details>
+
+    {#if payingKey === g.key}
+      <form onsubmit={(e) => pay(e, g)} class="flex gap-2">
         <input
           class="field num flex-1"
           inputmode="decimal"
@@ -143,19 +185,27 @@
       </form>
     {/if}
     <div class="mt-auto flex gap-2 border-t border-line pt-2">
-      {#if !r.settled}
+      {#if !g.settled}
         <button
           class="btn btn-secondary flex-1"
-          onclick={() => ((payingId = payingId === r.debt.id ? null : r.debt.id), (payText = ''))}
+          onclick={() => ((payingKey = payingKey === g.key ? null : g.key), (payText = ''))}
         >
-          {r.debt.direction === 'lend' ? 'Terima pembayaran' : 'Bayar'}
+          {g.direction === 'lend' ? 'Terima pembayaran' : 'Bayar'}
         </button>
       {/if}
       <button
+        class="btn btn-ghost btn-icon"
+        aria-label="Tambah pinjaman {g.person}"
+        title="Tambah pinjaman"
+        onclick={() => addMore(g)}
+      >
+        <Icon svg={icons.plus} size={18} />
+      </button>
+      <button
         class="btn btn-ghost btn-icon hover:text-expense"
-        aria-label="Hapus catatan {r.debt.person}"
-        title="Hapus"
-        onclick={() => removeDebt(r.debt)}
+        aria-label="Hapus semua catatan {g.person}"
+        title="Hapus semua"
+        onclick={() => removePerson(g)}
       >
         <Icon svg={icons.trash} size={18} />
       </button>
@@ -188,7 +238,8 @@
 
   <p class="text-xs text-muted">
     Catatan ini hanya pengingat dan tidak mengubah saldo dompet. Catat uang masuk/keluarnya sebagai
-    transaksi biasa bila perlu.
+    transaksi biasa bila perlu. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman
+    terlama dulu.
   </p>
 
   {#if error}
@@ -212,7 +263,17 @@
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <label class="field-label">
           Nama orang
-          <input class="field" maxlength="60" required bind:value={person} />
+          <input
+            class="field"
+            maxlength="60"
+            required
+            list="debt-people"
+            autocomplete="off"
+            bind:value={person}
+          />
+          <datalist id="debt-people">
+            {#each knownNames as n (n)}<option value={n}></option>{/each}
+          </datalist>
         </label>
         <label class="field-label">
           Nominal
@@ -237,7 +298,7 @@
   <section aria-label="Belum lunas">
     {#if open.length}
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
-        {#each open as r (r.debt.id)}{@render card(r)}{/each}
+        {#each open as g (g.key)}{@render card(g)}{/each}
       </div>
     {:else}
       <p class="empty">Belum ada utang atau piutang aktif.</p>
@@ -250,7 +311,7 @@
         Lunas ({settled.length})
       </summary>
       <div class="mt-2 grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
-        {#each settled as r (r.debt.id)}{@render card(r)}{/each}
+        {#each settled as g (g.key)}{@render card(g)}{/each}
       </div>
     </details>
   {/if}

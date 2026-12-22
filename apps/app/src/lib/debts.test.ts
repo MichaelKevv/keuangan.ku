@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { debtBalance, debtTotals, goalProgress } from '@tl/core';
 import { db } from './db';
-import { addDebt, addDebtPayment, deleteDebt, deleteDebtPayment } from './debts';
+import { addDebt, addDebtPayment, addPersonPayment, deleteDebt, deleteDebtPayment } from './debts';
 import { addGoal, addGoalDeposit, deleteGoal, updateGoal } from './goals';
 
 beforeEach(async () => {
@@ -85,5 +85,26 @@ describe('tujuan tabungan', () => {
     await deleteGoal(g.id);
     expect((await db.goals.get(g.id))!.deletedAt).not.toBeNull();
     expect((await db.goalDeposits.toArray()).every((d) => d.deletedAt !== null)).toBe(true);
+  });
+});
+
+describe('pembayaran per orang', () => {
+  it('dibagi ke pinjaman tertua dulu, total tidak melebihi sisa', async () => {
+    const a = await addDebt({ person: 'Faruq', direction: 'lend', amount: 500_000, occurredAt: 1 });
+    const b = await addDebt({
+      person: 'faruq',
+      direction: 'lend',
+      amount: 1_000_000,
+      occurredAt: 2,
+    });
+    const rows = await addPersonPayment('FARUQ', 'lend', 700_000);
+    expect(rows.map((r) => [r.debtId, r.amount])).toEqual([
+      [a.id, 500_000],
+      [b.id, 200_000],
+    ]);
+    await expect(addPersonPayment('Faruq', 'lend', 800_001)).rejects.toThrow(/melebihi/);
+    await expect(addPersonPayment('Faruq', 'borrow', 1)).rejects.toThrow(/tidak ditemukan/);
+    const payments = await db.debtPayments.toArray();
+    expect(debtBalance(b, payments).remaining).toBe(800_000);
   });
 });

@@ -1,4 +1,4 @@
-import { debtBalance, uuidv7 } from '@tl/core';
+import { allocatePayment, debtBalance, personKey, uuidv7 } from '@tl/core';
 import { debtPaymentSchema, debtSchema, type Debt, type DebtPayment } from '@tl/shared';
 import { db } from './db';
 
@@ -48,6 +48,50 @@ export async function addDebtPayment(
     });
     await db.debtPayments.add(payment);
     return payment;
+  });
+}
+
+/**
+ * Pembayaran untuk SEMUA catatan seseorang (satu arah): dibagi ke pinjaman tertua dulu, dicatat sebagai
+ * satu baris pembayaran per pinjaman. Ditolak bila melebihi total sisa.
+ */
+export async function addPersonPayment(
+  person: string,
+  direction: Debt['direction'],
+  amount: number,
+  note = '',
+  paidAt = Date.now(),
+): Promise<DebtPayment[]> {
+  return db.transaction('rw', db.debts, db.debtPayments, async () => {
+    const key = personKey(person);
+    const debts = await db.debts
+      .filter(
+        (d) => d.deletedAt === null && d.direction === direction && personKey(d.person) === key,
+      )
+      .toArray();
+    if (debts.length === 0) throw new Error('Catatan utang tidak ditemukan');
+    const ids = new Set(debts.map((d) => d.id));
+    const payments = await db.debtPayments.filter((p) => ids.has(p.debtId)).toArray();
+    let parts;
+    try {
+      parts = allocatePayment(debts, payments, amount);
+    } catch (e) {
+      throw new Error((e as Error).message);
+    }
+    const now = Date.now();
+    const rows = parts.map((part, i) =>
+      debtPaymentSchema.parse({
+        id: uuidv7(now + i),
+        debtId: part.debtId,
+        amount: part.amount,
+        note: note.trim(),
+        paidAt,
+        updatedAt: now,
+        deletedAt: null,
+      }),
+    );
+    await db.debtPayments.bulkAdd(rows);
+    return rows;
   });
 }
 
