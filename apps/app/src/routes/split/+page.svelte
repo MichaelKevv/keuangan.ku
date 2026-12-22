@@ -7,7 +7,11 @@
   import { saveSplit } from '#lib/split';
 
   const wallets = live(
-    () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
+    // Bagi tagihan dalam Rupiah (piutang dicatat dalam Rupiah): hanya dompet Rupiah.
+    () =>
+      db.wallets
+        .filter((w) => w.deletedAt === null && !w.archived && w.currency === 'IDR')
+        .sortBy('sortOrder'),
     [],
   );
   const categories = live(

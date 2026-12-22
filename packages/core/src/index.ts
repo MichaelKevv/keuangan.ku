@@ -19,3 +19,4 @@ export * from './xlsx';
 export * from './xlsxread';
 export * from './tableimport';
 export * from './htmlreport';
+export * from './currency';

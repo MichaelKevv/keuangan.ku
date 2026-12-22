@@ -12,7 +12,8 @@ import { assertWithinLimit } from './plan';
 /** Dipakai UI untuk menampilkan alasan penolakan yang bisa dipahami pengguna. */
 export class InUseError extends Error {}
 
-type WalletInput = Pick<Wallet, 'name' | 'kind' | 'openingBalance'>;
+type WalletInput = Pick<Wallet, 'name' | 'kind' | 'openingBalance'> &
+  Partial<Pick<Wallet, 'currency'>>;
 type CategoryInput = Pick<Category, 'name' | 'kind' | 'icon' | 'color'>;
 
 const activeWalletCount = () =>
@@ -25,7 +26,7 @@ export async function addWallet(input: WalletInput): Promise<Wallet> {
     id: uuidv7(now),
     name: input.name,
     kind: input.kind,
-    currency: DEFAULT_CURRENCY,
+    currency: input.currency ?? DEFAULT_CURRENCY,
     openingBalance: input.openingBalance,
     archived: false,
     sortOrder: await db.wallets.count(),
@@ -42,6 +43,10 @@ export async function updateWallet(
 ): Promise<void> {
   const cur = await db.wallets.get(id);
   if (!cur || cur.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  // Mata uang tidak bisa diganti: nominal transaksi lama tersimpan dalam satuan mata uang itu.
+  if (patch.currency !== undefined && patch.currency !== cur.currency) {
+    throw new InUseError('Mata uang dompet tidak bisa diubah');
+  }
   // Mengarsipkan dompet aktif terakhir membuat aplikasi tak bisa mencatat apa pun.
   if (patch.archived === true && !cur.archived && (await activeWalletCount()) <= 1) {
     throw new InUseError('Harus ada minimal satu dompet aktif');

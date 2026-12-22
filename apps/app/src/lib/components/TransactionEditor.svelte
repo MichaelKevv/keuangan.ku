@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { dayKey, moveToDay, parseAmount } from '@tl/core';
+  import { dayKey, moveToDay, parseMoneyInput, plainAmount } from '@tl/core';
   import type { Category, Transaction, Wallet } from '@tl/shared';
   import { softDelete, updateTransaction } from '#lib/repo';
   import Icon from './Icon.svelte';
@@ -19,7 +19,7 @@
 
   // Nilai awal diambil sekali dari transaksi; editor dibuat ulang tiap dibuka.
   // svelte-ignore state_referenced_locally
-  let amountText = $state(String(tx.amount));
+  let amountText = $state(plainAmount(tx.amount, tx.currency));
   // svelte-ignore state_referenced_locally
   let walletId = $state(tx.walletId);
   // svelte-ignore state_referenced_locally
@@ -32,6 +32,11 @@
   let day = $state(dayKey(tx.occurredAt));
   let error = $state('');
 
+  /** Pindah dompet hanya ke dompet bermata uang sama (nominal tersimpan dalam satuan mata uangnya). */
+  const sameCurrency = $derived(
+    wallets.filter((w) => w.currency === tx.currency || w.id === tx.walletId),
+  );
+
   // Kategori: yang aktif + kategori transaksi ini sendiri (walau sudah diarsipkan).
   const options = $derived(
     categories.filter((c) => c.kind === tx.kind && (!c.archived || c.id === tx.categoryId)),
@@ -39,7 +44,7 @@
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    const amount = parseAmount(amountText);
+    const amount = parseMoneyInput(amountText, tx.currency);
     if (amount === null) {
       error = 'Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt';
       return;
@@ -87,13 +92,13 @@
       <label class="field-label">
         Dari
         <select class="field px-2" bind:value={walletId}>
-          {#each wallets as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+          {#each sameCurrency as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
         </select>
       </label>
       <label class="field-label">
         Ke
         <select class="field px-2" bind:value={toWalletId}>
-          {#each wallets.filter((w) => w.id !== walletId) as w (w.id)}
+          {#each sameCurrency.filter((w) => w.id !== walletId) as w (w.id)}
             <option value={w.id}>{w.name}</option>
           {/each}
         </select>
@@ -109,7 +114,7 @@
       <label class="field-label">
         Dompet
         <select class="field px-2" bind:value={walletId}>
-          {#each wallets as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+          {#each sameCurrency as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
         </select>
       </label>
     {/if}

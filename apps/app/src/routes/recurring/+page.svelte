@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { billsForMonth, formatRupiah, monthOf, parseAmount } from '@tl/core';
+  import {
+    BASE_CURRENCY,
+    billsForMonth,
+    formatMoney,
+    monthOf,
+    parseMoneyInput,
+    plainAmount,
+  } from '@tl/core';
   import type { Recurring } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -29,6 +36,10 @@
   let month = $state(monthOf(now));
   const bills = $derived(billsForMonth(items.current, txs.current, month, now));
   const walletName = $derived(new Map(wallets.current.map((w) => [w.id, w.name])));
+  const currencyOf = $derived(new Map(wallets.current.map((w) => [w.id, w.currency])));
+  /** Nominal jadwal dalam mata uang dompetnya. */
+  const money = (r: Recurring) =>
+    formatMoney(r.amount, currencyOf.get(r.walletId) ?? BASE_CURRENCY);
   const sorted = $derived(
     [...items.current].sort((a, b) => a.dayOfMonth - b.dayOfMonth || a.name.localeCompare(b.name)),
   );
@@ -100,7 +111,7 @@
     toWalletId = r.toWalletId ?? '';
     repeat = r.freq === 'weekly' ? `w${r.everyWeeks}` : `m${r.everyMonths}`;
     startDate = r.startDate ?? today;
-    amountText = String(r.amount);
+    amountText = plainAmount(r.amount, currencyOf.get(r.walletId) ?? BASE_CURRENCY);
     walletId = r.walletId;
     categoryId = r.categoryId ?? '';
     day = r.dayOfMonth;
@@ -113,7 +124,10 @@
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    const amount = parseAmount(amountText);
+    const amount = parseMoneyInput(
+      amountText,
+      wallets.current.find((w) => w.id === activeWalletId)?.currency ?? BASE_CURRENCY,
+    );
     if (amount === null) {
       error = 'Nominal tidak valid. Contoh: 800000, 800rb, 1,5jt';
       return;
@@ -263,7 +277,7 @@
               value={activeToId}
               onchange={(e) => (toWalletId = e.currentTarget.value)}
             >
-              {#each wallets.current.filter((w) => w.id !== activeWalletId) as w (w.id)}
+              {#each wallets.current.filter((w) => w.id !== activeWalletId && w.currency === currencyOf.get(activeWalletId)) as w (w.id)}
                 <option value={w.id}>{w.name}</option>
               {/each}
             </select>
@@ -370,7 +384,7 @@
                   </span>
                 </span>
                 <span class="text-right">
-                  <span class="num block text-sm font-bold">{formatRupiah(b.item.amount)}</span>
+                  <span class="num block text-sm font-bold">{money(b.item)}</span>
                   <span
                     class="block text-xs {b.paid
                       ? 'text-income'
@@ -408,9 +422,7 @@
                   ) ?? 'Dompet?'}
                 </p>
                 <p class="num text-sm font-bold {r.kind === 'income' ? 'text-income' : ''}">
-                  {r.kind === 'income' ? '+' : r.kind === 'transfer' ? '⇄ ' : '−'}{formatRupiah(
-                    r.amount,
-                  )}
+                  {r.kind === 'income' ? '+' : r.kind === 'transfer' ? '⇄ ' : '−'}{money(r)}
                 </p>
               </div>
               <div class="flex shrink-0">

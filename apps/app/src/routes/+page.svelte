@@ -5,6 +5,7 @@
   import {
     dayLabel,
     expenseOnDay,
+    formatMoney,
     formatRupiah,
     groupByDay,
     monthFeed,
@@ -22,7 +23,6 @@
   import * as icons from '#lib/icons';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
   import QuickEntry from '#lib/components/QuickEntry.svelte';
-  import TransactionEditor from '#lib/components/TransactionEditor.svelte';
 
   // Formulir rinci hanya tampil inline di web; di HP lewat tombol Catat (lembar input).
   let EntryForm = $state<Component | null>(null);
@@ -243,12 +243,16 @@
               <li>
                 {#if editingId === t.id}
                   <div class="p-2">
-                    <TransactionEditor
-                      tx={t}
-                      wallets={allWallets.current.filter((w) => !w.archived || w.id === t.walletId)}
-                      categories={categories.current}
-                      onclose={() => (editingId = null)}
-                    />
+                    {#await import('#lib/components/TransactionEditor.svelte') then { default: TransactionEditor }}
+                      <TransactionEditor
+                        tx={t}
+                        wallets={allWallets.current.filter(
+                          (w) => !w.archived || w.id === t.walletId,
+                        )}
+                        categories={categories.current}
+                        onclose={() => (editingId = null)}
+                      />
+                    {/await}
                   </div>
                 {:else}
                   <button
@@ -284,7 +288,7 @@
                       {walletName.get(t.walletId) ?? ''}
                     </span>
                     <span class="num text-right text-sm font-bold {toneOf(t)}">
-                      {sign(t)}{formatRupiah(t.amount)}
+                      {sign(t)}{formatMoney(t.amount, t.currency)}
                     </span>
                   </button>
                 {/if}

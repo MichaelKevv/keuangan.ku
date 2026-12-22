@@ -1,3 +1,5 @@
+import { CURRENCIES } from './currency';
+import { BASE_CURRENCY, parseMoneyInput } from './money';
 import { WIB_OFFSET_MINUTES } from './time';
 
 /** Pembaca CSV murni + pengurai berkas ekspor transaksi (kebalikan dari transactionsToCsv). */
@@ -75,6 +77,8 @@ export interface ImportRow {
   toWallet: string;
   category: string;
   note: string;
+  /** Mata uang dompet (kolom "Mata uang" ekspor); tidak ada = Rupiah. */
+  currency?: string;
 }
 
 export interface ImportParse {
@@ -138,10 +142,18 @@ export function parseTransactionCsv(text: string): ImportParse {
     const occurredAt = parseWib(c[0] ?? '');
     const kind = KINDS[(c[1] ?? '').trim().toLowerCase()];
     const amountText = (c[2] ?? '').trim();
-    const amount = /^\d{1,15}$/.test(amountText) ? Number(amountText) : NaN;
+    // Kolom 8 (sejak ekspor multi-mata uang): non-Rupiah ditulis dengan titik desimal ("12.50").
+    const currency = (c[7] ?? '').trim().toUpperCase() || BASE_CURRENCY;
+    const amount =
+      currency === BASE_CURRENCY
+        ? /^\d{1,15}$/.test(amountText)
+          ? Number(amountText)
+          : NaN
+        : (parseMoneyInput(amountText, currency) ?? NaN);
     const wallet = unguard((c[3] ?? '').trim());
     const toWallet = unguard((c[4] ?? '').trim());
-    if (occurredAt === null) errors.push(`Baris ${at}: tanggal tidak valid`);
+    if (!CURRENCIES[currency]) errors.push(`Baris ${at}: mata uang tidak dikenal`);
+    else if (occurredAt === null) errors.push(`Baris ${at}: tanggal tidak valid`);
     else if (!kind) errors.push(`Baris ${at}: jenis tidak dikenal`);
     else if (!Number.isSafeInteger(amount) || amount <= 0)
       errors.push(`Baris ${at}: nominal tidak valid`);
@@ -157,6 +169,7 @@ export function parseTransactionCsv(text: string): ImportParse {
         toWallet: kind === 'transfer' ? toWallet : '',
         category: kind === 'transfer' ? '' : unguard((c[5] ?? '').trim()),
         note: unguard(c[6] ?? '').slice(0, 500),
+        ...(currency === BASE_CURRENCY ? {} : { currency }),
       });
     }
   }

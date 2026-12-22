@@ -137,14 +137,14 @@ export async function importRows(
     const walletByName = new Map(wallets.map((w) => [w.name.toLowerCase(), w]));
     const catByKey = new Map(categories.map((c) => [`${c.kind}|${c.name.toLowerCase()}`, c]));
 
-    const walletFor = async (name: string): Promise<Wallet> => {
+    const walletFor = async (name: string, currency = DEFAULT_CURRENCY): Promise<Wallet> => {
       const hit = walletByName.get(name.toLowerCase());
       if (hit) return hit;
       const w = walletSchema.parse({
         id: uuidv7(now),
         name,
         kind: 'other',
-        currency: DEFAULT_CURRENCY,
+        currency,
         openingBalance: 0,
         archived: false,
         sortOrder: walletByName.size,
@@ -197,8 +197,13 @@ export async function importRows(
     }
 
     for (const [i, row] of rows.entries()) {
-      const wallet = await walletFor(row.wallet);
-      const toWallet = row.kind === 'transfer' ? await walletFor(row.toWallet) : null;
+      const currency = row.currency ?? DEFAULT_CURRENCY;
+      const wallet = await walletFor(row.wallet, currency);
+      if (wallet.currency !== currency) {
+        result.errors.push(`Transaksi #${i + 1}: mata uang berbeda dengan dompet "${wallet.name}"`);
+        continue;
+      }
+      const toWallet = row.kind === 'transfer' ? await walletFor(row.toWallet, currency) : null;
       if (toWallet && toWallet.currency !== wallet.currency) {
         result.errors.push(`Transfer #${i + 1}: lintas mata uang belum didukung`);
         continue;

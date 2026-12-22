@@ -1,10 +1,11 @@
 import type { Transaction, Wallet } from '@tl/shared';
+import { isBaseCurrency } from './money';
 import { periodRange } from './period';
 
 type Tx = Pick<
   Transaction,
   'kind' | 'amount' | 'walletId' | 'toWalletId' | 'deletedAt' | 'occurredAt'
->;
+> & { currency?: string };
 
 /**
  * Saldo dompet DIHITUNG dari saldo awal + transaksi (bukan disimpan).
@@ -33,13 +34,17 @@ export interface MonthSummary {
   net: number;
 }
 
-/** Total pemasukan/pengeluaran sebuah bulan. Transfer TIDAK dihitung (agar laporan tidak berlipat). */
+/**
+ * Total pemasukan/pengeluaran sebuah bulan. Transfer TIDAK dihitung (agar laporan tidak berlipat).
+ * Hanya mata uang dasar (Rupiah): dompet mata uang lain tidak dikonversi atau dijumlahkan.
+ */
 export function monthSummary(txs: readonly Tx[], month: string, startDay = 1): MonthSummary {
   const { start, end } = periodRange(month, startDay);
   let income = 0;
   let expense = 0;
   for (const t of txs) {
     if (t.deletedAt !== null || t.occurredAt < start || t.occurredAt >= end) continue;
+    if (!isBaseCurrency(t)) continue;
     if (t.kind === 'income') income += t.amount;
     else if (t.kind === 'expense') expense += t.amount;
   }

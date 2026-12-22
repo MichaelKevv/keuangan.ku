@@ -58,6 +58,13 @@
         (await db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'))[0]
           ?.id ||
         '';
+      // Teks "20rb" bermakna Rupiah; dompet mata uang lain dicatat lewat formulir.
+      const w = await db.wallets.get(walletId);
+      if (w && w.currency !== 'IDR') {
+        error =
+          'Catat cepat hanya untuk dompet Rupiah. Pakai formulir untuk dompet mata uang lain.';
+        return;
+      }
       await addTransaction({
         kind: quick.kind,
         amount: quick.amount,

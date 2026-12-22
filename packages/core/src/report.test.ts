@@ -183,9 +183,13 @@ describe('CSV', () => {
     );
     expect(csv.startsWith('﻿')).toBe(true);
     const lines = csv.slice(1).split('\r\n');
-    expect(lines[0]).toBe('Tanggal (WIB),Jenis,Nominal (Rp),Dompet,Dompet tujuan,Kategori,Catatan');
-    expect(lines[1]).toBe('2026-02-10 11:59,Transfer,100000,Tunai,BCA,,'); // lebih awal dulu
-    expect(lines[2]).toBe('2026-02-10 12:00,Pengeluaran,35000,Tunai,,Makan & Minum,"nasi, es teh"');
+    expect(lines[0]).toBe(
+      'Tanggal (WIB),Jenis,Nominal (Rp),Dompet,Dompet tujuan,Kategori,Catatan,Mata uang',
+    );
+    expect(lines[1]).toBe('2026-02-10 11:59,Transfer,100000,Tunai,BCA,,,IDR'); // lebih awal dulu
+    expect(lines[2]).toBe(
+      '2026-02-10 12:00,Pengeluaran,35000,Tunai,,Makan & Minum,"nasi, es teh",IDR',
+    );
     expect(lines).toHaveLength(4); // header + 2 baris + string kosong setelah CRLF terakhir
   });
 
@@ -207,7 +211,7 @@ describe('CSV', () => {
       [{ id: FOOD, name: '@x' }],
     );
     const row = csv.slice(1).split('\r\n')[1]!;
-    expect(row).toBe("2026-02-10 12:00,Pengeluaran,1,'=cmd|calc,,'@x,'=1+1");
+    expect(row).toBe("2026-02-10 12:00,Pengeluaran,1,'=cmd|calc,,'@x,'=1+1,IDR");
   });
 });
 

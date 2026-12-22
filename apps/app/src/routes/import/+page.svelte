@@ -14,7 +14,11 @@
   import { readTableFile } from '#lib/fileimport';
 
   const wallets = live(
-    () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
+    // Impor bebas kolom membaca nominal sebagai Rupiah: hanya dompet Rupiah sebagai tujuan.
+    () =>
+      db.wallets
+        .filter((w) => w.deletedAt === null && !w.archived && w.currency === 'IDR')
+        .sortBy('sortOrder'),
     [],
   );
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { parseAmount } from '@tl/core';
+  import { BASE_CURRENCY, parseMoneyInput } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
@@ -25,13 +25,17 @@
 
   const kindCategories = $derived(categories.current.filter((c) => c.kind === kind));
   const activeWalletId = $derived(walletId || wallets.current[0]?.id || '');
+  /** Nominal diurai menurut mata uang dompet terpilih (USD: "12.50" = 1250 sen). */
+  const walletCurrency = $derived(
+    wallets.current.find((w) => w.id === activeWalletId)?.currency ?? BASE_CURRENCY,
+  );
   const activeCategoryId = $derived(
     kindCategories.some((c) => c.id === categoryId) ? categoryId : (kindCategories[0]?.id ?? ''),
   );
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
-    const amount = parseAmount(amountText);
+    const amount = parseMoneyInput(amountText, walletCurrency);
     if (amount === null) {
       error = 'Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt';
       return;
@@ -84,7 +88,9 @@
       class="field num min-h-13 text-xl font-bold"
       inputmode="decimal"
       autocomplete="off"
-      placeholder="15rb / 15000 / 1,5jt"
+      placeholder={walletCurrency === BASE_CURRENCY
+        ? '15rb / 15000 / 1,5jt'
+        : `${walletCurrency} 12.50`}
       bind:value={amountText}
     />
   </label>

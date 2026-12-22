@@ -1,8 +1,11 @@
 import type { Transaction } from '@tl/shared';
+import { isBaseCurrency } from './money';
 import { periodRange } from './period';
 import { WIB_OFFSET_MINUTES } from './time';
 
-type Tx = Pick<Transaction, 'kind' | 'amount' | 'deletedAt' | 'occurredAt'>;
+type Tx = Pick<Transaction, 'kind' | 'amount' | 'deletedAt' | 'occurredAt'> & {
+  currency?: string;
+};
 
 export type FeedFilter = 'all' | Transaction['kind'];
 
@@ -68,6 +71,7 @@ export function groupByDay<T extends Tx>(sorted: readonly T[]): DayGroup<T>[] {
       groups.push(g);
     }
     g.items.push(t);
+    if (!isBaseCurrency(t)) continue; // subtotal harian hanya Rupiah
     if (t.kind === 'income') g.net += t.amount;
     else if (t.kind === 'expense') g.net -= t.amount;
   }
@@ -82,6 +86,7 @@ export function expenseOnDay(txs: readonly Tx[], nowMs: number): number {
     if (
       t.deletedAt === null &&
       t.kind === 'expense' &&
+      isBaseCurrency(t) &&
       t.occurredAt >= start &&
       t.occurredAt < start + MS_DAY
     ) {

@@ -112,6 +112,19 @@ describe('transfer antar dompet', () => {
     ).rejects.toThrow('tujuan');
   });
 
+  it('dompet bisa dibuat dalam mata uang lain, tapi mata uangnya tidak bisa diubah', async () => {
+    const usd = await addWallet({
+      name: 'Wise',
+      kind: 'bank',
+      openingBalance: 1050,
+      currency: 'USD',
+    });
+    expect(usd.currency).toBe('USD');
+    await expect(updateWallet(usd.id, { currency: 'IDR' })).rejects.toThrow('tidak bisa diubah');
+    await updateWallet(usd.id, { currency: 'USD', name: 'Wise USD' });
+    expect((await db.wallets.get(usd.id))!.name).toBe('Wise USD');
+  });
+
   it('menolak transfer lintas mata uang', async () => {
     const tunai = await firstWallet();
     const usd = await addWallet({ name: 'USD', kind: 'bank', openingBalance: 0 });

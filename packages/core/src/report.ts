@@ -1,8 +1,12 @@
 import type { Budget, Category, Transaction, Wallet } from '@tl/shared';
 import { dayIndexInPeriod, periodDays, periodOf, periodRange } from './period';
+import { plainAmount } from './currency';
+import { BASE_CURRENCY, isBaseCurrency, minorDigits } from './money';
 import { WIB_OFFSET_MINUTES } from './time';
 
-type Tx = Pick<Transaction, 'kind' | 'amount' | 'categoryId' | 'deletedAt' | 'occurredAt'>;
+type Tx = Pick<Transaction, 'kind' | 'amount' | 'categoryId' | 'deletedAt' | 'occurredAt'> & {
+  currency?: string;
+};
 type Kind = 'income' | 'expense';
 
 /** Geser bulan "YYYY-MM" sebanyak `delta` bulan (boleh negatif). */
@@ -20,8 +24,9 @@ export function daysInMonth(month: string): number {
   return new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
 }
 
+/** Dalam periode dan bermata uang dasar (laporan/anggaran hanya Rupiah, tanpa konversi kurs). */
 function inMonth(t: Tx, start: number, end: number): boolean {
-  return t.deletedAt === null && t.occurredAt >= start && t.occurredAt < end;
+  return t.deletedAt === null && t.occurredAt >= start && t.occurredAt < end && isBaseCurrency(t);
 }
 
 export interface CategoryShare {
@@ -180,6 +185,11 @@ export function csvText(value: string): string {
 const wib = (ms: number) =>
   new Date(ms + WIB_OFFSET_MINUTES * 60_000).toISOString().slice(0, 16).replace('T', ' ');
 
+type ExportTx = Pick<
+  Transaction,
+  'kind' | 'amount' | 'walletId' | 'toWalletId' | 'categoryId' | 'note' | 'occurredAt' | 'deletedAt'
+> & { currency?: string };
+
 const KIND_LABEL: Record<Transaction['kind'], string> = {
   income: 'Pemasukan',
   expense: 'Pengeluaran',
@@ -188,17 +198,7 @@ const KIND_LABEL: Record<Transaction['kind'], string> = {
 
 /** CSV semua transaksi aktif (urut waktu), siap dibuka di Excel (BOM UTF-8, CRLF, waktu WIB). */
 export function transactionsToCsv(
-  txs: readonly Pick<
-    Transaction,
-    | 'kind'
-    | 'amount'
-    | 'walletId'
-    | 'toWalletId'
-    | 'categoryId'
-    | 'note'
-    | 'occurredAt'
-    | 'deletedAt'
-  >[],
+  txs: readonly ExportTx[],
   wallets: readonly Pick<Wallet, 'id' | 'name'>[],
   categories: readonly Pick<Category, 'id' | 'name'>[],
 ): string {
@@ -212,6 +212,7 @@ export function transactionsToCsv(
     'Dompet tujuan',
     'Kategori',
     'Catatan',
+    'Mata uang',
   ];
   const lines = [header.join(',')];
   const active = txs
@@ -223,11 +224,12 @@ export function transactionsToCsv(
       [
         wib(t.occurredAt),
         KIND_LABEL[t.kind],
-        String(t.amount),
+        plainAmount(t.amount, t.currency),
         csvText(w.get(t.walletId) ?? ''),
         csvText(t.toWalletId ? (w.get(t.toWalletId) ?? '') : ''),
         csvText(t.categoryId ? (c.get(t.categoryId) ?? '') : ''),
         csvText(t.note),
+        t.currency ?? BASE_CURRENCY,
       ].join(','),
     );
   }
@@ -236,24 +238,23 @@ export function transactionsToCsv(
 
 /** Baris transaksi (untuk XLSX): angka tetap angka, teks apa adanya (XLSX tidak menafsirkan rumus). */
 export function transactionRows(
-  txs: readonly Pick<
-    Transaction,
-    | 'kind'
-    | 'amount'
-    | 'walletId'
-    | 'toWalletId'
-    | 'categoryId'
-    | 'note'
-    | 'occurredAt'
-    | 'deletedAt'
-  >[],
+  txs: readonly ExportTx[],
   wallets: readonly Pick<Wallet, 'id' | 'name'>[],
   categories: readonly Pick<Category, 'id' | 'name'>[],
 ): (string | number)[][] {
   const w = new Map(wallets.map((x) => [x.id, x.name]));
   const c = new Map(categories.map((x) => [x.id, x.name]));
   const rows: (string | number)[][] = [
-    ['Tanggal (WIB)', 'Jenis', 'Nominal (Rp)', 'Dompet', 'Dompet tujuan', 'Kategori', 'Catatan'],
+    [
+      'Tanggal (WIB)',
+      'Jenis',
+      'Nominal (Rp)',
+      'Dompet',
+      'Dompet tujuan',
+      'Kategori',
+      'Catatan',
+      'Mata uang',
+    ],
   ];
   for (const t of txs
     .filter((x) => x.deletedAt === null)
@@ -261,11 +262,13 @@ export function transactionRows(
     rows.push([
       wib(t.occurredAt),
       KIND_LABEL[t.kind],
-      t.amount,
+      // Non-Rupiah dalam satuan utama (12.5 USD), agar terbaca benar di spreadsheet.
+      isBaseCurrency(t) ? t.amount : t.amount / 10 ** minorDigits(t.currency!),
       w.get(t.walletId) ?? '',
       t.toWalletId ? (w.get(t.toWalletId) ?? '') : '',
       t.categoryId ? (c.get(t.categoryId) ?? '') : '',
       t.note,
+      t.currency ?? BASE_CURRENCY,
     ]);
   }
   return rows;
