@@ -22,10 +22,19 @@
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
-  import QuickEntry from '#lib/components/QuickEntry.svelte';
 
   // Formulir rinci hanya tampil inline di web; di HP lewat tombol Catat (lembar input).
   let EntryForm = $state<Component | null>(null);
+  /** Kalender dimuat saat pertama dipilih (tidak menambah JS awal Beranda). */
+  let MonthCalendar = $state<Component<{
+    txs: Transaction[];
+    month: string;
+    startDay: number;
+    selected: string | null;
+  }> | null>(null);
+  let view = $state<'list' | 'calendar'>('list');
+  let selectedDay = $state<string | null>(null);
+  let query = $state('');
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
@@ -62,7 +71,30 @@
   const totalBalance = $derived(
     wallets.current.reduce((sum, w) => sum + walletBalance(w, txs.current), 0),
   );
-  const groups = $derived(groupByDay(monthFeed(txs.current, month, filter, sd)));
+  const groups = $derived.by(() => {
+    const q = query.trim().toLowerCase();
+    const feed = monthFeed(txs.current, month, filter, sd).filter(
+      (t) =>
+        !q ||
+        t.note.toLowerCase().includes(q) ||
+        (catOf(t.categoryId)?.name.toLowerCase().includes(q) ?? false) ||
+        (walletName.get(t.walletId)?.toLowerCase().includes(q) ?? false),
+    );
+    const all = groupByDay(feed);
+    return selectedDay ? all.filter((g) => g.day === selectedDay) : all;
+  });
+  // Ganti bulan = lepas saringan tanggal.
+  $effect(() => {
+    void month;
+    selectedDay = null;
+  });
+  async function showView(v: 'list' | 'calendar') {
+    if (v === 'calendar' && !MonthCalendar) {
+      MonthCalendar = (await import('#lib/components/MonthCalendar.svelte')).default;
+    }
+    view = v;
+    if (v === 'list') selectedDay = null;
+  }
   const countOf = (kind: FeedFilter) => monthFeed(txs.current, month, kind, sd).length;
 
   // "Aman dibelanjakan" selalu tentang hari ini (periode berjalan), apa pun bulan yang sedang dilihat.
@@ -179,7 +211,10 @@
     <!-- Catat: di HP hanya kolom cepat (formulir rinci lewat tombol Catat), di web formulir lengkap. -->
     <section class="a-side card flex flex-col gap-4 p-4 lg:p-5" aria-label="Catat transaksi">
       <h2 class="hidden text-base font-bold lg:block">Catat transaksi</h2>
-      <QuickEntry />
+      <!-- Dimuat lazy (parser + kamus kata kunci) agar JS awal Beranda tetap di bawah 100 KB. -->
+      <div class="min-h-[6.5rem]">
+        {#await import('#lib/components/QuickEntry.svelte') then m}<m.default />{/await}
+      </div>
       <div class="hidden border-t border-line pt-4 lg:block">
         {#if EntryForm}<EntryForm />{/if}
       </div>
@@ -210,16 +245,63 @@
     </section>
 
     <section class="a-list flex flex-col gap-3" aria-labelledby="tx-title">
-      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <h2 id="tx-title" class="sr-only text-lg font-bold lg:not-sr-only">Transaksi</h2>
-        <div class="seg lg:w-[26rem]" role="group" aria-label="Filter jenis transaksi">
+      <div class="flex flex-wrap items-center gap-3">
+        <h2 id="tx-title" class="sr-only text-lg font-bold lg:not-sr-only lg:mr-auto">Transaksi</h2>
+        <label class="relative order-2 min-w-0 flex-1 lg:order-none lg:w-48 lg:flex-none">
+          <span class="sr-only">Cari transaksi</span>
+          <Icon
+            svg={icons.search}
+            size={18}
+            class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted"
+          />
+          <input
+            class="field pl-9"
+            type="search"
+            placeholder="Cari catatan, kategori…"
+            bind:value={query}
+          />
+        </label>
+        <div
+          class="seg order-1 w-full lg:order-none lg:w-[18rem]"
+          role="group"
+          aria-label="Filter jenis transaksi"
+        >
           {#each FILTERS as f (f.value)}
             <button aria-pressed={filter === f.value} onclick={() => (filter = f.value)}>
               {f.label}
             </button>
           {/each}
         </div>
+        <div class="seg order-3 w-auto shrink-0 lg:order-none" role="group" aria-label="Tampilan">
+          <button
+            class="px-3"
+            aria-pressed={view === 'list'}
+            aria-label="Daftar"
+            title="Daftar"
+            onclick={() => showView('list')}
+          >
+            <Icon svg={icons.list} size={18} />
+          </button>
+          <button
+            class="px-3"
+            aria-pressed={view === 'calendar'}
+            aria-label="Kalender"
+            title="Kalender"
+            onclick={() => showView('calendar')}
+          >
+            <Icon svg={icons.calendar} size={18} />
+          </button>
+        </div>
       </div>
+
+      {#if view === 'calendar' && MonthCalendar}
+        <MonthCalendar txs={txs.current} {month} startDay={sd} bind:selected={selectedDay} />
+        {#if selectedDay}
+          <p class="-mb-1 text-xs text-muted">
+            Menampilkan satu hari. Ketuk tanggalnya lagi untuk semua.
+          </p>
+        {/if}
+      {/if}
 
       <div
         class="hidden grid-cols-[2.5rem_minmax(0,1fr)_7rem_8rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_10rem] gap-3 px-4 text-xs font-medium text-muted lg:grid"
@@ -243,8 +325,8 @@
               <li>
                 {#if editingId === t.id}
                   <div class="p-2">
-                    {#await import('#lib/components/TransactionEditor.svelte') then { default: TransactionEditor }}
-                      <TransactionEditor
+                    {#await import('#lib/components/TransactionEditor.svelte') then m}
+                      <m.default
                         tx={t}
                         wallets={allWallets.current.filter(
                           (w) => !w.archived || w.id === t.walletId,
@@ -298,9 +380,13 @@
         </div>
       {:else}
         <p class="empty">
-          {filter === 'all'
-            ? 'Belum ada transaksi di bulan ini. Coba ketik "makan 25rb" di Catat cepat.'
-            : 'Tidak ada transaksi untuk filter ini.'}
+          {query.trim()
+            ? 'Tidak ada transaksi yang cocok dengan pencarian.'
+            : selectedDay
+              ? 'Tidak ada transaksi di tanggal ini.'
+              : filter === 'all'
+                ? 'Belum ada transaksi di bulan ini. Ketuk Catat untuk mulai.'
+                : 'Tidak ada transaksi untuk filter ini.'}
         </p>
       {/each}
     </section>

@@ -16,3 +16,4 @@ export const chart =
 export const user =
   p('M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2') + '<circle cx="12" cy="7" r="4"/>';
 export const plus = p('M5 12h14M12 5v14');
+export const back = p('M19 12H5') + p('m12 19-7-7 7-7');

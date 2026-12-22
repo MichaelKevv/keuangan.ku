@@ -99,6 +99,19 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  /* Rasa aplikasi native: tanpa jeda ketuk ganda, tanpa pantulan tarik di mode terpasang. */
+  a,
+  button,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+  @media (display-mode: standalone) {
+    body {
+      overscroll-behavior-y: none;
+    }
+  }
   :focus-visible {
     outline: 2px solid var(--accent-bright);
     outline-offset: 2px;
@@ -131,6 +144,32 @@
       max-width: 76rem;
       gap: 1.5rem;
       padding: 2.5rem 2.5rem 3rem;
+    }
+  }
+
+  /* HP: beri ruang status bar (Capacitor/PWA layar penuh). */
+  @media (max-width: 63.99rem) {
+    .page {
+      padding-top: max(1rem, env(safe-area-inset-top));
+    }
+    /* Halaman turunan: judul sudah di app bar (h1 tetap untuk pembaca layar), tanpa tab bawah. */
+    .sub .page {
+      padding-top: 1rem;
+      padding-bottom: max(2rem, env(safe-area-inset-bottom));
+    }
+    .sub .page-head h1 {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .sub .page-head:not(:has(> :not(h1):not(.hidden))) {
+      display: none;
+    }
+    .sub .page-head {
+      min-height: 0;
     }
   }
 

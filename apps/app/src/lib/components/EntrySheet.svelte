@@ -4,11 +4,12 @@
   import Icon from './Icon.svelte';
   import * as icons from '#lib/icons';
   import QuickEntry from './QuickEntry.svelte';
-  import EntryForm from './EntryForm.svelte';
+  import KeypadEntry from './KeypadEntry.svelte';
 
   /** Lembar bawah di HP, dialog di tengah di web. <dialog> bawaan: fokus terkunci, Esc menutup. */
   let dialog: HTMLDialogElement;
-  let detailed = $state(false);
+  /** Keypad = nominal + ketuk kategori; Ketik = teks bebas ("bensin 20rb bca"). */
+  let mode = $state<'pad' | 'text'>('pad');
 
   onMount(() => {
     dialog.showModal();
@@ -22,25 +23,28 @@
   onclose={() => entry.hide()}
   onclick={(e) => e.target === dialog && close()}
 >
-  <div class="flex flex-col gap-4 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-6">
+  <div class="flex flex-col gap-3 p-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-6">
     <div class="mx-auto h-1 w-10 rounded-full bg-line-strong lg:hidden" aria-hidden="true"></div>
-    <header class="flex items-center justify-between">
-      <h2 id="entry-title" class="text-lg font-bold">Catat transaksi</h2>
-      <button class="btn btn-ghost btn-icon" aria-label="Tutup" onclick={close}>
-        <Icon svg={icons.x} />
-      </button>
+    <header class="flex items-center justify-between gap-2">
+      <h2 id="entry-title" class="text-lg font-bold">Catat</h2>
+      <div class="flex items-center gap-1">
+        <button
+          class="btn btn-ghost min-h-11 gap-1.5 px-3 text-sm"
+          onclick={() => (mode = mode === 'pad' ? 'text' : 'pad')}
+        >
+          {#if mode === 'pad'}<Icon svg={icons.keyboard} size={18} />{/if}
+          {mode === 'pad' ? 'Ketik' : 'Keypad'}
+        </button>
+        <button class="btn btn-ghost btn-icon" aria-label="Tutup" onclick={close}>
+          <Icon svg={icons.x} />
+        </button>
+      </div>
     </header>
 
-    <QuickEntry onsaved={close} autofocus />
-
-    {#if detailed}
-      <div class="border-t border-line pt-4">
-        <EntryForm onsaved={close} />
-      </div>
+    {#if mode === 'pad'}
+      <KeypadEntry onsaved={close} />
     {:else}
-      <button class="btn btn-secondary" onclick={() => (detailed = true)}>
-        Isi rincian (kategori, dompet, catatan)
-      </button>
+      <QuickEntry onsaved={close} autofocus />
     {/if}
   </div>
 </dialog>

@@ -46,3 +46,13 @@ export const archive =
   '<rect x="2" y="3" width="20" height="5" rx="1"/>' +
   p('M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8') +
   p('M10 12h4');
+
+export const backspace =
+  p('M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Z') + p('m18 9-6 6m0-6 6 6');
+export const calendar =
+  `<rect x="3" y="4" width="18" height="18" rx="2"/>` + p('M16 2v4M8 2v4M3 10h18');
+export const list = p('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01');
+export const search = circle(11, 11, 8) + p('m21 21-4.3-4.3');
+export const keyboard =
+  `<rect x="2" y="4" width="20" height="16" rx="2"/>` +
+  p('M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10');

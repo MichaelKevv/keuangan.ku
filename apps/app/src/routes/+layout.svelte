@@ -40,6 +40,36 @@
     { href: '/profile', label: 'Profil', icon: icons.user },
   ];
 
+  /*
+   * HP: halaman turunan (bukan tab) memakai app bar dengan tombol kembali dan tanpa tab bawah,
+   * seperti pola Material (navigasi bar di halaman utama, toolbar di halaman berikutnya).
+   */
+  const SUB: Record<string, { title: string; parent: string }> = {
+    '/budget': { title: 'Anggaran', parent: '/wallets' },
+    '/recurring': { title: 'Tagihan & berulang', parent: '/wallets' },
+    '/goals': { title: 'Tujuan tabungan', parent: '/wallets' },
+    '/debts': { title: 'Utang piutang', parent: '/wallets' },
+    '/split': { title: 'Bagi tagihan', parent: '/wallets' },
+    '/categories': { title: 'Kategori', parent: '/profile' },
+    '/import': { title: 'Impor transaksi', parent: '/profile' },
+  };
+  const sub = $derived(SUB[page.url.pathname.replace(/\/$/, '')] ?? null);
+  // Kembali = riwayat bila datang dari dalam aplikasi (posisi gulir terjaga), selain itu ke induk.
+  // (Tanpa $app/navigation: modul itu menambah ±14 KB ke JS awal setiap rute.)
+  let inApp = false;
+  let firstPath = '';
+  $effect(() => {
+    const path = page.url.pathname;
+    if (!firstPath) firstPath = path;
+    else if (path !== firstPath) inApp = true;
+  });
+  function back(e: MouseEvent) {
+    if (inApp && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  }
+
   const isActive = (href: string) =>
     href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 
@@ -101,13 +131,24 @@
   <div class="fixed inset-y-0 left-0 hidden w-64 bg-ink lg:block" aria-hidden="true"></div>
   {#if Sidebar}<Sidebar />{/if}
 
-  <div id="isi" class="min-h-dvh lg:pl-64">
+  <div id="isi" class={['min-h-dvh lg:pl-64', { sub: !!sub }]}>
+    {#if sub}
+      <header
+        class="sticky top-0 z-20 flex items-center gap-1 border-b border-line bg-canvas/95 px-1 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden"
+      >
+        <a href={sub.parent} class="btn btn-ghost btn-icon" aria-label="Kembali" onclick={back}>
+          <Icon svg={icons.back} size={22} />
+        </a>
+        <span class="truncate text-lg font-bold" aria-hidden="true">{sub.title}</span>
+      </header>
+    {/if}
     {@render children()}
   </div>
 
   <!-- HP (<1024px): tab bawah dengan tombol catat di tengah -->
   <nav
     aria-label="Navigasi utama"
+    hidden={!!sub}
     class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
   >
     <ul class="mx-auto grid max-w-md grid-cols-5">
