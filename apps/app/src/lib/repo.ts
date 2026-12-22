@@ -138,13 +138,30 @@ const DEFAULT_INCOME: [string, string, string][] = [
   ['Lainnya', '💰', '#64748b'],
 ];
 
+/**
+ * ID tetap untuk data awal: setiap perangkat membuat dompet/kategori bawaan dengan id SAMA, sehingga
+ * setelah login dan sync semuanya menyatu (bukan "Tunai" ganda). Aman karena server menyimpan per
+ * (user, entitas, id). `group` 0 = dompet, 1 = kategori pengeluaran, 2 = pemasukan. Daftar bawaan
+ * hanya boleh DITAMBAH di akhir, jangan diurutkan ulang (indeks menentukan id).
+ */
+export function seedId(group: number, index: number): string {
+  const tail = String(group).padStart(4, '0') + String(index).padStart(8, '0');
+  return `00000000-0000-7000-8000-${tail}`;
+}
+
+/**
+ * updatedAt data awal sengaja paling tua: suntingan pengguna (mis. mengganti nama "Tunai" di HP lain)
+ * selalu menang last-write-wins atas data bawaan perangkat baru.
+ */
+const SEED_UPDATED_AT = 1;
+
 /** Isi data awal (dompet "Tunai" + kategori umum Indonesia) sekali saja, aman dipanggil berulang. */
 export async function ensureSeed(): Promise<void> {
   await db.transaction('rw', db.wallets, db.categories, async () => {
     if ((await db.wallets.count()) > 0) return;
-    const now = Date.now();
+    const now = SEED_UPDATED_AT;
     const wallet: Wallet = {
-      id: uuidv7(now),
+      id: seedId(0, 0),
       name: 'Tunai',
       kind: 'cash',
       currency: DEFAULT_CURRENCY,
@@ -170,7 +187,7 @@ export async function ensureSeed(): Promise<void> {
         kind: 'income' as const,
       })),
     ].map(({ name, icon, color, i, kind }) => ({
-      id: uuidv7(now),
+      id: seedId(kind === 'expense' ? 1 : 2, i),
       name,
       kind,
       icon,

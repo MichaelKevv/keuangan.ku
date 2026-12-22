@@ -55,6 +55,26 @@ export async function claimSyncUser(userId: string): Promise<void> {
   }
 }
 
+/** Ada perubahan lokal yang belum terkirim ke server (updatedAt > watermark push)? */
+export async function hasUnsyncedChanges(): Promise<boolean> {
+  const since = await getMeta<number>('lastPushedUpdatedAt', 0);
+  for (const entity of ENTITY_NAMES) {
+    if ((await db[TABLE_OF[entity]].where('updatedAt').above(since).count()) > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * Hapus SEMUA data keuangan dari perangkat ini (dipakai saat keluar di HP bersama). Pemanggil wajib
+ * memastikan sync terakhir berhasil dan hasUnsyncedChanges() = false, agar tidak ada yang hilang.
+ * Pengaturan perangkat (tema, awal bulan, PIN) di localStorage tidak disentuh.
+ */
+export async function wipeLocalData(): Promise<void> {
+  await db.transaction('rw', SYNC_TABLES, async () => {
+    for (const table of SYNC_TABLES) await table.clear();
+  });
+}
+
 async function getMeta<T>(key: string, fallback: T): Promise<T> {
   const row = await db.meta.get(key);
   return (row?.value as T | undefined) ?? fallback;

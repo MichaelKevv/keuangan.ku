@@ -81,7 +81,7 @@ describe('saveSplit', () => {
     await expect(
       saveSplit({
         total: 100_000,
-        walletId: '00000000-0000-7000-8000-000000000000',
+        walletId: '00000000-0000-7000-8000-ffffffffffff', // tidak ada (bukan id data awal)
         categoryId: null,
         note: '',
         people,

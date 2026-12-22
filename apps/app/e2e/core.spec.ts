@@ -89,8 +89,10 @@ test('kunci PIN: terkunci setelah muat ulang, PIN salah ditolak, PIN benar membu
   await expect(page.getByRole('heading', { name: 'Masukkan PIN' })).toBeVisible();
   await page.getByLabel('PIN').fill('1111');
   await page.getByRole('button', { name: 'Buka' }).click();
-  await expect(page.getByText('PIN salah.')).toBeVisible();
+  // Verifikasi PIN = PBKDF2 200 rb iterasi; di mesin CI yang sibuk bisa lebih dari 5 dtk.
+  const slow = { timeout: 20_000 };
+  await expect(page.getByText('PIN salah.')).toBeVisible(slow);
   await page.getByLabel('PIN').fill('4821');
   await page.getByRole('button', { name: 'Buka' }).click();
-  await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible(slow);
 });

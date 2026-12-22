@@ -11,13 +11,22 @@
     type Session,
   } from '#lib/auth';
   import { billingLabel, fetchBilling, startCheckout, type BillingStatus } from '#lib/billing';
-  import { SyncHttpError, claimSyncUser, syncOnce } from '#lib/sync';
+  import {
+    SyncHttpError,
+    claimSyncUser,
+    hasUnsyncedChanges,
+    syncOnce,
+    wipeLocalData,
+  } from '#lib/sync';
+  import { ensureSeed } from '#lib/repo';
   import { initNativeStorage, isNative, listenForLogin, startNativeLogin } from '#lib/native';
 
   let session = $state<Session | null>(null);
   let status = $state('');
   let busy = $state(false);
   let billing = $state<BillingStatus | null>(null);
+  /** Pilihan keluar sedang ditampilkan (simpan data di HP atau hapus). */
+  let leaving = $state(false);
 
   onMount(() => {
     let stopListening = () => {};
@@ -51,14 +60,16 @@
     };
   });
 
-  async function sync() {
-    if (!session || busy) return;
+  /** Sinkron sekali; true bila berhasil. */
+  async function sync(): Promise<boolean> {
+    if (!session || busy) return false;
     const token = session.token;
     busy = true;
     status = 'Menyinkronkan…';
     try {
       await syncOnce({ baseUrl: API_URL, getToken: async () => token });
       status = `Tersinkron ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}`;
+      return true;
     } catch (e) {
       if (e instanceof SyncHttpError && e.status === 402) {
         status = 'Sinkronisasi butuh Premium. Data tetap aman di perangkat.';
@@ -73,6 +84,7 @@
     } finally {
       busy = false;
     }
+    return false;
   }
 
   async function subscribe(plan: string) {
@@ -99,7 +111,30 @@
   async function signOut() {
     await logout();
     session = null;
+    leaving = false;
     status = '';
+  }
+
+  /**
+   * Keluar lalu hapus data dari perangkat ini (HP bersama). Hanya bila sync barusan berhasil dan tidak
+   * ada perubahan yang tertinggal; selain itu data dibiarkan agar tidak ada yang hilang.
+   */
+  async function signOutAndWipe() {
+    const synced = await sync();
+    if (!synced || (await hasUnsyncedChanges())) {
+      status =
+        'Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini. ' +
+        (status ? `(${status})` : '');
+      leaving = false;
+      return;
+    }
+    if (!confirm('Hapus semua data keuangan dari HP ini? Data tetap ada di akun Anda.')) return;
+    await logout();
+    await wipeLocalData();
+    await ensureSeed();
+    session = null;
+    leaving = false;
+    status = 'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk memulihkannya.';
   }
 
   async function removeAccount() {
@@ -141,9 +176,25 @@
       {/if}
       <div class="mt-1 flex flex-wrap gap-2">
         <button class="btn btn-primary" disabled={busy} onclick={sync}>Sinkronkan</button>
-        <button class="btn btn-secondary" onclick={signOut}>Keluar</button>
+        <button class="btn btn-secondary" onclick={() => (leaving = !leaving)}>Keluar</button>
         <button class="btn btn-ghost text-expense" onclick={removeAccount}>Hapus akun</button>
       </div>
+      {#if leaving}
+        <div class="mt-2 flex flex-col gap-2 rounded-xl border border-line p-3">
+          <p class="font-semibold">Keluar dari akun</p>
+          <p class="text-muted">
+            Bila HP ini dipakai orang lain, hapus datanya agar tidak terlihat atau ikut masuk ke
+            akun mereka.
+          </p>
+          <button class="btn btn-secondary" disabled={busy} onclick={signOut}>
+            Keluar, data tetap di HP ini
+          </button>
+          <button class="btn btn-danger" disabled={busy} onclick={signOutAndWipe}>
+            Keluar dan hapus data dari HP ini
+          </button>
+          <button class="btn btn-ghost" onclick={() => (leaving = false)}>Batal</button>
+        </div>
+      {/if}
     {:else}
       <p class="text-muted">Masuk untuk menyinkronkan data antara HP dan web. Opsional.</p>
       {#if status}<p class="text-muted" role="status">{status}</p>{/if}
