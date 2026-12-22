@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { formatRupiah, parseAmount, splitByShares } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -26,7 +27,7 @@
   let record = $state<'mine' | 'all'>('mine');
   let weighted = $state(false);
   let people = $state([
-    { name: 'Saya', share: 1 },
+    { name: _('Saya'), share: 1 },
     { name: '', share: 1 },
   ]);
   let error = $state('');
@@ -55,7 +56,7 @@
     e.preventDefault();
     ok = '';
     if (total === null) {
-      error = 'Total tagihan tidak valid. Contoh: 250000, 250rb';
+      error = _('Total tagihan tidak valid. Contoh: 250000, 250rb');
       return;
     }
     try {
@@ -71,27 +72,31 @@
         record,
       });
       error = '';
-      ok = `Tersimpan. Bagian saya ${formatRupiah(r.mine)}; ${r.debts.length} piutang dibuat di Utang piutang.`;
+      ok = _(
+        'Tersimpan. Bagian saya {0}; {1} piutang dibuat di Utang piutang.',
+        formatRupiah(r.mine),
+        r.debts.length,
+      );
       totalText = note = '';
       people = [
-        { name: 'Saya', share: 1 },
+        { name: _('Saya'), share: 1 },
         { name: '', share: 1 },
       ];
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Terjadi kesalahan';
+      error = err instanceof Error ? err.message : _('Terjadi kesalahan');
     }
   }
 </script>
 
 <svelte:head>
-  <title>Bagi tagihan</title>
+  <title>{_('Bagi tagihan')}</title>
 </svelte:head>
 
 <main class="page">
   <header class="page-head">
-    <h1>Bagi tagihan</h1>
+    <h1>{_('Bagi tagihan')}</h1>
     <a href="/debts" class="btn btn-secondary">
-      <Icon svg={icons.people} size={18} />Utang piutang
+      <Icon svg={icons.people} size={18} />{_('Utang piutang')}
     </a>
   </header>
 
@@ -100,27 +105,28 @@
 
   <form onsubmit={save} class="card flex flex-col gap-4 p-4 lg:p-5">
     <p class="text-sm text-muted">
-      Saya yang membayar penuh. Bagian teman dicatat sebagai piutang dan tidak mengubah saldo
-      dompet.
+      {_(
+        'Saya yang membayar penuh. Bagian teman dicatat sebagai piutang dan tidak mengubah saldo dompet.',
+      )}
     </p>
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
       <label class="field-label">
-        Total tagihan
+        {_('Total tagihan')}
         <input
           class="field num text-lg font-bold"
           inputmode="decimal"
           autocomplete="off"
-          placeholder="250rb"
+          placeholder={_('250rb')}
           required
           bind:value={totalText}
         />
       </label>
       <label class="field-label">
-        Keterangan
-        <input class="field" maxlength="400" placeholder="Makan malam" bind:value={note} />
+        {_('Keterangan')}
+        <input class="field" maxlength="400" placeholder={_('Makan malam')} bind:value={note} />
       </label>
       <label class="field-label">
-        Dompet
+        {_('Dompet')}
         <select
           class="field px-2"
           value={activeWallet}
@@ -130,9 +136,9 @@
         </select>
       </label>
       <label class="field-label">
-        Kategori
+        {_('Kategori')}
         <select class="field px-2" bind:value={categoryId}>
-          <option value="">Tanpa kategori</option>
+          <option value="">{_('Tanpa kategori')}</option>
           {#each categories.current as c (c.id)}<option value={c.id}>
               {c.icon}
               {c.name}
@@ -143,20 +149,20 @@
 
     <label class="flex min-h-11 items-center gap-2 text-sm">
       <input type="checkbox" class="size-5 accent-[var(--accent-bright)]" bind:checked={weighted} />
-      Porsi tidak sama rata (atur bobot)
+      {_('Porsi tidak sama rata (atur bobot)')}
     </label>
 
-    <ul class="flex flex-col gap-2" aria-label="Peserta">
+    <ul class="flex flex-col gap-2" aria-label={_('Peserta')}>
       {#each people as p, i (i)}
         <li class="flex items-center gap-2">
           {#if i === 0}
-            <span class="field flex items-center bg-surface-2 font-semibold">Saya</span>
+            <span class="field flex items-center bg-surface-2 font-semibold">{_('Saya')}</span>
           {:else}
             <input
               class="field"
               maxlength="60"
-              placeholder="Nama teman"
-              aria-label="Nama teman {i}"
+              placeholder={_('Nama teman')}
+              aria-label={_('Nama teman {0}', i)}
               bind:value={p.name}
             />
           {/if}
@@ -165,7 +171,7 @@
               class="field num w-20 text-center"
               type="number"
               min="0"
-              aria-label="Bobot {p.name || 'saya'}"
+              aria-label={_('Bobot {0}', p.name || 'saya')}
               bind:value={p.share}
             />
           {/if}
@@ -176,7 +182,7 @@
             <button
               type="button"
               class="btn btn-ghost btn-icon hover:text-expense"
-              aria-label="Hapus peserta"
+              aria-label={_('Hapus peserta')}
               disabled={people.length <= 2}
               onclick={() => removePerson(i)}
             >
@@ -189,16 +195,16 @@
       {/each}
     </ul>
     <button type="button" class="btn btn-secondary self-start" onclick={addPerson}>
-      <Icon svg={icons.plus} size={18} />Tambah teman
+      <Icon svg={icons.plus} size={18} />{_('Tambah teman')}
     </button>
 
     <label class="field-label">
-      Catat di dompet sebagai pengeluaran
+      {_('Catat di dompet sebagai pengeluaran')}
       <select class="field px-2" bind:value={record}>
-        <option value="mine">Bagian saya saja (laporan akurat)</option>
-        <option value="all">Seluruh tagihan (sesuai uang yang keluar)</option>
+        <option value="mine">{_('Bagian saya saja (laporan akurat)')}</option>
+        <option value="all">{_('Seluruh tagihan (sesuai uang yang keluar)')}</option>
       </select>
     </label>
-    <button class="btn btn-primary">Simpan</button>
+    <button class="btn btn-primary">{_('Simpan')}</button>
   </form>
 </main>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import {
     categoryBreakdown,
     formatRupiah,
@@ -34,7 +35,7 @@
 
   const catLabel = (id: string | null) => {
     const c = catOf(id);
-    return c ? `${c.icon} ${c.name}` : 'Tanpa kategori';
+    return c ? `${c.icon} ${c.name}` : _('Tanpa kategori');
   };
   const colorOf = (id: string | null) => catOf(id)?.color ?? '#94a3b8';
 
@@ -50,16 +51,16 @@
 </script>
 
 <svelte:head>
-  <title>Ringkasan</title>
+  <title>{_('Ringkasan')}</title>
 </svelte:head>
 
 <main class="page">
   <header class="page-head">
-    <h1>Ringkasan</h1>
+    <h1>{_('Ringkasan')}</h1>
     <div class="flex items-center gap-3">
       <div class="hidden w-72 lg:block"><MonthPicker bind:month startDay={sd} /></div>
       <button class="btn btn-secondary hidden lg:inline-flex" onclick={exportCsv}>
-        <Icon svg={icons.download} size={18} />Ekspor CSV
+        <Icon svg={icons.download} size={18} />{_('Ekspor CSV')}
       </button>
     </div>
   </header>
@@ -67,9 +68,9 @@
 
   <dl
     class="card grid divide-y divide-line lg:grid-cols-3 lg:gap-4 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none"
-    aria-label="Ringkasan bulan"
+    aria-label={_('Ringkasan bulan')}
   >
-    {#each [{ label: 'Masuk', value: summary.income, tone: 'text-income' }, { label: 'Keluar', value: summary.expense, tone: 'text-expense' }, { label: 'Selisih', value: summary.income - summary.expense, tone: '' }] as s (s.label)}
+    {#each [{ label: _('Masuk'), value: summary.income, tone: 'text-income' }, { label: _('Keluar'), value: summary.expense, tone: 'text-expense' }, { label: _('Selisih'), value: summary.income - summary.expense, tone: '' }] as s (s.label)}
       <div
         class="flex min-w-0 items-center justify-between gap-3 px-4 py-3 lg:block lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
       >
@@ -83,7 +84,7 @@
     {/each}
   </dl>
 
-  <div class="seg lg:w-80" role="group" aria-label="Jenis laporan">
+  <div class="seg lg:w-80" role="group" aria-label={_('Jenis laporan')}>
     {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
       <button data-tone={k} aria-pressed={tab === k} onclick={() => (tab = k)}>{label}</button>
     {/each}
@@ -91,16 +92,20 @@
 
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-6">
     <section class="card p-4 lg:p-6" aria-labelledby="cmp-title">
-      <h2 id="cmp-title" class="section-title">Dibanding bulan lalu</h2>
+      <h2 id="cmp-title" class="section-title">{_('Dibanding bulan lalu')}</h2>
       {#if cmp.throughDay === 0}
-        <p class="mt-2 text-sm text-muted">Belum ada data untuk bulan ini.</p>
+        <p class="mt-2 text-sm text-muted">{_('Belum ada data untuk bulan ini.')}</p>
       {:else}
         <p class="mt-1 text-sm text-muted">
           {#if cmp.diff === 0}
-            Sama dengan bulan lalu pada tanggal yang sama.
+            {_('Sama dengan bulan lalu pada tanggal yang sama.')}
           {:else}
             <strong class="num text-fg">{formatRupiah(Math.abs(cmp.diff))}</strong>
-            {cmp.diff > 0 ? 'lebih banyak' : 'lebih sedikit'} dari bulan lalu sampai tanggal {cmp.throughDay}.
+            {_(
+              '{0} dari bulan lalu sampai tanggal {1}.',
+              cmp.diff > 0 ? 'lebih banyak' : 'lebih sedikit',
+              cmp.throughDay,
+            )}
           {/if}
         </p>
         <div class="mt-4">
@@ -108,7 +113,7 @@
             current={cmp.current}
             previous={cmp.previous}
             color={tab === 'expense' ? 'var(--expense)' : 'var(--income)'}
-            label="Grafik kumulatif bulan ini dibanding bulan lalu"
+            label={_('Grafik kumulatif bulan ini dibanding bulan lalu')}
           />
         </div>
         <p class="mt-2 flex gap-4 text-xs text-muted">
@@ -117,33 +122,33 @@
               class="inline-block size-2 rounded-full {tab === 'expense'
                 ? 'bg-expense'
                 : 'bg-income'}"
-            ></i>Bulan ini
+            ></i>{_('Bulan ini')}
           </span>
           <span class="flex items-center gap-1.5">
-            <i class="inline-block size-2 rounded-full bg-line-strong"></i>Bulan lalu
+            <i class="inline-block size-2 rounded-full bg-line-strong"></i>{_('Bulan lalu')}
           </span>
         </p>
       {/if}
     </section>
 
     <section class="card p-4 lg:p-6" aria-labelledby="mix-title">
-      <h2 id="mix-title" class="section-title">Komposisi</h2>
+      <h2 id="mix-title" class="section-title">{_('Komposisi')}</h2>
       {#if rows.length}
         <div class="mt-3">
           <Donut
             slices={rows.map((r) => ({ value: r.total, color: colorOf(r.categoryId) }))}
             center={formatRupiah(total)}
-            label="Komposisi {tab === 'expense' ? 'pengeluaran' : 'pemasukan'} per kategori"
+            label={_('Komposisi {0} per kategori', tab === 'expense' ? 'pengeluaran' : 'pemasukan')}
           />
         </div>
       {:else}
-        <p class="mt-2 text-sm text-muted">Belum ada data bulan ini.</p>
+        <p class="mt-2 text-sm text-muted">{_('Belum ada data bulan ini.')}</p>
       {/if}
     </section>
   </div>
 
   <section class="flex flex-col gap-2" aria-labelledby="cat-title">
-    <h2 id="cat-title" class="section-title">Per kategori</h2>
+    <h2 id="cat-title" class="section-title">{_('Per kategori')}</h2>
     {#if rows.length}
       <ul class="card divide-y divide-line">
         {#each rows as r (r.categoryId ?? 'none')}
@@ -172,11 +177,11 @@
         {/each}
       </ul>
     {:else}
-      <p class="empty">Belum ada data bulan ini.</p>
+      <p class="empty">{_('Belum ada data bulan ini.')}</p>
     {/if}
   </section>
 
   <button class="btn btn-secondary min-h-12 lg:hidden" onclick={exportCsv}>
-    <Icon svg={icons.download} size={18} />Ekspor semua transaksi (CSV)
+    <Icon svg={icons.download} size={18} />{_('Ekspor semua transaksi (CSV)')}
   </button>
 </main>

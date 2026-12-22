@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { detectDelimiter, parseCsv, readXlsx } from '@tl/core';
 
 /** Batas ukuran berkas impor (CSV/Excel) agar HP kelas bawah tidak kehabisan memori. */
@@ -19,7 +20,7 @@ export async function readTableFile(file: File): Promise<string[][]> {
   if (isZip) return readXlsx(bytes, inflateRaw);
   if (/\.xls$/i.test(file.name) || (bytes[0] === 0xd0 && bytes[1] === 0xcf)) {
     throw new Error(
-      'Format Excel lama (.xls) belum didukung. Simpan ulang sebagai .xlsx atau CSV.',
+      _('Format Excel lama (.xls) belum didukung. Simpan ulang sebagai .xlsx atau CSV.'),
     );
   }
   const text = new TextDecoder().decode(bytes);

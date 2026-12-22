@@ -1,12 +1,17 @@
 <script lang="ts">
+  import { t as _, dateLocale } from '@tl/core';
   import { periodRange, shiftMonth } from '@tl/core';
   import Icon from './Icon.svelte';
   import * as icons from '#lib/icons';
 
   let { month = $bindable(), startDay = 1 }: { month: string; startDay?: number } = $props();
 
-  const fmt = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  const short = new Intl.DateTimeFormat('id-ID', {
+  const fmt = new Intl.DateTimeFormat(dateLocale(), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  const short = new Intl.DateTimeFormat(dateLocale(), {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',
@@ -26,7 +31,7 @@
 >
   <button
     class="btn btn-ghost btn-icon"
-    aria-label="Bulan sebelumnya"
+    aria-label={_('Bulan sebelumnya')}
     onclick={() => (month = shiftMonth(month, -1))}
   >
     <Icon svg={icons.left} />
@@ -37,7 +42,7 @@
   </span>
   <button
     class="btn btn-ghost btn-icon"
-    aria-label="Bulan berikutnya"
+    aria-label={_('Bulan berikutnya')}
     onclick={() => (month = shiftMonth(month, 1))}
   >
     <Icon svg={icons.right} />

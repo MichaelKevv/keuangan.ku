@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import './layout.css';
   import { onMount, type Component } from 'svelte';
   import favicon from '#lib/assets/favicon.svg';
@@ -34,10 +35,10 @@
 
   /* HP: empat tab + tombol catat di tengah; menu lain lewat Dompet dan Profil. */
   const TABS: Item[] = [
-    { href: '/', label: 'Beranda', icon: icons.home },
-    { href: '/wallets', label: 'Dompet', icon: icons.wallet },
-    { href: '/reports', label: 'Ringkasan', icon: icons.chart },
-    { href: '/profile', label: 'Profil', icon: icons.user },
+    { href: '/', label: _('Beranda'), icon: icons.home },
+    { href: '/wallets', label: _('Dompet'), icon: icons.wallet },
+    { href: '/reports', label: _('Ringkasan'), icon: icons.chart },
+    { href: '/profile', label: _('Profil'), icon: icons.user },
   ];
 
   /*
@@ -45,13 +46,13 @@
    * seperti pola Material (navigasi bar di halaman utama, toolbar di halaman berikutnya).
    */
   const SUB: Record<string, { title: string; parent: string }> = {
-    '/budget': { title: 'Anggaran', parent: '/wallets' },
-    '/recurring': { title: 'Tagihan & berulang', parent: '/wallets' },
-    '/goals': { title: 'Tujuan tabungan', parent: '/wallets' },
-    '/debts': { title: 'Utang piutang', parent: '/wallets' },
-    '/split': { title: 'Bagi tagihan', parent: '/wallets' },
-    '/categories': { title: 'Kategori', parent: '/profile' },
-    '/import': { title: 'Impor transaksi', parent: '/profile' },
+    '/budget': { title: _('Anggaran'), parent: '/wallets' },
+    '/recurring': { title: _('Tagihan & berulang'), parent: '/wallets' },
+    '/goals': { title: _('Tujuan tabungan'), parent: '/wallets' },
+    '/debts': { title: _('Utang piutang'), parent: '/wallets' },
+    '/split': { title: _('Bagi tagihan'), parent: '/wallets' },
+    '/categories': { title: _('Kategori'), parent: '/profile' },
+    '/import': { title: _('Impor transaksi'), parent: '/profile' },
   };
   const sub = $derived(SUB[page.url.pathname.replace(/\/$/, '')] ?? null);
   // Kembali = riwayat bila datang dari dalam aplikasi (posisi gulir terjaga), selain itu ke induk.
@@ -124,7 +125,7 @@
     href="#isi"
     class="sr-only z-50 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
   >
-    Lewati ke isi
+    {_('Lewati ke isi')}
   </a>
 
   <!-- Web (≥1024px): sidebar ink -->
@@ -136,7 +137,12 @@
       <header
         class="sticky top-0 z-20 flex items-center gap-1 border-b border-line bg-canvas/95 px-1 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden"
       >
-        <a href={sub.parent} class="btn btn-ghost btn-icon" aria-label="Kembali" onclick={back}>
+        <a
+          href={sub.parent}
+          class="btn btn-ghost btn-icon"
+          aria-label={_('Kembali')}
+          onclick={back}
+        >
           <Icon svg={icons.back} size={22} />
         </a>
         <span class="truncate text-lg font-bold" aria-hidden="true">{sub.title}</span>
@@ -147,7 +153,7 @@
 
   <!-- HP (<1024px): tab bawah dengan tombol catat di tengah -->
   <nav
-    aria-label="Navigasi utama"
+    aria-label={_('Navigasi utama')}
     hidden={!!sub}
     class="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
   >
@@ -164,7 +170,7 @@
               >
                 <Icon svg={icons.plus} size={26} />
               </span>
-              Catat
+              {_('Catat')}
             </button>
           </li>
         {/if}

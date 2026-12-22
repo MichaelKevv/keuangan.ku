@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { BASE_CURRENCY, parseMoneyInput } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -37,11 +38,11 @@
     e.preventDefault();
     const amount = parseMoneyInput(amountText, walletCurrency);
     if (amount === null) {
-      error = 'Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt';
+      error = _('Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt');
       return;
     }
     if (!activeWalletId) {
-      error = 'Belum ada dompet.';
+      error = _('Belum ada dompet.');
       return;
     }
     error = '';
@@ -57,20 +58,20 @@
       note = '';
       onsaved?.();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Terjadi kesalahan';
+      error = err instanceof Error ? err.message : _('Terjadi kesalahan');
     }
   }
 </script>
 
 <form onsubmit={submit} class="flex flex-col gap-3">
-  <div class="seg" role="group" aria-label="Jenis transaksi">
+  <div class="seg" role="group" aria-label={_('Jenis transaksi')}>
     <button
       type="button"
       data-tone="expense"
       aria-pressed={kind === 'expense'}
       onclick={() => (kind = 'expense')}
     >
-      Pengeluaran
+      {_('Pengeluaran')}
     </button>
     <button
       type="button"
@@ -78,18 +79,18 @@
       aria-pressed={kind === 'income'}
       onclick={() => (kind = 'income')}
     >
-      Pemasukan
+      {_('Pemasukan')}
     </button>
   </div>
 
   <label class="field-label">
-    Nominal
+    {_('Nominal')}
     <input
       class="field num min-h-13 text-xl font-bold"
       inputmode="decimal"
       autocomplete="off"
       placeholder={walletCurrency === BASE_CURRENCY
-        ? '15rb / 15000 / 1,5jt'
+        ? _('15rb / 15000 / 1,5jt')
         : `${walletCurrency} 12.50`}
       bind:value={amountText}
     />
@@ -97,7 +98,7 @@
 
   <div class="grid grid-cols-2 gap-2">
     <label class="field-label">
-      Kategori
+      {_('Kategori')}
       <select
         class="field px-2"
         value={activeCategoryId}
@@ -109,7 +110,7 @@
       </select>
     </label>
     <label class="field-label">
-      Dompet
+      {_('Dompet')}
       <select
         class="field px-2"
         value={activeWalletId}
@@ -123,11 +124,11 @@
   </div>
 
   <label class="field-label">
-    Catatan (opsional)
+    {_('Catatan (opsional)')}
     <input class="field" maxlength="500" bind:value={note} />
   </label>
 
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
 
-  <button class="btn btn-primary min-h-12 text-base" type="submit">Simpan</button>
+  <button class="btn btn-primary min-h-12 text-base" type="submit">{_('Simpan')}</button>
 </form>

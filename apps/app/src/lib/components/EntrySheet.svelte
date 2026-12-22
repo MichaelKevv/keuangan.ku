@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { onMount } from 'svelte';
   import { entry } from '#lib/entry.svelte';
   import Icon from './Icon.svelte';
@@ -26,16 +27,16 @@
   <div class="flex flex-col gap-3 p-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] lg:p-6">
     <div class="mx-auto h-1 w-10 rounded-full bg-line-strong lg:hidden" aria-hidden="true"></div>
     <header class="flex items-center justify-between gap-2">
-      <h2 id="entry-title" class="text-lg font-bold">Catat</h2>
+      <h2 id="entry-title" class="text-lg font-bold">{_('Catat')}</h2>
       <div class="flex items-center gap-1">
         <button
           class="btn btn-ghost min-h-11 gap-1.5 px-3 text-sm"
           onclick={() => (mode = mode === 'pad' ? 'text' : 'pad')}
         >
           {#if mode === 'pad'}<Icon svg={icons.keyboard} size={18} />{/if}
-          {mode === 'pad' ? 'Ketik' : 'Keypad'}
+          {mode === 'pad' ? _('Ketik') : _('Keypad')}
         </button>
-        <button class="btn btn-ghost btn-icon" aria-label="Tutup" onclick={close}>
+        <button class="btn btn-ghost btn-icon" aria-label={_('Tutup')} onclick={close}>
           <Icon svg={icons.x} />
         </button>
       </div>

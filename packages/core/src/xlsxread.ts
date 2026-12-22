@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /**
  * Pembaca XLSX minimal tanpa dependensi: ZIP (stored/deflate) -> lembar pertama -> tabel teks.
  * Dekompresi DEFLATE diberikan pemanggil (browser: DecompressionStream('deflate-raw'); tes: zlib),
@@ -29,13 +30,13 @@ function readEntries(zip: Uint8Array): Map<string, Entry> {
       break;
     }
   }
-  if (eocd < 0) throw new Error('Bukan berkas Excel (.xlsx) yang valid');
+  if (eocd < 0) throw new Error(t('Bukan berkas Excel (.xlsx) yang valid'));
   const count = u16(zip, eocd + 10);
   let p = u32(zip, eocd + 16);
   const entries = new Map<string, Entry>();
   const dec = new TextDecoder();
   for (let n = 0; n < count; n++) {
-    if (p + 46 > zip.length || u32(zip, p) !== 0x02014b50) throw new Error('Berkas Excel rusak');
+    if (p + 46 > zip.length || u32(zip, p) !== 0x02014b50) throw new Error(t('Berkas Excel rusak'));
     const nameLen = u16(zip, p + 28);
     const extraLen = u16(zip, p + 30);
     const commentLen = u16(zip, p + 32);
@@ -57,16 +58,16 @@ async function readEntry(
   inflate: InflateRaw,
 ): Promise<string | null> {
   if (!e) return null;
-  if (e.size > MAX_ENTRY_BYTES) throw new Error('Berkas Excel terlalu besar');
+  if (e.size > MAX_ENTRY_BYTES) throw new Error(t('Berkas Excel terlalu besar'));
   const h = e.offset;
-  if (h + 30 > zip.length || u32(zip, h) !== 0x04034b50) throw new Error('Berkas Excel rusak');
+  if (h + 30 > zip.length || u32(zip, h) !== 0x04034b50) throw new Error(t('Berkas Excel rusak'));
   const start = h + 30 + u16(zip, h + 26) + u16(zip, h + 28);
   const raw = zip.subarray(start, start + e.compSize);
   let data: Uint8Array;
   if (e.method === 0) data = raw;
   else if (e.method === 8) data = await inflate(raw);
-  else throw new Error('Kompresi Excel tidak didukung');
-  if (data.length > MAX_ENTRY_BYTES) throw new Error('Berkas Excel terlalu besar');
+  else throw new Error(t('Kompresi Excel tidak didukung'));
+  if (data.length > MAX_ENTRY_BYTES) throw new Error(t('Berkas Excel terlalu besar'));
   return new TextDecoder().decode(data);
 }
 
@@ -134,7 +135,7 @@ export async function readXlsx(bytes: Uint8Array, inflate: InflateRaw): Promise<
     entries.get(await firstSheetPath(bytes, entries, inflate)),
     inflate,
   );
-  if (!sheet) throw new Error('Lembar kerja tidak ditemukan di berkas Excel');
+  if (!sheet) throw new Error(t('Lembar kerja tidak ditemukan di berkas Excel'));
   const rows: string[][] = [];
   for (const rm of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
     const row: string[] = [];

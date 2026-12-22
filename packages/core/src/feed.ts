@@ -1,4 +1,5 @@
 import type { Transaction } from '@tl/shared';
+import { t } from './i18n';
 import { isBaseCurrency } from './money';
 import { periodRange } from './period';
 import { WIB_OFFSET_MINUTES } from './time';
@@ -100,7 +101,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', '
 
 /** Label hari ramah: "Hari ini", "Kemarin", atau tanggal ("21 Des"). */
 export function dayLabel(key: string, nowMs: number): string {
-  if (key === dayKey(nowMs)) return 'Hari ini';
-  if (key === dayKey(nowMs - MS_DAY)) return 'Kemarin';
-  return `${Number(key.slice(8, 10))} ${MONTHS[Number(key.slice(5, 7)) - 1]}`;
+  if (key === dayKey(nowMs)) return t('Hari ini');
+  if (key === dayKey(nowMs - MS_DAY)) return t('Kemarin');
+  return `${Number(key.slice(8, 10))} ${t(MONTHS[Number(key.slice(5, 7)) - 1]!)}`;
 }

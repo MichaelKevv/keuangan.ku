@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { goalProgress, uuidv7 } from '@tl/core';
 import { goalDepositSchema, goalSchema, type Goal, type GoalDeposit } from '@tl/shared';
 import { db } from './db';
@@ -23,7 +24,7 @@ export async function updateGoal(
   patch: Partial<Pick<Goal, 'name' | 'icon' | 'targetAmount'>>,
 ): Promise<Goal> {
   const existing = await db.goals.get(id);
-  if (!existing || existing.deletedAt !== null) throw new Error('Tujuan tidak ditemukan');
+  if (!existing || existing.deletedAt !== null) throw new Error(_('Tujuan tidak ditemukan'));
   const next = goalSchema.parse({
     ...existing,
     ...patch,
@@ -42,7 +43,7 @@ export async function addGoalDeposit(
 ): Promise<GoalDeposit> {
   return db.transaction('rw', db.goals, db.goalDeposits, async () => {
     const goal = await db.goals.get(goalId);
-    if (!goal || goal.deletedAt !== null) throw new Error('Tujuan tidak ditemukan');
+    if (!goal || goal.deletedAt !== null) throw new Error(_('Tujuan tidak ditemukan'));
     const deposits = await db.goalDeposits.where('goalId').equals(goalId).toArray();
     const { saved } = goalProgress(goal, deposits);
     if (Number.isSafeInteger(amount) && saved + amount < 0) {

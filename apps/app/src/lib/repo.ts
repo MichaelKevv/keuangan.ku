@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { uuidv7 } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
@@ -23,17 +24,17 @@ export interface TransactionDraft {
 /** Validasi referensi (dompet/kategori) sebelum menyimpan; mengembalikan dompet asal. */
 async function validateDraft(draft: TransactionDraft): Promise<Wallet> {
   const wallet = await db.wallets.get(draft.walletId);
-  if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  if (!wallet || wallet.deletedAt !== null) throw new Error(_('Dompet tidak ditemukan'));
   if (draft.kind === 'transfer') {
     const to = draft.toWalletId ? await db.wallets.get(draft.toWalletId) : undefined;
-    if (!to || to.deletedAt !== null) throw new Error('Dompet tujuan tidak ditemukan');
+    if (!to || to.deletedAt !== null) throw new Error(_('Dompet tujuan tidak ditemukan'));
     // Transfer lintas mata uang belum didukung (butuh kurs); tolak daripada salah hitung saldo.
     if (to.currency !== wallet.currency)
-      throw new Error('Transfer lintas mata uang belum didukung');
+      throw new Error(_('Transfer lintas mata uang belum didukung'));
   } else if (draft.categoryId) {
     const cat = await db.categories.get(draft.categoryId);
-    if (!cat || cat.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
-    if (cat.kind !== draft.kind) throw new Error('Jenis kategori tidak sesuai dengan transaksi');
+    if (!cat || cat.deletedAt !== null) throw new Error(_('Kategori tidak ditemukan'));
+    if (cat.kind !== draft.kind) throw new Error(_('Jenis kategori tidak sesuai dengan transaksi'));
   }
   return wallet;
 }
@@ -61,7 +62,7 @@ export async function addTransaction(draft: TransactionDraft): Promise<Transacti
 /** Ubah transaksi yang ada (semua field kecuali id). Divalidasi ulang seperti transaksi baru. */
 export async function updateTransaction(id: string, draft: TransactionDraft): Promise<Transaction> {
   const existing = await db.transactions.get(id);
-  if (!existing || existing.deletedAt !== null) throw new Error('Transaksi tidak ditemukan');
+  if (!existing || existing.deletedAt !== null) throw new Error(_('Transaksi tidak ditemukan'));
   const wallet = await validateDraft(draft);
   const tx = transactionSchema.parse({
     ...existing,

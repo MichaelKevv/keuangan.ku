@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { splitByShares } from '@tl/core';
 import { addDebt } from './debts';
 import { addTransaction } from './repo';
@@ -27,13 +28,13 @@ export interface SplitSaved {
 export async function saveSplit(input: SplitInput): Promise<SplitSaved> {
   if (input.people.length < 2) throw new Error('Tambahkan minimal satu teman');
   const names = input.people.slice(1).map((p) => p.name.trim());
-  if (names.some((n) => n === '')) throw new Error('Nama teman tidak boleh kosong');
+  if (names.some((n) => n === '')) throw new Error(_('Nama teman tidak boleh kosong'));
   const parts = splitByShares(
     input.total,
     input.people.map((p) => p.share),
   );
   const mine = parts[0]!;
-  const noteBase = input.note.trim() || 'Bagi tagihan';
+  const noteBase = input.note.trim() || _('Bagi tagihan');
 
   return db.transaction(
     'rw',

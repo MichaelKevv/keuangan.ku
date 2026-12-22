@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { BRAND } from '@tl/shared/brand';
   import { page } from '$app/state';
   import { entry } from '#lib/entry.svelte';
@@ -12,27 +13,27 @@
   type Item = { href: string; label: string; icon: string };
   const GROUPS: { label: string; items: Item[] }[] = [
     {
-      label: 'Ikhtisar',
+      label: _('Ikhtisar'),
       items: [
-        { href: '/', label: 'Beranda', icon: icons.home },
-        { href: '/reports', label: 'Ringkasan', icon: icons.chart },
-        { href: '/budget', label: 'Anggaran', icon: icons.target },
+        { href: '/', label: _('Beranda'), icon: icons.home },
+        { href: '/reports', label: _('Ringkasan'), icon: icons.chart },
+        { href: '/budget', label: _('Anggaran'), icon: icons.target },
       ],
     },
     {
-      label: 'Uang',
+      label: _('Uang'),
       items: [
-        { href: '/wallets', label: 'Dompet', icon: icons.wallet },
-        { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat },
-        { href: '/goals', label: 'Tujuan tabungan', icon: icons.piggy },
-        { href: '/debts', label: 'Utang piutang', icon: icons.people },
+        { href: '/wallets', label: _('Dompet'), icon: icons.wallet },
+        { href: '/recurring', label: _('Tagihan & berulang'), icon: icons.repeat },
+        { href: '/goals', label: _('Tujuan tabungan'), icon: icons.piggy },
+        { href: '/debts', label: _('Utang piutang'), icon: icons.people },
       ],
     },
     {
-      label: 'Pengaturan',
+      label: _('Pengaturan'),
       items: [
-        { href: '/categories', label: 'Kategori', icon: icons.tag },
-        { href: '/profile', label: 'Profil', icon: icons.user },
+        { href: '/categories', label: _('Kategori'), icon: icons.tag },
+        { href: '/profile', label: _('Profil'), icon: icons.user },
       ],
     },
   ];
@@ -46,7 +47,7 @@
 >
   <div class="px-6 pt-7 pb-5">
     <a href="/" class="text-xl font-extrabold tracking-tight">{BRAND.name}</a>
-    <p class="mt-0.5 text-xs text-white/60">oleh {BRAND.owner}</p>
+    <p class="mt-0.5 text-xs text-white/60">{_('oleh {0}', BRAND.owner)}</p>
   </div>
   <div class="px-4">
     <button
@@ -54,14 +55,17 @@
       onclick={() => entry.show()}
     >
       <span class="flex items-center gap-2">
-        <Icon svg={icons.plus} size={18} />Catat transaksi
+        <Icon svg={icons.plus} size={18} />{_('Catat transaksi')}
       </span>
-      <kbd class="rounded border border-ink/25 px-1.5 text-xs font-semibold" title="Pintasan: N">
-        N
+      <kbd
+        class="rounded border border-ink/25 px-1.5 text-xs font-semibold"
+        title={_('Pintasan: N')}
+      >
+        {_('N')}
       </kbd>
     </button>
   </div>
-  <nav aria-label="Navigasi utama" class="mt-4 flex-1 overflow-y-auto px-3 pb-4">
+  <nav aria-label={_('Navigasi utama')} class="mt-4 flex-1 overflow-y-auto px-3 pb-4">
     {#each GROUPS as g (g.label)}
       <p class="px-3 pt-4 pb-1.5 text-xs font-medium text-white/50">{g.label}</p>
       <ul class="flex flex-col gap-0.5">
@@ -89,6 +93,6 @@
     {/each}
   </nav>
   <p class="border-t border-white/10 px-6 py-4 text-xs text-white/55">
-    Data tersimpan di perangkat ini, tetap jalan tanpa internet.
+    {_('Data tersimpan di perangkat ini, tetap jalan tanpa internet.')}
   </p>
 </aside>

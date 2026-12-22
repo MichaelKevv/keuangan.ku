@@ -1,3 +1,4 @@
+import { t } from './i18n';
 /**
  * Batas paket gratis (keputusan pemilik 22 Des 2026). Premium membuka semua batas. Data yang sudah ada
  * tidak pernah dikunci: batas hanya menolak MENAMBAH item baru di atas jumlah ini.
@@ -32,7 +33,11 @@ export function withinLimit(kind: LimitKind, count: number, premium: boolean): b
 
 /** Pesan penolakan yang menjelaskan batas dan jalan keluarnya. */
 export function limitMessage(kind: LimitKind): string {
-  return `Paket gratis maksimal ${FREE_LIMITS[kind]} ${NOUN[kind]}. Buka Premium di Profil untuk tanpa batas.`;
+  return t(
+    'Paket gratis maksimal {0} {1}. Buka Premium di Profil untuk tanpa batas.',
+    FREE_LIMITS[kind],
+    t(NOUN[kind]),
+  );
 }
 
 /** Sisa kuota (null = tanpa batas karena premium). */

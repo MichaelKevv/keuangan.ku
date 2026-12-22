@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 /**
  * Jembatan ke fitur khusus aplikasi Android (Capacitor). Semua modul native di-import dinamis
  * supaya web/PWA tidak memuatnya (anggaran JS awal).
@@ -87,10 +88,10 @@ export async function handleLoginUrl(url: string): Promise<NativeLoginResult> {
   if ('error' in parsed) {
     return parsed.error === 'access_denied'
       ? { status: 'cancelled' }
-      : { status: 'failed', message: 'Login gagal. Silakan coba lagi.' };
+      : { status: 'failed', message: _('Login gagal. Silakan coba lagi.') };
   }
   if (!verifier) {
-    return { status: 'failed', message: 'Sesi login kedaluwarsa. Tekan Masuk lagi.' };
+    return { status: 'failed', message: _('Sesi login kedaluwarsa. Tekan Masuk lagi.') };
   }
   try {
     return { status: 'ok', session: await exchangeCode(parsed.code, { verifier }) };

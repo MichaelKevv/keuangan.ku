@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _, dateLocale } from '@tl/core';
   import { onMount, type Component } from 'svelte';
   import { BRAND } from '@tl/shared/brand';
   import type { Transaction } from '@tl/shared';
@@ -16,7 +17,6 @@
     type FeedFilter,
   } from '@tl/core';
   import { db } from '#lib/db';
-  import { ensureSeed } from '#lib/repo';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -53,13 +53,13 @@
   let editingId = $state<string | null>(null);
 
   const FILTERS: { value: FeedFilter; label: string }[] = [
-    { value: 'all', label: 'Semua' },
-    { value: 'expense', label: 'Keluar' },
-    { value: 'income', label: 'Masuk' },
-    { value: 'transfer', label: 'Transfer' },
+    { value: 'all', label: _('Semua') },
+    { value: 'expense', label: _('Keluar') },
+    { value: 'income', label: _('Masuk') },
+    { value: 'transfer', label: _('Transfer') },
   ];
 
-  const todayText = new Intl.DateTimeFormat('id-ID', {
+  const todayText = new Intl.DateTimeFormat(dateLocale(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
@@ -116,7 +116,9 @@
       void import('#lib/components/EntryForm.svelte').then((m) => (EntryForm = m.default));
     }
     // Seed dulu, lalu buat transaksi otomatis (gaji/cicilan) yang sudah jatuh tempo.
-    void ensureSeed()
+    // repo dimuat lazy: skema Zod-nya (±24 KB) tidak ikut JS awal Beranda.
+    void import('#lib/repo')
+      .then((m) => m.ensureSeed())
       .then(() => import('#lib/recurring'))
       .then((m) => m.runDueRecurring());
     // Status premium untuk batas paket gratis (lazy: tidak menambah JS awal).
@@ -134,7 +136,7 @@
   const title = (t: Transaction) =>
     t.kind === 'transfer'
       ? `${walletName.get(t.walletId) ?? '?'} → ${walletName.get(t.toWalletId ?? '') ?? '?'}`
-      : (catOf(t.categoryId)?.name ?? 'Tanpa kategori');
+      : (catOf(t.categoryId)?.name ?? _('Tanpa kategori'));
   const sign = (t: Transaction) => (t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '');
   const toneOf = (t: Transaction) =>
     t.kind === 'income' ? 'text-income' : t.kind === 'expense' ? 'text-fg' : 'text-muted';
@@ -149,7 +151,7 @@
   <div class="home">
     <header class="a-head page-head">
       <div>
-        <h1>Beranda</h1>
+        <h1>{_('Beranda')}</h1>
         <p class="text-sm text-muted first-letter:uppercase">{todayText}</p>
       </div>
       <div class="hidden w-72 lg:block">
@@ -159,39 +161,42 @@
 
     <!-- Hari ini: satu angka yang menjawab "boleh belanja berapa?" -->
     <section class="a-hero hero flex flex-col gap-1 p-5 lg:p-6" aria-labelledby="safe-title">
-      <h2 id="safe-title" class="text-sm font-medium text-white/75">Aman dibelanjakan hari ini</h2>
+      <h2 id="safe-title" class="text-sm font-medium text-white/75">
+        {_('Aman dibelanjakan hari ini')}
+      </h2>
       {#if safe && !safe.over}
         <p class="num text-[2.5rem] leading-tight font-extrabold tracking-tight">
           {formatRupiah(safe.perDay)}
         </p>
         <p class="text-sm text-white/75">
-          Sisa anggaran <span class="num font-semibold text-white">
+          {_('Sisa anggaran')}
+          <span class="num font-semibold text-white">
             {formatRupiah(safe.remaining)}
           </span>
-          untuk {safe.daysLeft} hari
+          {_('untuk {0} hari', safe.daysLeft)}
         </p>
       {:else if safe}
         <p class="num text-[2.5rem] leading-tight font-extrabold tracking-tight text-[#fda4af]">
-          Rp 0
+          {_('Rp 0')}
         </p>
         <p class="text-sm text-white/80">
-          Anggaran bulan ini terlampaui
+          {_('Anggaran bulan ini terlampaui')}
           <span class="num font-semibold text-white">{formatRupiah(-safe.remaining)}</span>.
         </p>
       {:else}
-        <p class="text-lg font-bold">Belum ada anggaran bulan ini</p>
+        <p class="text-lg font-bold">{_('Belum ada anggaran bulan ini')}</p>
         <p class="text-sm text-white/75">
-          Atur batas pengeluaran, nanti batas aman per hari muncul di sini.
+          {_('Atur batas pengeluaran, nanti batas aman per hari muncul di sini.')}
         </p>
         <a href="/budget" class="btn mt-3 self-start bg-white text-ink hover:bg-white/90">
-          Atur anggaran
+          {_('Atur anggaran')}
         </a>
       {/if}
       {#if monthBudget}
         <div
           class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/15"
           role="progressbar"
-          aria-label="Anggaran terpakai"
+          aria-label={_('Anggaran terpakai')}
           aria-valuemin="0"
           aria-valuemax="100"
           aria-valuenow={Math.round(budgetPct)}
@@ -203,14 +208,14 @@
         </div>
       {/if}
       <div class="mt-3 flex items-center justify-between border-t border-white/15 pt-3 text-sm">
-        <span class="text-white/75">Keluar hari ini</span>
+        <span class="text-white/75">{_('Keluar hari ini')}</span>
         <span class="num font-semibold">{formatRupiah(todaySpend)}</span>
       </div>
     </section>
 
     <!-- Catat: di HP hanya kolom cepat (formulir rinci lewat tombol Catat), di web formulir lengkap. -->
-    <section class="a-side card flex flex-col gap-4 p-4 lg:p-5" aria-label="Catat transaksi">
-      <h2 class="hidden text-base font-bold lg:block">Catat transaksi</h2>
+    <section class="a-side card flex flex-col gap-4 p-4 lg:p-5" aria-label={_('Catat transaksi')}>
+      <h2 class="hidden text-base font-bold lg:block">{_('Catat transaksi')}</h2>
       <!-- Dimuat lazy (parser + kamus kata kunci) agar JS awal Beranda tetap di bawah 100 KB. -->
       <div class="min-h-[6.5rem]">
         {#await import('#lib/components/QuickEntry.svelte') then m}<m.default />{/await}
@@ -221,7 +226,7 @@
     </section>
 
     <!-- Bulan yang dipilih -->
-    <section class="a-stats flex flex-col gap-3" aria-label="Ringkasan bulan">
+    <section class="a-stats flex flex-col gap-3" aria-label={_('Ringkasan bulan')}>
       <div class="lg:hidden">
         <MonthPicker bind:month startDay={sd} />
       </div>
@@ -246,9 +251,11 @@
 
     <section class="a-list flex flex-col gap-3" aria-labelledby="tx-title">
       <div class="flex flex-wrap items-center gap-3">
-        <h2 id="tx-title" class="sr-only text-lg font-bold lg:not-sr-only lg:mr-auto">Transaksi</h2>
+        <h2 id="tx-title" class="sr-only text-lg font-bold lg:not-sr-only lg:mr-auto">
+          {_('Transaksi')}
+        </h2>
         <label class="relative order-2 min-w-0 flex-1 lg:order-none lg:w-48 lg:flex-none">
-          <span class="sr-only">Cari transaksi</span>
+          <span class="sr-only">{_('Cari transaksi')}</span>
           <Icon
             svg={icons.search}
             size={18}
@@ -257,14 +264,14 @@
           <input
             class="field pl-9"
             type="search"
-            placeholder="Cari catatan, kategori…"
+            placeholder={_('Cari catatan, kategori…')}
             bind:value={query}
           />
         </label>
         <div
           class="seg order-1 w-full lg:order-none lg:w-[18rem]"
           role="group"
-          aria-label="Filter jenis transaksi"
+          aria-label={_('Filter jenis transaksi')}
         >
           {#each FILTERS as f (f.value)}
             <button aria-pressed={filter === f.value} onclick={() => (filter = f.value)}>
@@ -272,12 +279,16 @@
             </button>
           {/each}
         </div>
-        <div class="seg order-3 w-auto shrink-0 lg:order-none" role="group" aria-label="Tampilan">
+        <div
+          class="seg order-3 w-auto shrink-0 lg:order-none"
+          role="group"
+          aria-label={_('Tampilan')}
+        >
           <button
             class="px-3"
             aria-pressed={view === 'list'}
-            aria-label="Daftar"
-            title="Daftar"
+            aria-label={_('Daftar')}
+            title={_('Daftar')}
             onclick={() => showView('list')}
           >
             <Icon svg={icons.list} size={18} />
@@ -285,8 +296,8 @@
           <button
             class="px-3"
             aria-pressed={view === 'calendar'}
-            aria-label="Kalender"
-            title="Kalender"
+            aria-label={_('Kalender')}
+            title={_('Kalender')}
             onclick={() => showView('calendar')}
           >
             <Icon svg={icons.calendar} size={18} />
@@ -298,7 +309,7 @@
         <MonthCalendar txs={txs.current} {month} startDay={sd} bind:selected={selectedDay} />
         {#if selectedDay}
           <p class="-mb-1 text-xs text-muted">
-            Menampilkan satu hari. Ketuk tanggalnya lagi untuk semua.
+            {_('Menampilkan satu hari. Ketuk tanggalnya lagi untuk semua.')}
           </p>
         {/if}
       {/if}
@@ -307,8 +318,10 @@
         class="hidden grid-cols-[2.5rem_minmax(0,1fr)_7rem_8rem] xl:grid-cols-[2.5rem_minmax(0,1fr)_11rem_10rem] gap-3 px-4 text-xs font-medium text-muted lg:grid"
         aria-hidden="true"
       >
-        <span></span><span>Kategori & catatan</span><span>Dompet</span><span class="text-right">
-          Nominal
+        <span></span><span>{_('Kategori & catatan')}</span><span>{_('Dompet')}</span><span
+          class="text-right"
+        >
+          {_('Nominal')}
         </span>
       </div>
 
@@ -355,9 +368,9 @@
                         />{:else}{catOf(t.categoryId)?.icon ?? '•'}{/if}
                     </span>
                     <span class="min-w-0">
-                      <span class="sr-only">Ubah transaksi:</span>
+                      <span class="sr-only">{_('Ubah transaksi:')}</span>
                       <span class="block truncate text-sm font-semibold">
-                        {t.kind === 'transfer' ? 'Transfer · ' : ''}{title(t)}
+                        {t.kind === 'transfer' ? _('Transfer · ') : ''}{title(t)}
                       </span>
                       <span class="block truncate text-xs text-muted lg:hidden">
                         {walletName.get(t.walletId) ?? ''}{t.note ? ` · ${t.note}` : ''}
@@ -381,12 +394,12 @@
       {:else}
         <p class="empty">
           {query.trim()
-            ? 'Tidak ada transaksi yang cocok dengan pencarian.'
+            ? _('Tidak ada transaksi yang cocok dengan pencarian.')
             : selectedDay
-              ? 'Tidak ada transaksi di tanggal ini.'
+              ? _('Tidak ada transaksi di tanggal ini.')
               : filter === 'all'
-                ? 'Belum ada transaksi di bulan ini. Ketuk Catat untuk mulai.'
-                : 'Tidak ada transaksi untuk filter ini.'}
+                ? _('Belum ada transaksi di bulan ini. Ketuk Catat untuk mulai.')
+                : _('Tidak ada transaksi untuk filter ini.')}
         </p>
       {/each}
     </section>

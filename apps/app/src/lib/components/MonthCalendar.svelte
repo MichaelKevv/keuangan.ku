@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _, dateLocale } from '@tl/core';
   import type { Transaction } from '@tl/shared';
   import { calendarMonth, compactRupiah, dayKey } from '@tl/core';
 
@@ -18,19 +19,24 @@
     selected?: string | null;
   } = $props();
 
-  const WEEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  // Senin..Minggu (2024-01-01 = Senin), nama hari mengikuti bahasa.
+  const WEEK = Array.from({ length: 7 }, (_x, i) =>
+    new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', timeZone: 'UTC' }).format(
+      new Date(Date.UTC(2024, 0, 1 + i)),
+    ),
+  );
   const today = dayKey(Date.now());
   const cal = $derived(calendarMonth(txs, month, startDay));
   const max = $derived(Math.max(1, ...cal.days.map((d) => d.expense)));
-  const full = new Intl.DateTimeFormat('id-ID', {
+  const full = new Intl.DateTimeFormat(dateLocale(), {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
     timeZone: 'UTC',
   });
   const labelOf = (key: string, expense: number, income: number) =>
-    `${full.format(new Date(`${key}T00:00:00Z`))}. Keluar ${compactRupiah(expense)}` +
-    (income ? `, masuk ${compactRupiah(income)}` : '');
+    _('{0}. Keluar {1}', full.format(new Date(`${key}T00:00:00Z`)), compactRupiah(expense)) +
+    (income ? _(', masuk {0}', compactRupiah(income)) : '');
 </script>
 
 <div class="card p-2 lg:p-4">

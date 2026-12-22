@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { Debt, DebtPayment, Goal, GoalDeposit } from '@tl/shared';
 
 /** Logika murni utang-piutang dan tujuan tabungan. Sisa/terkumpul DIHITUNG dari baris-barisnya. */
@@ -168,7 +169,7 @@ export function allocatePayment(
       left -= part;
     }
   }
-  if (left > 0) throw new RangeError('Pembayaran melebihi sisa yang harus dibayar');
+  if (left > 0) throw new RangeError(t('Pembayaran melebihi sisa yang harus dibayar'));
   return out;
 }
 

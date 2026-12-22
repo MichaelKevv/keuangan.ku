@@ -1,15 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Catat lewat kolom "Catat cepat" yang terlihat (di HP lewat tombol Catat, di web inline). */
+/** Catat lewat kolom "Catat cepat" inline di Beranda (HP dan web; dimuat lazy, jadi ditunggu). */
 async function quickAdd(page: Page, text: string) {
-  let input = page.getByLabel('Catat cepat').first();
-  if (!(await input.isVisible().catch(() => false))) {
-    await page.getByRole('button', { name: 'Catat', exact: true }).first().click();
-    input = page.getByLabel('Catat cepat').first();
-  }
+  const input = page.getByLabel('Catat cepat').first();
+  await expect(input).toBeVisible();
   await input.fill(text);
   await input.press('Enter');
-  // Tersimpan = kolom dikosongkan (web) atau lembar Catat tertutup (HP). Teks nominal juga muncul
+  // Tersimpan = kolom dikosongkan. Teks nominal juga muncul
   // di pratinjau sebelum disimpan, jadi memeriksa "Rp …" saja tidak cukup.
   await expect
     .poll(async () => ((await input.isVisible()) ? await input.inputValue() : ''))
@@ -37,11 +34,13 @@ test('offline: aplikasi tetap terbuka dan bisa mencatat tanpa internet', async (
   page,
   context,
 }) => {
+  // Service worker mengunduh seluruh cache dulu; di mesin sibuk bisa lebih dari 20 dtk.
+  test.setTimeout(90_000);
   // Muat ulang sampai halaman dikendalikan service worker (cache sudah terisi).
   await expect(async () => {
     await page.reload();
     expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 45_000 });
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('#isi')).toBeVisible();
@@ -66,9 +65,25 @@ test('halaman utama fitur dapat dibuka tanpa error konsol', async ({ page }) => 
     '/import',
   ]) {
     await page.goto(path);
-    await expect(page.locator('h1').first()).toBeVisible();
+    // Di HP, halaman turunan menampilkan judul di app bar; h1 tetap ada untuk pembaca layar.
+    await expect(page.locator('h1').first()).toBeAttached();
+    await expect(page.locator('main').first()).toBeVisible();
   }
   expect(errors).toEqual([]);
+});
+
+test('bahasa Inggris: dipilih di Profil, berlaku setelah muat ulang dan bisa dikembalikan', async ({
+  page,
+}) => {
+  await page.goto('/profile');
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.goto('/wallets');
+  await expect(page.getByRole('heading', { name: 'Wallets', exact: true })).toBeVisible();
+  await page.goto('/profile');
+  await page.getByRole('radio', { name: 'Indonesia' }).click();
+  await expect(page.getByRole('heading', { name: 'Profil', exact: true })).toBeVisible();
 });
 
 test('ekspor CSV menghasilkan berkas dengan transaksi', async ({ page }) => {

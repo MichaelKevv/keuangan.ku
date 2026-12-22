@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { uuidv7 } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
@@ -42,14 +43,14 @@ export async function updateWallet(
   patch: Partial<WalletInput & Pick<Wallet, 'archived'>>,
 ): Promise<void> {
   const cur = await db.wallets.get(id);
-  if (!cur || cur.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  if (!cur || cur.deletedAt !== null) throw new Error(_('Dompet tidak ditemukan'));
   // Mata uang tidak bisa diganti: nominal transaksi lama tersimpan dalam satuan mata uang itu.
   if (patch.currency !== undefined && patch.currency !== cur.currency) {
-    throw new InUseError('Mata uang dompet tidak bisa diubah');
+    throw new InUseError(_('Mata uang dompet tidak bisa diubah'));
   }
   // Mengarsipkan dompet aktif terakhir membuat aplikasi tak bisa mencatat apa pun.
   if (patch.archived === true && !cur.archived && (await activeWalletCount()) <= 1) {
-    throw new InUseError('Harus ada minimal satu dompet aktif');
+    throw new InUseError(_('Harus ada minimal satu dompet aktif'));
   }
   // Mengaktifkan lagi dompet arsip = menambah dompet aktif.
   if (patch.archived === false && cur.archived) {
@@ -65,9 +66,9 @@ export async function deleteWallet(id: string): Promise<void> {
   const used = await db.transactions
     .filter((t) => t.deletedAt === null && (t.walletId === id || t.toWalletId === id))
     .count();
-  if (used > 0) throw new InUseError('Dompet ini punya transaksi. Arsipkan saja.');
+  if (used > 0) throw new InUseError(_('Dompet ini punya transaksi. Arsipkan saja.'));
   if (!cur.archived && (await activeWalletCount()) <= 1) {
-    throw new InUseError('Harus ada minimal satu dompet aktif');
+    throw new InUseError(_('Harus ada minimal satu dompet aktif'));
   }
   const now = Date.now();
   await db.wallets.update(id, { deletedAt: now, updatedAt: now });
@@ -92,7 +93,7 @@ export async function updateCategory(
   patch: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'archived'>>,
 ): Promise<void> {
   const cur = await db.categories.get(id);
-  if (!cur || cur.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
+  if (!cur || cur.deletedAt !== null) throw new Error(_('Kategori tidak ditemukan'));
   await db.categories.put(categorySchema.parse({ ...cur, ...patch, updatedAt: Date.now() }));
 }
 
@@ -101,7 +102,7 @@ export async function deleteCategory(id: string): Promise<void> {
   const used = await db.transactions
     .filter((t) => t.deletedAt === null && t.categoryId === id)
     .count();
-  if (used > 0) throw new InUseError('Kategori ini dipakai transaksi. Arsipkan saja.');
+  if (used > 0) throw new InUseError(_('Kategori ini dipakai transaksi. Arsipkan saja.'));
   const now = Date.now();
   await db.transaction('rw', db.categories, db.budgets, async () => {
     await db.categories.update(id, { deletedAt: now, updatedAt: now });

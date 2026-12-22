@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import {
   buildXlsx,
   categoryBreakdown,
@@ -21,7 +22,7 @@ export function exportXlsx({ txs, wallets, categories }: Data, now = Date.now())
   const rows = transactionRows(txs, wallets, categories);
   downloadBytes(
     `transaksi-${dayKey(now)}.xlsx`,
-    buildXlsx([{ name: 'Transaksi', rows }]),
+    buildXlsx([{ name: _('Transaksi'), rows }]),
     XLSX_TYPE,
   );
   return rows.length - 1;
@@ -42,27 +43,27 @@ export function periodReportHtml(
   const wName = new Map(wallets.map((w) => [w.id, w.name]));
   const cName = new Map(categories.map((c) => [c.id, c.name]));
   const catRows = categoryBreakdown(txs, month, 'expense', startDay).map((c) => [
-    c.categoryId ? (cName.get(c.categoryId) ?? '?') : 'Tanpa kategori',
+    c.categoryId ? (cName.get(c.categoryId) ?? '?') : _('Tanpa kategori'),
     formatRupiah(c.total),
     `${Math.round(c.share * 100)}%`,
   ]);
-  const label = { income: 'Masuk', expense: 'Keluar', transfer: 'Transfer' } as const;
+  const label = { income: _('Masuk'), expense: _('Keluar'), transfer: _('Transfer') } as const;
   return htmlReport(`Laporan keuangan ${month}`, `${dayKey(start)} s.d. ${dayKey(end - 1)}`, [
     {
       heading: 'Ringkasan',
-      header: ['Pemasukan', 'Pengeluaran', 'Selisih'],
+      header: [_('Pemasukan'), _('Pengeluaran'), 'Selisih'],
       rows: [[formatRupiah(s.income), formatRupiah(s.expense), formatRupiah(s.net)]],
       numeric: [0, 1, 2],
     },
     {
-      heading: 'Pengeluaran per kategori',
-      header: ['Kategori', 'Total', 'Porsi'],
+      heading: _('Pengeluaran per kategori'),
+      header: [_('Kategori'), 'Total', _('Porsi')],
       rows: catRows,
       numeric: [1, 2],
     },
     {
-      heading: 'Transaksi',
-      header: ['Tanggal', 'Jenis', 'Dompet', 'Catatan', 'Nominal'],
+      heading: _('Transaksi'),
+      header: [_('Tanggal'), _('Jenis'), _('Dompet'), _('Catatan'), _('Nominal')],
       rows: inPeriod.map((t) => [
         dayKey(t.occurredAt),
         label[t.kind],

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import {
     dayKey,
     debtTotals,
@@ -26,7 +27,7 @@
   const knownNames = $derived([...new Set(people.map((g) => g.person))]);
 
   let error = $state('');
-  const fail = (e: unknown) => (error = e instanceof Error ? e.message : 'Terjadi kesalahan');
+  const fail = (e: unknown) => (error = e instanceof Error ? e.message : _('Terjadi kesalahan'));
 
   let formOpen = $state(false);
   let person = $state('');
@@ -38,7 +39,7 @@
     e.preventDefault();
     const amount = parseAmount(amountText);
     if (amount === null) {
-      error = 'Nominal tidak valid. Contoh: 150000, 150rb, 1,5jt';
+      error = _('Nominal tidak valid. Contoh: 150000, 150rb, 1,5jt');
       return;
     }
     try {
@@ -66,7 +67,7 @@
     e.preventDefault();
     const amount = parseAmount(payText);
     if (amount === null) {
-      error = 'Nominal pembayaran tidak valid.';
+      error = _('Nominal pembayaran tidak valid.');
       return;
     }
     try {
@@ -84,7 +85,7 @@
       if (ev.type === 'payment') {
         for (const id of ev.ids) await deleteDebtPayment(id);
       } else {
-        if (!confirm('Hapus pinjaman ini beserta pembayaran yang tercatat untuknya?')) return;
+        if (!confirm(_('Hapus pinjaman ini beserta pembayaran yang tercatat untuknya?'))) return;
         await deleteDebt(ev.debtId);
       }
     } catch (err) {
@@ -92,7 +93,7 @@
     }
   }
   async function removePerson(g: PersonLedger) {
-    if (!confirm(`Hapus semua catatan "${g.person}" beserta riwayatnya?`)) return;
+    if (!confirm(_('Hapus semua catatan "{0}" beserta riwayatnya?', g.person))) return;
     try {
       for (const d of g.debts) await deleteDebt(d.id);
     } catch (err) {
@@ -103,7 +104,7 @@
 </script>
 
 <svelte:head>
-  <title>Utang piutang</title>
+  <title>{_('Utang piutang')}</title>
 </svelte:head>
 
 {#snippet card(g: PersonLedger)}
@@ -112,15 +113,18 @@
       <div class="min-w-0">
         <p class="truncate font-semibold">{g.person}</p>
         <p class="text-xs text-muted">
-          {g.direction === 'lend' ? 'Piutang' : 'Utang'} · {g.debts.length} pinjaman · terakhir {dateOf(
-            g.lastAt,
+          {_(
+            '{0} · {1} pinjaman · terakhir {2}',
+            g.direction === 'lend' ? _('Piutang') : _('Utang'),
+            g.debts.length,
+            dateOf(g.lastAt),
           )}
         </p>
       </div>
       <div class="shrink-0 text-right whitespace-nowrap">
         {#if g.settled}
           <span class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income">
-            Lunas
+            {_('Lunas')}
           </span>
         {:else}
           <p
@@ -130,14 +134,14 @@
           >
             {formatRupiah(g.remaining)}
           </p>
-          <p class="num text-xs text-muted">dari {formatRupiah(g.total)}</p>
+          <p class="num text-xs text-muted">{_('dari {0}', formatRupiah(g.total))}</p>
         {/if}
       </div>
     </div>
 
     <details class="rounded-lg bg-surface-2 px-3 text-sm">
       <summary class="flex min-h-11 cursor-pointer items-center font-semibold">
-        Riwayat ({g.events.length})
+        {_('Riwayat ({0})', g.events.length)}
       </summary>
       <ul class="divide-y divide-line">
         {#each g.events as ev (ev.type + ev.id)}
@@ -146,11 +150,11 @@
               <span class="block">
                 {ev.type === 'loan'
                   ? g.direction === 'lend'
-                    ? 'Dipinjamkan'
-                    : 'Dipinjam'
+                    ? _('Dipinjamkan')
+                    : _('Dipinjam')
                   : g.direction === 'lend'
-                    ? 'Dibayar kembali'
-                    : 'Saya bayar'}
+                    ? _('Dibayar kembali')
+                    : _('Saya bayar')}
                 <span class="text-xs text-muted">· {dateOf(ev.at)}</span>
               </span>
               {#if ev.note}<span class="block truncate text-xs text-muted">{ev.note}</span>{/if}
@@ -164,8 +168,12 @@
             </span>
             <button
               class="btn btn-ghost btn-icon -mr-3 hover:text-expense"
-              aria-label="Hapus {ev.type === 'loan' ? 'pinjaman' : 'pembayaran'} {dateOf(ev.at)}"
-              title="Hapus"
+              aria-label={_(
+                'Hapus {0} {1}',
+                ev.type === 'loan' ? 'pinjaman' : 'pembayaran',
+                dateOf(ev.at),
+              )}
+              title={_('Hapus')}
               onclick={() => removeEvent(ev)}
             >
               <Icon svg={icons.x} size={16} />
@@ -181,11 +189,11 @@
           class="field num flex-1"
           inputmode="decimal"
           autocomplete="off"
-          placeholder="Nominal bayar"
-          aria-label="Nominal pembayaran"
+          placeholder={_('Nominal bayar')}
+          aria-label={_('Nominal pembayaran')}
           bind:value={payText}
         />
-        <button class="btn btn-primary">Simpan</button>
+        <button class="btn btn-primary">{_('Simpan')}</button>
       </form>
     {/if}
     <div class="mt-auto flex gap-2 border-t border-line pt-2">
@@ -194,21 +202,21 @@
           class="btn btn-secondary flex-1"
           onclick={() => ((payingKey = payingKey === g.key ? null : g.key), (payText = ''))}
         >
-          {g.direction === 'lend' ? 'Terima pembayaran' : 'Bayar'}
+          {g.direction === 'lend' ? _('Terima pembayaran') : _('Bayar')}
         </button>
       {/if}
       <button
         class="btn btn-ghost btn-icon"
-        aria-label="Tambah pinjaman {g.person}"
-        title="Tambah pinjaman"
+        aria-label={_('Tambah pinjaman {0}', g.person)}
+        title={_('Tambah pinjaman')}
         onclick={() => addMore(g)}
       >
         <Icon svg={icons.plus} size={18} />
       </button>
       <button
         class="btn btn-ghost btn-icon hover:text-expense"
-        aria-label="Hapus semua catatan {g.person}"
-        title="Hapus semua"
+        aria-label={_('Hapus semua catatan {0}', g.person)}
+        title={_('Hapus semua')}
         onclick={() => removePerson(g)}
       >
         <Icon svg={icons.trash} size={18} />
@@ -219,21 +227,23 @@
 
 <main class="page">
   <header class="page-head">
-    <h1>Utang piutang</h1>
+    <h1>{_('Utang piutang')}</h1>
     <button class="btn btn-primary" onclick={() => (formOpen = !formOpen)}>
-      <Icon svg={icons.plus} size={18} />Tambah<span class="hidden lg:inline">&nbsp;catatan</span>
+      <Icon svg={icons.plus} size={18} />{_('Tambah')}<span class="hidden lg:inline">
+        {_('catatan')}
+      </span>
     </button>
   </header>
 
   <dl class="grid grid-cols-2 gap-3 lg:max-w-2xl lg:gap-4">
     <div class="card p-4 lg:p-5">
-      <dt class="text-xs font-medium text-muted lg:text-sm">Piutang (dipinjam orang)</dt>
+      <dt class="text-xs font-medium text-muted lg:text-sm">{_('Piutang (dipinjam orang)')}</dt>
       <dd class="num mt-1 text-lg font-extrabold text-income lg:text-[1.75rem]">
         {formatRupiah(totals.receivable)}
       </dd>
     </div>
     <div class="card p-4 lg:p-5">
-      <dt class="text-xs font-medium text-muted lg:text-sm">Utang (saya pinjam)</dt>
+      <dt class="text-xs font-medium text-muted lg:text-sm">{_('Utang (saya pinjam)')}</dt>
       <dd class="num mt-1 text-lg font-extrabold text-expense lg:text-[1.75rem]">
         {formatRupiah(totals.payable)}
       </dd>
@@ -241,9 +251,9 @@
   </dl>
 
   <p class="text-xs text-muted">
-    Catatan ini hanya pengingat dan tidak mengubah saldo dompet. Catat uang masuk/keluarnya sebagai
-    transaksi biasa bila perlu. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman
-    terlama dulu.
+    {_(
+      'Catatan ini hanya pengingat dan tidak mengubah saldo dompet. Catat uang masuk/keluarnya sebagai transaksi biasa bila perlu. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman terlama dulu.',
+    )}
   </p>
 
   {#if error}
@@ -252,8 +262,8 @@
 
   {#if formOpen}
     <form onsubmit={save} class="card flex flex-col gap-3 p-4 lg:p-5">
-      <div class="seg" role="radiogroup" aria-label="Jenis">
-        {#each [{ v: 'lend', l: 'Piutang (saya meminjamkan)' }, { v: 'borrow', l: 'Utang (saya meminjam)' }] as o (o.v)}
+      <div class="seg" role="radiogroup" aria-label={_('Jenis')}>
+        {#each [{ v: 'lend', l: _('Piutang (saya meminjamkan)') }, { v: 'borrow', l: _('Utang (saya meminjam)') }] as o (o.v)}
           <button
             type="button"
             role="radio"
@@ -266,7 +276,7 @@
       </div>
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <label class="field-label">
-          Nama orang
+          {_('Nama orang')}
           <input
             class="field"
             maxlength="60"
@@ -280,39 +290,39 @@
           </datalist>
         </label>
         <label class="field-label">
-          Nominal
+          {_('Nominal')}
           <input
             class="field num"
             inputmode="decimal"
             autocomplete="off"
-            placeholder="500rb"
+            placeholder={_('500rb')}
             required
             bind:value={amountText}
           />
         </label>
         <label class="field-label">
-          Catatan (opsional)
+          {_('Catatan (opsional)')}
           <input class="field" maxlength="500" bind:value={note} />
         </label>
       </div>
-      <button class="btn btn-primary lg:self-end lg:px-8">Simpan</button>
+      <button class="btn btn-primary lg:self-end lg:px-8">{_('Simpan')}</button>
     </form>
   {/if}
 
-  <section aria-label="Belum lunas">
+  <section aria-label={_('Belum lunas')}>
     {#if open.length}
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
         {#each open as g (g.key)}{@render card(g)}{/each}
       </div>
     {:else}
-      <p class="empty">Belum ada utang atau piutang aktif.</p>
+      <p class="empty">{_('Belum ada utang atau piutang aktif.')}</p>
     {/if}
   </section>
 
   {#if settled.length}
     <details class="group">
       <summary class="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-muted">
-        Lunas ({settled.length})
+        {_('Lunas ({0})', settled.length)}
       </summary>
       <div class="mt-2 grid gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
         {#each settled as g (g.key)}{@render card(g)}{/each}

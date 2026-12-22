@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import {
     EMPTY_MAP,
     dayKey,
@@ -41,17 +42,17 @@
   const hasKindSource = $derived(map.kind !== null || map.income !== null || map.expense !== null);
 
   const FIELDS: { key: keyof ColumnMap; label: string }[] = [
-    { key: 'date', label: 'Tanggal (wajib)' },
-    { key: 'amount', label: 'Nominal' },
-    { key: 'income', label: 'Kolom pemasukan' },
-    { key: 'expense', label: 'Kolom pengeluaran' },
-    { key: 'kind', label: 'Jenis (masuk/keluar)' },
-    { key: 'category', label: 'Kategori' },
-    { key: 'wallet', label: 'Dompet' },
-    { key: 'toWallet', label: 'Dompet tujuan (transfer)' },
-    { key: 'note', label: 'Catatan' },
+    { key: 'date', label: _('Tanggal (wajib)') },
+    { key: 'amount', label: _('Nominal') },
+    { key: 'income', label: _('Kolom pemasukan') },
+    { key: 'expense', label: _('Kolom pengeluaran') },
+    { key: 'kind', label: _('Jenis (masuk/keluar)') },
+    { key: 'category', label: _('Kategori') },
+    { key: 'wallet', label: _('Dompet') },
+    { key: 'toWallet', label: _('Dompet tujuan (transfer)') },
+    { key: 'note', label: _('Catatan') },
   ];
-  const KIND_LABEL = { income: 'Pemasukan', expense: 'Pengeluaran', transfer: 'Transfer' };
+  const KIND_LABEL = { income: _('Pemasukan'), expense: _('Pengeluaran'), transfer: _('Transfer') };
 
   async function pick(e: Event) {
     const input = e.currentTarget as HTMLInputElement;
@@ -62,13 +63,13 @@
     done = '';
     try {
       const t = await readTableFile(file);
-      if (t.length < 2) throw new Error('Berkas kosong atau hanya berisi judul kolom.');
+      if (t.length < 2) throw new Error(_('Berkas kosong atau hanya berisi judul kolom.'));
       table = t;
       fileName = file.name;
       map = guessMapping(t[0]!);
     } catch (err) {
       table = null;
-      error = err instanceof Error ? err.message : 'Berkas tidak bisa dibaca';
+      error = err instanceof Error ? err.message : _('Berkas tidak bisa dibaca');
     }
   }
 
@@ -84,15 +85,15 @@
       const { importRows } = await import('#lib/backup');
       const r = await importRows(parsed.rows, parsed.errors);
       const extra = [
-        r.duplicates ? `${r.duplicates} sudah ada (dilewati)` : '',
-        r.createdWallets.length ? `dompet baru: ${r.createdWallets.join(', ')}` : '',
-        r.createdCategories.length ? `kategori baru: ${r.createdCategories.join(', ')}` : '',
-        r.errors.length ? `${r.errors.length} baris dilewati` : '',
+        r.duplicates ? _('{0} sudah ada (dilewati)', r.duplicates) : '',
+        r.createdWallets.length ? _('dompet baru: {0}', r.createdWallets.join(', ')) : '',
+        r.createdCategories.length ? _('kategori baru: {0}', r.createdCategories.join(', ')) : '',
+        r.errors.length ? _('{0} baris dilewati', r.errors.length) : '',
       ].filter(Boolean);
-      done = `${r.added} transaksi masuk${extra.length ? '; ' + extra.join('; ') : ''}.`;
+      done = _('{0} transaksi masuk{1}.', r.added, extra.length ? '; ' + extra.join('; ') : '');
       table = null;
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Impor gagal';
+      error = err instanceof Error ? err.message : _('Impor gagal');
     } finally {
       busy = false;
     }
@@ -100,28 +101,28 @@
 </script>
 
 <svelte:head>
-  <title>Impor transaksi</title>
+  <title>{_('Impor transaksi')}</title>
 </svelte:head>
 
 <main class="page">
   <header class="page-head">
-    <h1>Impor transaksi</h1>
-    <a href="/profile" class="btn btn-ghost">Kembali</a>
+    <h1>{_('Impor transaksi')}</h1>
+    <a href="/profile" class="btn btn-ghost">{_('Kembali')}</a>
   </header>
 
   {#if error}<p class="notice notice-error" role="alert">{error}</p>{/if}
   {#if done}
-    <p class="notice" role="status">Impor selesai: {done}</p>
+    <p class="notice" role="status">{_('Impor selesai: {0}', done)}</p>
   {/if}
 
   <section class="card flex flex-col gap-3 p-4 lg:p-6">
     <p class="text-sm text-muted">
-      Pilih berkas CSV atau Excel (.xlsx): hasil ekspor aplikasi ini, Money Manager, Money Lover,
-      mutasi bank, atau spreadsheet buatan sendiri. Berkas dibaca di perangkat ini saja, tidak
-      dikirim ke mana pun.
+      {_(
+        'Pilih berkas CSV atau Excel (.xlsx): hasil ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau spreadsheet buatan sendiri. Berkas dibaca di perangkat ini saja, tidak dikirim ke mana pun.',
+      )}
     </p>
     <label class="btn btn-primary cursor-pointer self-start">
-      <Icon svg={icons.archive} size={18} />{table ? 'Ganti berkas' : 'Pilih berkas'}
+      <Icon svg={icons.archive} size={18} />{table ? _('Ganti berkas') : _('Pilih berkas')}
       <input
         type="file"
         accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -132,14 +133,14 @@
     {#if table}
       <p class="text-sm">
         <span class="font-semibold">{fileName}</span>
-        <span class="text-muted">· {table.length - 1} baris</span>
+        <span class="text-muted">{_('· {0} baris', table.length - 1)}</span>
       </p>
     {/if}
   </section>
 
   {#if table && parsed}
     <section class="card flex flex-col gap-3 p-4 lg:p-6" aria-labelledby="map-title">
-      <h2 id="map-title" class="section-title">Cocokkan kolom</h2>
+      <h2 id="map-title" class="section-title">{_('Cocokkan kolom')}</h2>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {#each FIELDS as f (f.key)}
           <label class="field-label">
@@ -149,32 +150,32 @@
               value={map[f.key] === null ? '' : String(map[f.key])}
               onchange={(e) => setColumn(f.key, e.currentTarget.value)}
             >
-              <option value="">Tidak ada</option>
+              <option value="">{_('Tidak ada')}</option>
               {#each header as h, i (i)}
-                <option value={String(i)}>{h || `Kolom ${i + 1}`}</option>
+                <option value={String(i)}>{h || _('Kolom {0}', i + 1)}</option>
               {/each}
             </select>
           </label>
         {/each}
         <label class="field-label">
-          Urutan tanggal
+          {_('Urutan tanggal')}
           <select class="field px-2" bind:value={dateOrder}>
-            <option value="dmy">Hari/bulan/tahun (31/12/2026)</option>
-            <option value="mdy">Bulan/hari/tahun (12/31/2026)</option>
+            <option value="dmy">{_('Hari/bulan/tahun (31/12/2026)')}</option>
+            <option value="mdy">{_('Bulan/hari/tahun (12/31/2026)')}</option>
           </select>
         </label>
         {#if map.amount !== null && !hasKindSource}
           <label class="field-label">
-            Nominal positif berarti
+            {_('Nominal positif berarti')}
             <select class="field px-2" bind:value={positiveAs}>
-              <option value="expense">Pengeluaran</option>
-              <option value="income">Pemasukan</option>
+              <option value="expense">{_('Pengeluaran')}</option>
+              <option value="income">{_('Pemasukan')}</option>
             </select>
           </label>
         {/if}
         {#if map.wallet === null}
           <label class="field-label">
-            Masukkan ke dompet
+            {_('Masukkan ke dompet')}
             <select
               class="field px-2"
               value={defaultWallet}
@@ -188,7 +189,7 @@
     </section>
 
     <section class="card flex flex-col gap-3 p-4 lg:p-6" aria-labelledby="preview-title">
-      <h2 id="preview-title" class="section-title">Pratinjau</h2>
+      <h2 id="preview-title" class="section-title">{_('Pratinjau')}</h2>
       {#if preview.length}
         <ul class="divide-y divide-line text-sm">
           {#each preview as r, i (i)}
@@ -220,7 +221,7 @@
       {/if}
       {#if parsed.errors.length}
         <div class="notice notice-error text-sm">
-          <p class="font-semibold">{parsed.errors.length} baris akan dilewati</p>
+          <p class="font-semibold">{_('{0} baris akan dilewati', parsed.errors.length)}</p>
           <ul class="list-disc pl-5">
             {#each parsed.errors.slice(0, 3) as e, i (i)}<li>{e}</li>{/each}
           </ul>
@@ -231,11 +232,12 @@
         disabled={busy || parsed.rows.length === 0}
         onclick={run}
       >
-        {busy ? 'Mengimpor…' : `Impor ${parsed.rows.length} transaksi`}
+        {busy ? _('Mengimpor…') : _('Impor {0} transaksi', parsed.rows.length)}
       </button>
       <p class="text-xs text-muted">
-        Dompet dan kategori yang belum ada akan dibuat. Mengimpor berkas yang sama dua kali tidak
-        menggandakan data.
+        {_(
+          'Dompet dan kategori yang belum ada akan dibuat. Mengimpor berkas yang sama dua kali tidak menggandakan data.',
+        )}
       </p>
     </section>
   {/if}

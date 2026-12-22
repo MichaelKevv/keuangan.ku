@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import {
     BASE_CURRENCY,
     dayKey,
@@ -118,15 +119,15 @@
     e?.preventDefault();
     if (saving) return;
     if (amount === null) {
-      error = 'Isi nominalnya dulu.';
+      error = _('Isi nominalnya dulu.');
       return;
     }
     if (!activeWallet) {
-      error = 'Belum ada dompet.';
+      error = _('Belum ada dompet.');
       return;
     }
     if (kind === 'transfer' && !activeTo) {
-      error = 'Perlu dompet tujuan dengan mata uang yang sama.';
+      error = _('Perlu dompet tujuan dengan mata uang yang sama.');
       return;
     }
     saving = true;
@@ -145,16 +146,16 @@
       note = '';
       onsaved?.();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Terjadi kesalahan';
+      error = err instanceof Error ? err.message : _('Terjadi kesalahan');
     } finally {
       saving = false;
     }
   }
 
   const KINDS: { value: Kind; label: string }[] = [
-    { value: 'expense', label: 'Keluar' },
-    { value: 'income', label: 'Masuk' },
-    { value: 'transfer', label: 'Transfer' },
+    { value: 'expense', label: _('Keluar') },
+    { value: 'income', label: _('Masuk') },
+    { value: 'transfer', label: _('Transfer') },
   ];
   const KEYS = ['7', '8', '9', 'del', '4', '5', '6', '+', '1', '2', '3', '-'];
   const tone = $derived(
@@ -163,7 +164,7 @@
 </script>
 
 <form class="flex flex-col gap-3" onsubmit={save}>
-  <div class="seg" role="group" aria-label="Jenis transaksi">
+  <div class="seg" role="group" aria-label={_('Jenis transaksi')}>
     {#each KINDS as k (k.value)}
       <button
         type="button"
@@ -182,7 +183,7 @@
       <span class="text-sm font-semibold text-muted">
         {currency === BASE_CURRENCY ? 'Rp' : currency}
       </span>
-      <span class="sr-only">Nominal</span>
+      <span class="sr-only">{_('Nominal')}</span>
       <!-- svelte-ignore a11y_autofocus -->
       <input
         autofocus
@@ -198,14 +199,14 @@
     <p id="amount-result" class="num min-h-5 text-sm text-muted" aria-live="polite">
       {#if amount !== null && hasOperator(expr)}= {formatMoney(amount, currency)}
       {:else if amount !== null}{formatMoney(amount, currency)}
-      {:else if expr}Nominal belum valid{/if}
+      {:else if expr}{_('Nominal belum valid')}{/if}
     </p>
   </div>
 
   {#if kind === 'transfer'}
     <div class="flex flex-col gap-2">
-      <p class="text-xs font-semibold text-muted">Dari</p>
-      <div class="chips" role="radiogroup" aria-label="Dompet asal">
+      <p class="text-xs font-semibold text-muted">{_('Dari')}</p>
+      <div class="chips" role="radiogroup" aria-label={_('Dompet asal')}>
         {#each wallets.current as w (w.id)}
           <button
             type="button"
@@ -217,8 +218,8 @@
           </button>
         {/each}
       </div>
-      <p class="text-xs font-semibold text-muted">Ke</p>
-      <div class="chips" role="radiogroup" aria-label="Dompet tujuan">
+      <p class="text-xs font-semibold text-muted">{_('Ke')}</p>
+      <div class="chips" role="radiogroup" aria-label={_('Dompet tujuan')}>
         {#each destWallets as w (w.id)}
           <button
             type="button"
@@ -229,12 +230,14 @@
             {w.name}
           </button>
         {:else}
-          <span class="text-sm text-muted">Belum ada dompet lain dengan mata uang sama.</span>
+          <span class="text-sm text-muted">
+            {_('Belum ada dompet lain dengan mata uang sama.')}
+          </span>
         {/each}
       </div>
     </div>
   {:else}
-    <div class="cats" role="radiogroup" aria-label="Kategori">
+    <div class="cats" role="radiogroup" aria-label={_('Kategori')}>
       {#each ordered as c (c.id)}
         <button
           type="button"
@@ -253,7 +256,7 @@
         </button>
       {/each}
     </div>
-    <div class="chips" role="radiogroup" aria-label="Dompet">
+    <div class="chips" role="radiogroup" aria-label={_('Dompet')}>
       {#each wallets.current as w (w.id)}
         <button
           type="button"
@@ -270,15 +273,15 @@
   <div class="flex gap-2">
     <input
       class="field min-w-0 flex-1"
-      placeholder="Catatan (opsional)"
-      aria-label="Catatan"
+      placeholder={_('Catatan (opsional)')}
+      aria-label={_('Catatan')}
       maxlength="500"
       bind:value={note}
     />
     <input
       type="date"
       class="field w-[9.5rem] shrink-0 px-2 text-sm"
-      aria-label="Tanggal"
+      aria-label={_('Tanggal')}
       max={today}
       value={day}
       onchange={(e) => (day = e.currentTarget.value || today)}
@@ -287,12 +290,18 @@
 
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
 
-  <div class="pad" aria-label="Keypad nominal" role="group">
+  <div class="pad" aria-label={_('Keypad nominal')} role="group">
     {#each KEYS as k (k)}
       <button
         type="button"
         class={k === 'del' || k === '+' || k === '-' ? 'op' : ''}
-        aria-label={k === 'del' ? 'Hapus angka' : k === '+' ? 'Tambah' : k === '-' ? 'Kurang' : k}
+        aria-label={k === 'del'
+          ? _('Hapus angka')
+          : k === '+'
+            ? _('Tambah')
+            : k === '-'
+              ? _('Kurang')
+              : k}
         onclick={() => press(k)}
       >
         {#if k === 'del'}<Icon
@@ -306,10 +315,10 @@
     </button>
     <button type="button" onclick={() => press('0')}>0</button>
     <button type="button" onclick={() => press('00')}>00</button>
-    <button type="submit" class="ok" disabled={saving}>Simpan</button>
+    <button type="submit" class="ok" disabled={saving}>{_('Simpan')}</button>
   </div>
   <button type="submit" class="save-fine btn btn-primary min-h-12 text-base" disabled={saving}>
-    Simpan
+    {_('Simpan')}
   </button>
 </form>
 

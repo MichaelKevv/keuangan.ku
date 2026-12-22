@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { autoOccurrences, occurrenceId, uuidv7 } from '@tl/core';
 import { recurringSchema, transactionSchema, type Recurring } from '@tl/shared';
 import { db } from './db';
@@ -25,17 +26,17 @@ type Input = Pick<
 /** Pastikan dompet/kategori ada dan cocok; kembalikan dompet. */
 async function validateRefs(r: Pick<Recurring, 'walletId' | 'categoryId' | 'kind' | 'toWalletId'>) {
   const wallet = await db.wallets.get(r.walletId);
-  if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+  if (!wallet || wallet.deletedAt !== null) throw new Error(_('Dompet tidak ditemukan'));
   if (r.kind === 'transfer') {
     const to = r.toWalletId ? await db.wallets.get(r.toWalletId) : undefined;
-    if (!to || to.deletedAt !== null) throw new Error('Dompet tujuan tidak ditemukan');
+    if (!to || to.deletedAt !== null) throw new Error(_('Dompet tujuan tidak ditemukan'));
     if (to.currency !== wallet.currency)
-      throw new Error('Transfer lintas mata uang belum didukung');
+      throw new Error(_('Transfer lintas mata uang belum didukung'));
   }
   if (r.categoryId) {
     const cat = await db.categories.get(r.categoryId);
-    if (!cat || cat.deletedAt !== null) throw new Error('Kategori tidak ditemukan');
-    if (cat.kind !== r.kind) throw new Error('Jenis kategori tidak sesuai');
+    if (!cat || cat.deletedAt !== null) throw new Error(_('Kategori tidak ditemukan'));
+    if (cat.kind !== r.kind) throw new Error(_('Jenis kategori tidak sesuai'));
   }
   return wallet;
 }
@@ -60,7 +61,7 @@ export async function updateRecurring(
   patch: Partial<Input> & { archived?: boolean },
 ): Promise<Recurring> {
   const existing = await db.recurrings.get(id);
-  if (!existing || existing.deletedAt !== null) throw new Error('Jadwal tidak ditemukan');
+  if (!existing || existing.deletedAt !== null) throw new Error(_('Jadwal tidak ditemukan'));
   if (patch.archived === false && existing.archived) {
     assertWithinLimit('bills', await activeScheduleCount());
   }
@@ -163,7 +164,7 @@ export async function setBillPaid(
     }
     if (existing && existing.deletedAt === null) return; // sudah dibayar
     const wallet = await db.wallets.get(item.walletId);
-    if (!wallet || wallet.deletedAt !== null) throw new Error('Dompet tidak ditemukan');
+    if (!wallet || wallet.deletedAt !== null) throw new Error(_('Dompet tidak ditemukan'));
     const cat = item.categoryId ? await db.categories.get(item.categoryId) : undefined;
     await db.transactions.put(
       transactionSchema.parse({

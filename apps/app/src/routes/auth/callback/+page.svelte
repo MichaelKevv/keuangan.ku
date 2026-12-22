@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _, tc } from '@tl/core';
   import { onMount } from 'svelte';
   import { goto, replaceState } from '$app/navigation';
   import { exchangeCode } from '#lib/auth';
@@ -15,7 +16,8 @@
 
     if (error || !code) {
       failed = true;
-      message = error === 'access_denied' ? 'Login dibatalkan.' : 'Login gagal. Silakan coba lagi.';
+      message =
+        error === 'access_denied' ? _('Login dibatalkan.') : _('Login gagal. Silakan coba lagi.');
       return;
     }
     try {
@@ -30,7 +32,7 @@
 </script>
 
 <svelte:head>
-  <title>Masuk</title>
+  <title>{tc('akun', 'Masuk')}</title>
 </svelte:head>
 
 <main
@@ -38,6 +40,6 @@
 >
   <p role="status" class={failed ? 'text-expense' : 'text-muted'}>{message}</p>
   {#if failed}
-    <a class="btn btn-secondary" href="/">Kembali ke aplikasi</a>
+    <a class="btn btn-secondary" href="/">{_('Kembali ke aplikasi')}</a>
   {/if}
 </main>

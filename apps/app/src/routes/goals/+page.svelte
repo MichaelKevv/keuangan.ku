@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { formatRupiah, goalProgress, parseAmount } from '@tl/core';
   import type { Goal } from '@tl/shared';
   import { db } from '#lib/db';
@@ -23,7 +24,7 @@
   );
 
   let error = $state('');
-  const fail = (e: unknown) => (error = e instanceof Error ? e.message : 'Terjadi kesalahan');
+  const fail = (e: unknown) => (error = e instanceof Error ? e.message : _('Terjadi kesalahan'));
 
   let formOpen = $state(false);
   let name = $state('');
@@ -34,7 +35,7 @@
     e.preventDefault();
     const target = parseAmount(targetText);
     if (target === null) {
-      error = 'Target tidak valid. Contoh: 5jt, 750rb';
+      error = _('Target tidak valid. Contoh: 5jt, 750rb');
       return;
     }
     try {
@@ -60,7 +61,7 @@
     e.preventDefault();
     const amount = parseAmount(amountText);
     if (amount === null) {
-      error = 'Nominal tidak valid.';
+      error = _('Nominal tidak valid.');
       return;
     }
     try {
@@ -73,7 +74,7 @@
     }
   }
   async function remove(g: Goal) {
-    if (!confirm(`Hapus tujuan "${g.name}" beserta riwayat setorannya?`)) return;
+    if (!confirm(_('Hapus tujuan "{0}" beserta riwayat setorannya?', g.name))) return;
     try {
       await deleteGoal(g.id);
     } catch (err) {
@@ -83,19 +84,21 @@
 </script>
 
 <svelte:head>
-  <title>Tujuan tabungan</title>
+  <title>{_('Tujuan tabungan')}</title>
 </svelte:head>
 
 <main class="page">
   <header class="page-head">
     <div>
-      <h1>Tujuan tabungan</h1>
+      <h1>{_('Tujuan tabungan')}</h1>
       <p class="text-sm text-muted">
-        Setoran di sini hanya penanda progres dan tidak mengubah saldo dompet.
+        {_('Setoran di sini hanya penanda progres dan tidak mengubah saldo dompet.')}
       </p>
     </div>
     <button class="btn btn-primary shrink-0" onclick={() => (formOpen = !formOpen)}>
-      <Icon svg={icons.plus} size={18} />Tambah<span class="hidden lg:inline">&nbsp;tujuan</span>
+      <Icon svg={icons.plus} size={18} />{_('Tambah')}<span class="hidden lg:inline">
+        {_('tujuan')}
+      </span>
     </button>
   </header>
 
@@ -107,36 +110,36 @@
     <form onsubmit={save} class="card flex flex-col gap-3 p-4 lg:flex-row lg:items-end lg:p-5">
       <div class="grid flex-1 grid-cols-[4rem_1fr] gap-2">
         <label class="field-label">
-          Ikon
+          {_('Ikon')}
           <input class="field px-2 text-center" maxlength="4" bind:value={icon} />
         </label>
         <label class="field-label">
-          Nama tujuan
+          {_('Nama tujuan')}
           <input
             class="field"
             maxlength="60"
             required
-            placeholder="Liburan, HP baru, dana darurat"
+            placeholder={_('Liburan, HP baru, dana darurat')}
             bind:value={name}
           />
         </label>
       </div>
       <label class="field-label lg:w-48">
-        Target
+        {_('Target')}
         <input
           class="field num"
           inputmode="decimal"
           autocomplete="off"
-          placeholder="5jt"
+          placeholder={_('5jt')}
           required
           bind:value={targetText}
         />
       </label>
-      <button class="btn btn-primary">Simpan</button>
+      <button class="btn btn-primary">{_('Simpan')}</button>
     </form>
   {/if}
 
-  <section aria-label="Daftar tujuan">
+  <section aria-label={_('Daftar tujuan')}>
     {#if rows.length}
       <div class="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4 xl:grid-cols-3">
         {#each rows as r (r.goal.id)}
@@ -150,7 +153,7 @@
                 <span
                   class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income"
                 >
-                  Tercapai
+                  {_('Tercapai')}
                 </span>
               {:else}
                 <span class="num text-sm font-semibold text-muted">
@@ -161,7 +164,7 @@
             <p class="num text-2xl font-extrabold">
               {formatRupiah(r.saved)}
               <span class="text-sm font-semibold text-muted">
-                dari {formatRupiah(r.goal.targetAmount)}
+                {_('dari {0}', formatRupiah(r.goal.targetAmount))}
               </span>
             </p>
             <div
@@ -170,7 +173,7 @@
               aria-valuemin="0"
               aria-valuemax="100"
               aria-valuenow={Math.round(r.ratio * 100)}
-              aria-label="Progres {r.goal.name}"
+              aria-label={_('Progres {0}', r.goal.name)}
             >
               <div
                 class="h-full rounded-full {r.done ? 'bg-income' : 'bg-accent-bright'}"
@@ -178,7 +181,9 @@
               ></div>
             </div>
             {#if !r.done}
-              <p class="num -mt-1 text-xs text-muted">Kurang {formatRupiah(r.remaining)}</p>
+              <p class="num -mt-1 text-xs text-muted">
+                {_('Kurang {0}', formatRupiah(r.remaining))}
+              </p>
             {/if}
             {#if activeId === r.goal.id}
               <form onsubmit={(e) => submit(e, r.goal)} class="flex gap-2">
@@ -187,14 +192,14 @@
                   inputmode="decimal"
                   autocomplete="off"
                   placeholder={mode === 'target'
-                    ? 'Target baru'
+                    ? _('Target baru')
                     : mode === 'withdraw'
-                      ? 'Nominal tarik'
-                      : 'Nominal setor'}
-                  aria-label="Nominal"
+                      ? _('Nominal tarik')
+                      : _('Nominal setor')}
+                  aria-label={_('Nominal')}
                   bind:value={amountText}
                 />
-                <button class="btn btn-primary">OK</button>
+                <button class="btn btn-primary">{_('OK')}</button>
               </form>
             {/if}
             <div class="mt-auto flex gap-1 border-t border-line pt-2">
@@ -202,24 +207,24 @@
                 class="btn btn-ghost flex-1 px-2"
                 onclick={() => openPanel(r.goal.id, 'deposit')}
               >
-                Setor
+                {_('Setor')}
               </button>
               <button
                 class="btn btn-ghost flex-1 px-2"
                 onclick={() => openPanel(r.goal.id, 'withdraw')}
               >
-                Tarik
+                {_('Tarik')}
               </button>
               <button
                 class="btn btn-ghost flex-1 px-2"
                 onclick={() => openPanel(r.goal.id, 'target')}
               >
-                Target
+                {_('Target')}
               </button>
               <button
                 class="btn btn-ghost btn-icon hover:text-expense"
-                aria-label="Hapus {r.goal.name}"
-                title="Hapus"
+                aria-label={_('Hapus {0}', r.goal.name)}
+                title={_('Hapus')}
                 onclick={() => remove(r.goal)}
               >
                 <Icon svg={icons.trash} size={18} />
@@ -229,7 +234,7 @@
         {/each}
       </div>
     {:else}
-      <p class="empty">Belum ada tujuan tabungan.</p>
+      <p class="empty">{_('Belum ada tujuan tabungan.')}</p>
     {/if}
   </section>
 </main>

@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { formatRupiah, limitMessage, parseQuickEntry } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
-  import { addTransaction } from '#lib/repo';
   import { countQuickText, quickTextLeft } from '#lib/plan';
 
   /** Catat dari teks bebas ("bensin 20rb bca"); dibaca di perangkat, dengan pratinjau sebelum simpan. */
@@ -38,21 +38,29 @@
       categoryId: p.categoryId ?? fallback?.id ?? null,
     };
   });
-  const KIND_LABEL = { expense: 'Pengeluaran', income: 'Pemasukan', transfer: 'Transfer' } as const;
+  const KIND_LABEL = {
+    expense: _('Pengeluaran'),
+    income: _('Pemasukan'),
+    transfer: _('Transfer'),
+  } as const;
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
     if (!quick) {
-      error = 'Tulis nominalnya, mis. "bensin 20rb bca".';
+      error = _('Tulis nominalnya, mis. "bensin 20rb bca".');
       return;
     }
     left = quickTextLeft();
     if (left === 0) {
-      error = limitMessage('quickText') + ' Tetap bisa mencatat lewat formulir di bawah.';
+      error = limitMessage('quickText') + _(' Tetap bisa mencatat lewat formulir di bawah.');
       return;
     }
     try {
-      // Saat aplikasi baru dibuka, daftar dompet (live query) bisa belum termuat: ambil langsung.
+      // repo (dan skema Zod-nya) dimuat saat menyimpan, tidak ikut JS awal Beranda. Seed ditunggu
+      // dulu: saat aplikasi baru dibuka, dompet bawaan bisa belum dibuat (seed juga lazy).
+      const { addTransaction, ensureSeed } = await import('#lib/repo');
+      await ensureSeed();
+      // Daftar dompet (live query) bisa belum termuat: ambil langsung.
       const walletId =
         quick.walletId ||
         (await db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'))[0]
@@ -61,8 +69,9 @@
       // Teks "20rb" bermakna Rupiah; dompet mata uang lain dicatat lewat formulir.
       const w = await db.wallets.get(walletId);
       if (w && w.currency !== 'IDR') {
-        error =
-          'Catat cepat hanya untuk dompet Rupiah. Pakai formulir untuk dompet mata uang lain.';
+        error = _(
+          'Catat cepat hanya untuk dompet Rupiah. Pakai formulir untuk dompet mata uang lain.',
+        );
         return;
       }
       await addTransaction({
@@ -79,25 +88,25 @@
       error = '';
       onsaved?.();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Terjadi kesalahan';
+      error = err instanceof Error ? err.message : _('Terjadi kesalahan');
     }
   }
 </script>
 
 <form onsubmit={submit} class="flex flex-col gap-2">
-  <label for="{uid}-q" class="text-sm font-semibold">Catat cepat</label>
+  <label for="{uid}-q" class="text-sm font-semibold">{_('Catat cepat')}</label>
   <div class="flex gap-2">
     <!-- svelte-ignore a11y_autofocus -->
     <input
       id="{uid}-q"
       class="field"
-      placeholder="bensin 20rb bca"
+      placeholder={_('bensin 20rb bca')}
       autocomplete="off"
       enterkeyhint="done"
       {autofocus}
       bind:value={text}
     />
-    <button class="btn btn-primary">Catat</button>
+    <button class="btn btn-primary">{_('Catat')}</button>
   </div>
   <p class="min-h-5 text-xs text-muted" aria-live="polite">
     {#if quick}
@@ -113,16 +122,16 @@
       {#if quick.kind === 'transfer'}
         · {walletName.get(quick.walletId)} → {walletName.get(quick.toWalletId ?? '')}
       {:else}
-        · {quick.categoryId ? catName.get(quick.categoryId) : 'Tanpa kategori'} · {walletName.get(
+        · {quick.categoryId ? catName.get(quick.categoryId) : _('Tanpa kategori')} · {walletName.get(
           quick.walletId,
         )}
       {/if}
       {quick.note ? `· "${quick.note}"` : ''}
     {:else}
-      Contoh: "gaji 5jt", "tf 100rb bca ke tunai"
+      {_('Contoh: "gaji 5jt", "tf 100rb bca ke tunai"')}
     {/if}
     {#if left !== null && left <= 3}
-      <span class="block">Sisa catat cepat hari ini: {left} (paket gratis)</span>
+      <span class="block">{_('Sisa catat cepat hari ini: {0} (paket gratis)', left)}</span>
     {/if}
   </p>
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}

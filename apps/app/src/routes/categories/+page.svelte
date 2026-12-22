@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import type { Category } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -48,7 +49,7 @@
     formOpen = true;
     error = '';
   }
-  const fail = (e: unknown) => (error = e instanceof Error ? e.message : 'Terjadi kesalahan');
+  const fail = (e: unknown) => (error = e instanceof Error ? e.message : _('Terjadi kesalahan'));
 
   async function save(e: SubmitEvent) {
     e.preventDefault();
@@ -69,7 +70,7 @@
     }
   }
   async function remove(c: Category) {
-    if (!confirm(`Hapus kategori "${c.name}"?`)) return;
+    if (!confirm(_('Hapus kategori "{0}"?', c.name))) return;
     try {
       await deleteCategory(c.id);
       error = '';
@@ -80,19 +81,19 @@
 </script>
 
 <svelte:head>
-  <title>Kategori</title>
+  <title>{_('Kategori')}</title>
 </svelte:head>
 
 <main class="page">
   <header class="page-head">
-    <h1>Kategori</h1>
+    <h1>{_('Kategori')}</h1>
     <button class="btn btn-primary" onclick={startAdd}>
-      <Icon svg={icons.plus} size={18} />Tambah kategori
+      <Icon svg={icons.plus} size={18} />{_('Tambah kategori')}
     </button>
   </header>
 
-  <div class="seg lg:w-80" role="group" aria-label="Jenis kategori">
-    {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
+  <div class="seg lg:w-80" role="group" aria-label={_('Jenis kategori')}>
+    {#each [['expense', _('Pengeluaran')], ['income', _('Pemasukan')]] as const as [k, label] (k)}
       <button
         aria-pressed={tab === k}
         onclick={() => {
@@ -119,10 +120,10 @@
         onsubmit={save}
         class="card flex flex-col gap-3 p-4 lg:sticky lg:top-10 lg:order-last lg:p-5"
       >
-        <h2 class="section-title">{editingId ? 'Ubah kategori' : 'Kategori baru'}</h2>
+        <h2 class="section-title">{editingId ? _('Ubah kategori') : _('Kategori baru')}</h2>
         <div class="grid grid-cols-[5rem_1fr] gap-2">
           <label class="field-label">
-            Ikon
+            {_('Ikon')}
             <input
               class="field px-2 text-center text-xl"
               maxlength="8"
@@ -131,12 +132,12 @@
             />
           </label>
           <label class="field-label">
-            Nama
+            {_('Nama')}
             <input class="field" maxlength="60" required bind:value={name} />
           </label>
         </div>
         <fieldset class="flex flex-wrap gap-2">
-          <legend class="mb-1.5 text-[0.8125rem] font-semibold text-muted">Warna</legend>
+          <legend class="mb-1.5 text-[0.8125rem] font-semibold text-muted">{_('Warna')}</legend>
           {#each COLORS as c (c)}
             <button
               type="button"
@@ -144,7 +145,7 @@
                 ? 'border-fg'
                 : 'border-transparent'}"
               style="background:{c}"
-              aria-label="Warna {c}"
+              aria-label={_('Warna {0}', c)}
               aria-pressed={color === c}
               onclick={() => (color = c)}
             ></button>
@@ -152,14 +153,14 @@
         </fieldset>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="btn btn-secondary" onclick={() => (formOpen = false)}>
-            Batal
+            {_('Batal')}
           </button>
-          <button class="btn btn-primary">Simpan</button>
+          <button class="btn btn-primary">{_('Simpan')}</button>
         </div>
       </form>
     {/if}
 
-    <section aria-label="Daftar kategori">
+    <section aria-label={_('Daftar kategori')}>
       {#if shown.length}
         <ul
           class="card divide-y divide-line lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none xl:grid-cols-3"
@@ -179,30 +180,30 @@
               </span>
               <p class="min-w-0 flex-1 truncate font-semibold">
                 {c.name}{#if c.archived}<span class="ml-2 text-xs font-normal text-muted">
-                    (arsip)
+                    {_('(arsip)')}
                   </span>{/if}
               </p>
               <div class="flex shrink-0">
                 <button
                   class="btn btn-ghost btn-icon"
-                  aria-label="Ubah {c.name}"
-                  title="Ubah"
+                  aria-label={_('Ubah {0}', c.name)}
+                  title={_('Ubah')}
                   onclick={() => startEdit(c)}
                 >
                   <Icon svg={icons.pencil} size={18} />
                 </button>
                 <button
                   class="btn btn-ghost btn-icon"
-                  aria-label="{c.archived ? 'Pulihkan' : 'Arsipkan'} {c.name}"
-                  title={c.archived ? 'Pulihkan' : 'Arsipkan'}
+                  aria-label="{c.archived ? _('Pulihkan') : _('Arsipkan')} {c.name}"
+                  title={c.archived ? _('Pulihkan') : _('Arsipkan')}
                   onclick={() => archive(c, !c.archived)}
                 >
                   <Icon svg={icons.archive} size={18} />
                 </button>
                 <button
                   class="btn btn-ghost btn-icon hover:text-expense"
-                  aria-label="Hapus {c.name}"
-                  title="Hapus"
+                  aria-label={_('Hapus {0}', c.name)}
+                  title={_('Hapus')}
                   onclick={() => remove(c)}
                 >
                   <Icon svg={icons.trash} size={18} />
@@ -212,7 +213,7 @@
           {/each}
         </ul>
       {:else}
-        <p class="empty">Belum ada kategori.</p>
+        <p class="empty">{_('Belum ada kategori.')}</p>
       {/if}
     </section>
   </div>

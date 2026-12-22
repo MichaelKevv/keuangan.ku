@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _ } from '@tl/core';
   import { dayKey, moveToDay, parseMoneyInput, plainAmount } from '@tl/core';
   import type { Category, Transaction, Wallet } from '@tl/shared';
   import { softDelete, updateTransaction } from '#lib/repo';
@@ -46,7 +47,7 @@
     e.preventDefault();
     const amount = parseMoneyInput(amountText, tx.currency);
     if (amount === null) {
-      error = 'Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt';
+      error = _('Nominal tidak valid. Contoh: 15000, 15rb, 1,5jt');
       return;
     }
     let occurredAt = tx.occurredAt;
@@ -63,12 +64,12 @@
       });
       onclose();
     } catch (err) {
-      error = err instanceof Error ? err.message : 'Terjadi kesalahan';
+      error = err instanceof Error ? err.message : _('Terjadi kesalahan');
     }
   }
 
   async function remove() {
-    if (!confirm('Hapus transaksi ini?')) return;
+    if (!confirm(_('Hapus transaksi ini?'))) return;
     await softDelete('transaction', tx.id);
     onclose();
   }
@@ -79,7 +80,7 @@
   class="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3 ring-2 ring-accent-bright lg:p-4"
 >
   <label class="field-label">
-    Nominal
+    {_('Nominal')}
     <input
       class="field num text-lg font-bold"
       inputmode="decimal"
@@ -90,13 +91,13 @@
   <div class="grid grid-cols-2 gap-2">
     {#if tx.kind === 'transfer'}
       <label class="field-label">
-        Dari
+        {_('Dari')}
         <select class="field px-2" bind:value={walletId}>
           {#each sameCurrency as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
         </select>
       </label>
       <label class="field-label">
-        Ke
+        {_('Ke')}
         <select class="field px-2" bind:value={toWalletId}>
           {#each sameCurrency.filter((w) => w.id !== walletId) as w (w.id)}
             <option value={w.id}>{w.name}</option>
@@ -105,14 +106,14 @@
       </label>
     {:else}
       <label class="field-label">
-        Kategori
+        {_('Kategori')}
         <select class="field px-2" bind:value={categoryId}>
-          <option value="">Tanpa kategori</option>
+          <option value="">{_('Tanpa kategori')}</option>
           {#each options as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
         </select>
       </label>
       <label class="field-label">
-        Dompet
+        {_('Dompet')}
         <select class="field px-2" bind:value={walletId}>
           {#each sameCurrency as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
         </select>
@@ -121,11 +122,11 @@
   </div>
   <div class="grid grid-cols-2 gap-2">
     <label class="field-label">
-      Tanggal
+      {_('Tanggal')}
       <input type="date" required class="field px-2" bind:value={day} />
     </label>
     <label class="field-label">
-      Catatan
+      {_('Catatan')}
       <input class="field" maxlength="500" bind:value={note} />
     </label>
   </div>
@@ -134,13 +135,13 @@
     <button
       type="button"
       class="btn btn-danger btn-icon"
-      aria-label="Hapus transaksi"
-      title="Hapus"
+      aria-label={_('Hapus transaksi')}
+      title={_('Hapus')}
       onclick={remove}
     >
       <Icon svg={icons.trash} size={18} />
     </button>
-    <button type="button" class="btn btn-secondary flex-1" onclick={onclose}>Batal</button>
-    <button class="btn btn-primary flex-1">Simpan</button>
+    <button type="button" class="btn btn-secondary flex-1" onclick={onclose}>{_('Batal')}</button>
+    <button class="btn btn-primary flex-1">{_('Simpan')}</button>
   </div>
 </form>

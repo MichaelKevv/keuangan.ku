@@ -1,3 +1,4 @@
+import { t as _, dateLocale } from '@tl/core';
 import { API_URL, loadSession, loginEnabled } from './auth';
 import { initNativeStorage } from './native';
 import { savePlan } from './plan';
@@ -52,21 +53,26 @@ export async function startCheckout(token: string, plan: string, o: Opts = {}): 
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
     body: JSON.stringify({ plan }),
   });
-  if (!res.ok) throw new Error('Pembayaran belum bisa dimulai. Coba lagi nanti.');
+  if (!res.ok) throw new Error(_('Pembayaran belum bisa dimulai. Coba lagi nanti.'));
   const data = (await res.json()) as { redirectUrl?: string };
-  if (!data.redirectUrl?.startsWith('https://')) throw new Error('Respons pembayaran tidak valid.');
+  if (!data.redirectUrl?.startsWith('https://'))
+    throw new Error(_('Respons pembayaran tidak valid.'));
   return data.redirectUrl;
 }
 
 /** Teks status singkat untuk UI. */
 export function billingLabel(b: BillingStatus, now = Date.now()): string {
   const date = (ms: number) =>
-    new Date(ms).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    new Date(ms).toLocaleDateString(dateLocale(), {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   if (b.reason === 'subscription')
-    return b.until === null ? 'Premium seumur hidup' : `Premium sampai ${date(b.until)}`;
+    return b.until === null ? _('Premium seumur hidup') : _('Premium sampai {0}', date(b.until));
   if (b.reason === 'trial' && b.until !== null) {
     const days = Math.max(1, Math.ceil((b.until - now) / 86_400_000));
-    return `Uji coba premium, sisa ${days} hari`;
+    return _('Uji coba premium, sisa {0} hari', days);
   }
-  return 'Sinkronisasi butuh Premium';
+  return _('Sinkronisasi butuh Premium');
 }

@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 /**
  * Kunci aplikasi (PIN). PERLINDUNGAN LAYAR, bukan enkripsi data: IndexedDB tetap tidak terenkripsi,
  * jadi ini menahan orang yang meminjam HP yang sedang terbuka, bukan penyerang yang mengambil
@@ -82,7 +83,7 @@ export async function setPin(
   store: Store | null = defaultStore(),
   iterations = ITERATIONS,
 ): Promise<void> {
-  if (!isValidPin(pin)) throw new Error('PIN harus 4–8 angka');
+  if (!isValidPin(pin)) throw new Error(_('PIN harus 4–8 angka'));
   const salt = crypto.getRandomValues(new Uint8Array(16));
   write(
     {

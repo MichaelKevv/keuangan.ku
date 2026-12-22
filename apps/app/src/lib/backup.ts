@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { parseTransactionCsv, pickWinner, uuidv7, type ImportRow } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
@@ -47,19 +48,19 @@ export interface BackupResult {
  * baris): memulihkan tanpa menimpa perubahan yang lebih baru. Aman dijalankan berulang.
  */
 export async function importBackup(json: string): Promise<BackupResult> {
-  if (json.length > MAX_BACKUP_CHARS) throw new Error('Berkas cadangan terlalu besar');
+  if (json.length > MAX_BACKUP_CHARS) throw new Error(_('Berkas cadangan terlalu besar'));
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
-    throw new Error('Berkas bukan cadangan yang valid');
+    throw new Error(_('Berkas bukan cadangan yang valid'));
   }
   const doc = parsed as { app?: unknown; version?: unknown; data?: unknown } | null;
   if (doc?.app !== BACKUP_APP || typeof doc.data !== 'object' || doc.data === null) {
-    throw new Error('Berkas bukan cadangan aplikasi ini');
+    throw new Error(_('Berkas bukan cadangan aplikasi ini'));
   }
   if (typeof doc.version !== 'number' || doc.version > BACKUP_VERSION) {
-    throw new Error('Versi cadangan lebih baru dari aplikasi ini. Perbarui aplikasi dulu.');
+    throw new Error(_('Versi cadangan lebih baru dari aplikasi ini. Perbarui aplikasi dulu.'));
   }
   const data = doc.data as Record<string, unknown>;
   const result: BackupResult = { added: 0, updated: 0, unchanged: 0, invalid: 0 };
@@ -200,12 +201,14 @@ export async function importRows(
       const currency = row.currency ?? DEFAULT_CURRENCY;
       const wallet = await walletFor(row.wallet, currency);
       if (wallet.currency !== currency) {
-        result.errors.push(`Transaksi #${i + 1}: mata uang berbeda dengan dompet "${wallet.name}"`);
+        result.errors.push(
+          _('Transaksi #{0}: mata uang berbeda dengan dompet "{1}"', i + 1, wallet.name),
+        );
         continue;
       }
       const toWallet = row.kind === 'transfer' ? await walletFor(row.toWallet, currency) : null;
       if (toWallet && toWallet.currency !== wallet.currency) {
-        result.errors.push(`Transfer #${i + 1}: lintas mata uang belum didukung`);
+        result.errors.push(_('Transfer #{0}: lintas mata uang belum didukung', i + 1));
         continue;
       }
       const draft = {

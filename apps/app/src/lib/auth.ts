@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 /**
  * Sesi login di sisi klien. Login itu OPSIONAL: aplikasi penuh fungsi tanpa login; login hanya
  * untuk sinkronisasi. Tanpa VITE_API_URL, tombol login disembunyikan (mode lokal murni).
@@ -126,7 +127,8 @@ export async function exchangeCode(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(o.verifier ? { code, verifier: o.verifier } : { code }),
   });
-  if (!res.ok) throw new Error('Kode login tidak valid atau sudah kedaluwarsa. Coba masuk lagi.');
+  if (!res.ok)
+    throw new Error(_('Kode login tidak valid atau sudah kedaluwarsa. Coba masuk lagi.'));
   const session = (await res.json()) as Session;
   await store(o).setItem(KEY, JSON.stringify(session));
   return session;
@@ -150,11 +152,11 @@ export async function logout(o: Opts = {}): Promise<void> {
 /** Hapus akun + semua data di server. Data di perangkat ini TIDAK dihapus. */
 export async function deleteAccount(o: Opts = {}): Promise<void> {
   const session = await loadSession(o);
-  if (!session) throw new Error('Belum login');
+  if (!session) throw new Error(_('Belum login'));
   const res = await (o.fetchImpl ?? fetch)(`${o.apiUrl ?? API_URL}/v1/me`, {
     method: 'DELETE',
     headers: { authorization: `Bearer ${session.token}` },
   });
-  if (!res.ok) throw new Error('Gagal menghapus akun. Periksa koneksi lalu coba lagi.');
+  if (!res.ok) throw new Error(_('Gagal menghapus akun. Periksa koneksi lalu coba lagi.'));
   await clearSession(o);
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t as _, type Lang } from '@tl/core';
   import { dayKey, transactionsToCsv } from '@tl/core';
   import { BRAND } from '@tl/shared/brand';
   import { db } from '#lib/db';
@@ -17,17 +18,27 @@
   const categories = live(() => db.categories.filter((c) => c.deletedAt === null).toArray(), []);
 
   const THEMES: { value: Theme; label: string }[] = [
-    { value: 'system', label: 'Ikuti sistem' },
-    { value: 'light', label: 'Terang' },
-    { value: 'dark', label: 'Gelap' },
+    { value: 'system', label: _('Ikuti sistem') },
+    { value: 'light', label: _('Terang') },
+    { value: 'dark', label: _('Gelap') },
   ];
-  const DAYS = Array.from({ length: 28 }, (_, i) => i + 1);
+  const LANGS: { value: Lang; label: string }[] = [
+    { value: 'id', label: 'Indonesia' },
+    { value: 'en', label: 'English' },
+  ];
+  // Kamus dipasang saat aplikasi mulai (hooks.client.ts), jadi ganti bahasa = muat ulang.
+  function switchLang(value: Lang) {
+    if (value === settings.lang) return;
+    settings.setLang(value);
+    location.reload();
+  }
+  const DAYS = Array.from({ length: 28 }, (_x, i) => i + 1);
 
   let message = $state('');
   let error = $state('');
   const fail = (e: unknown) => {
     message = '';
-    error = e instanceof Error ? e.message : 'Terjadi kesalahan';
+    error = e instanceof Error ? e.message : _('Terjadi kesalahan');
   };
   const ok = (m: string) => {
     error = '';
@@ -59,7 +70,7 @@
         wallets: wallets.current,
         categories: categories.current,
       });
-      ok(`${n} transaksi diekspor ke Excel.`);
+      ok(_('{0} transaksi diekspor ke Excel.', n));
     } catch (e) {
       fail(e);
     }
@@ -71,7 +82,7 @@
         { txs: txs.current, wallets: wallets.current, categories: categories.current },
         settings.startDay,
       );
-      ok('Dialog cetak dibuka. Pilih "Simpan sebagai PDF".');
+      ok(_('Dialog cetak dibuka. Pilih "Simpan sebagai PDF".'));
     } catch (e) {
       fail(e);
     }
@@ -80,7 +91,7 @@
   function exportCsv() {
     const csv = transactionsToCsv(txs.current, wallets.current, categories.current);
     downloadText(`transaksi-${today()}.csv`, csv, 'text/csv;charset=utf-8');
-    ok(`${txs.current.length} transaksi diekspor.`);
+    ok(_('{0} transaksi diekspor.', txs.current.length));
   }
   async function backup() {
     try {
@@ -90,7 +101,9 @@
         'application/json',
       );
       ok(
-        'Cadangan diunduh. Simpan di tempat yang aman: berkas ini berisi seluruh data keuangan Anda.',
+        _(
+          'Cadangan diunduh. Simpan di tempat yang aman: berkas ini berisi seluruh data keuangan Anda.',
+        ),
       );
     } catch (e) {
       fail(e);
@@ -104,19 +117,24 @@
     try {
       const r = await (await backupLib()).importBackup(await file.text());
       ok(
-        `Dipulihkan: ${r.added} baru, ${r.updated} diperbarui, ${r.unchanged} sudah terbaru` +
-          (r.invalid ? `, ${r.invalid} dilewati karena tidak valid.` : '.'),
+        _(
+          'Dipulihkan: {0} baru, {1} diperbarui, {2} sudah terbaru',
+          r.added,
+          r.updated,
+          r.unchanged,
+        ) + (r.invalid ? _(', {0} dilewati karena tidak valid.', r.invalid) : '.'),
       );
     } catch (err) {
       fail(err);
     }
   }
   async function wipe() {
-    if (!confirm('Hapus SEMUA transaksi di perangkat ini? Dompet dan kategori tetap ada.')) return;
-    if (!confirm('Yakin? Sebaiknya unduh cadangan dulu. Tindakan ini ikut tersinkron ke akun.'))
+    if (!confirm(_('Hapus SEMUA transaksi di perangkat ini? Dompet dan kategori tetap ada.')))
+      return;
+    if (!confirm(_('Yakin? Sebaiknya unduh cadangan dulu. Tindakan ini ikut tersinkron ke akun.')))
       return;
     try {
-      ok(`${await (await backupLib()).deleteAllTransactions()} transaksi dihapus.`);
+      ok(_('{0} transaksi dihapus.', await (await backupLib()).deleteAllTransactions()));
     } catch (e) {
       fail(e);
     }
@@ -124,12 +142,12 @@
 </script>
 
 <svelte:head>
-  <title>Profil</title>
+  <title>{_('Profil')}</title>
 </svelte:head>
 
 <main class="page">
   <header class="page-head">
-    <h1>Profil</h1>
+    <h1>{_('Profil')}</h1>
   </header>
 
   {#if error}
@@ -143,8 +161,8 @@
     <div class="flex flex-col gap-4 lg:gap-6">
       <AccountBar />
 
-      <nav class="card divide-y divide-line lg:hidden" aria-label="Kelola">
-        {#each [{ href: '/categories', label: 'Kategori', icon: icons.tag }, { href: '/recurring', label: 'Tagihan & berulang', icon: icons.repeat }, { href: '/budget', label: 'Anggaran', icon: icons.target }, { href: '/split', label: 'Bagi tagihan', icon: icons.people }] as l (l.href)}
+      <nav class="card divide-y divide-line lg:hidden" aria-label={_('Kelola')}>
+        {#each [{ href: '/categories', label: _('Kategori'), icon: icons.tag }, { href: '/recurring', label: _('Tagihan & berulang'), icon: icons.repeat }, { href: '/budget', label: _('Anggaran'), icon: icons.target }, { href: '/split', label: _('Bagi tagihan'), icon: icons.people }] as l (l.href)}
           <a href={l.href} class="flex min-h-13 items-center gap-3 px-4">
             <Icon svg={l.icon} class="text-muted" />
             <span class="flex-1 font-medium">{l.label}</span>
@@ -154,10 +172,10 @@
       </nav>
 
       <section class="card flex flex-col gap-4 p-4 lg:p-5" aria-labelledby="look-title">
-        <h2 id="look-title" class="section-title">Tampilan</h2>
+        <h2 id="look-title" class="section-title">{_('Tampilan')}</h2>
         <div class="field-label">
-          Tema
-          <div class="seg" role="radiogroup" aria-label="Tema">
+          {_('Tema')}
+          <div class="seg" role="radiogroup" aria-label={_('Tema')}>
             {#each THEMES as t (t.value)}
               <button
                 role="radio"
@@ -169,24 +187,39 @@
             {/each}
           </div>
         </div>
-        <div class="flex items-center justify-between text-sm">
-          <span class="font-semibold text-muted">Bahasa</span>
-          <span>Indonesia <span class="text-muted">(English menyusul)</span></span>
+        <div class="flex flex-col gap-2">
+          <span class="field-label">{_('Bahasa')}</span>
+          <!-- Nama bahasa sengaja tidak diterjemahkan: selalu terbaca oleh penuturnya. -->
+          <div class="seg" role="radiogroup" aria-label={_('Bahasa')}>
+            {#each LANGS as l (l.value)}
+              <button
+                role="radio"
+                lang={l.value}
+                aria-checked={settings.lang === l.value}
+                onclick={() => switchLang(l.value)}
+              >
+                {l.label}
+              </button>
+            {/each}
+          </div>
         </div>
         <label class="field-label">
-          Awal bulan keuangan (tanggal gajian)
+          {_('Awal bulan keuangan (tanggal gajian)')}
           <select
             class="field px-2"
             value={settings.startDay}
             onchange={(e) => settings.setStartDay(Number(e.currentTarget.value))}
           >
             {#each DAYS as d (d)}
-              <option value={d}>{d === 1 ? 'Tanggal 1 (bulan kalender)' : `Tanggal ${d}`}</option>
+              <option value={d}>
+                {d === 1 ? _('Tanggal 1 (bulan kalender)') : _('Tanggal {0}', d)}
+              </option>
             {/each}
           </select>
           <span class="text-xs font-normal">
-            Berlaku untuk Beranda, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut
-            tersinkron.
+            {_(
+              'Berlaku untuk Beranda, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut tersinkron.',
+            )}
           </span>
         </label>
       </section>
@@ -196,36 +229,46 @@
       {#if AutoCapture}<AutoCapture />{/if}
       {#if Security}<Security />{/if}
       <section class="card flex flex-col gap-3 p-4 lg:p-5" aria-labelledby="data-title">
-        <h2 id="data-title" class="section-title">Data</h2>
+        <h2 id="data-title" class="section-title">{_('Data')}</h2>
         <div class="grid grid-cols-1 gap-2">
           <button class="btn btn-secondary justify-start" onclick={exportCsv}>
-            <Icon svg={icons.download} size={18} class="text-muted" />Ekspor transaksi (CSV)
+            <Icon svg={icons.download} size={18} class="text-muted" />{_('Ekspor transaksi (CSV)')}
           </button>
           <button class="btn btn-secondary justify-start" onclick={exportExcel}>
-            <Icon svg={icons.download} size={18} class="text-muted" />Ekspor transaksi (Excel)
+            <Icon svg={icons.download} size={18} class="text-muted" />{_(
+              'Ekspor transaksi (Excel)',
+            )}
           </button>
           <button class="btn btn-secondary justify-start" onclick={exportPdf}>
-            <Icon svg={icons.download} size={18} class="text-muted" />Laporan periode ini (PDF)
+            <Icon svg={icons.download} size={18} class="text-muted" />{_(
+              'Laporan periode ini (PDF)',
+            )}
           </button>
           <button class="btn btn-secondary justify-start" onclick={backup}>
-            <Icon svg={icons.download} size={18} class="text-muted" />Unduh cadangan lengkap (JSON)
+            <Icon svg={icons.download} size={18} class="text-muted" />{_(
+              'Unduh cadangan lengkap (JSON)',
+            )}
           </button>
           <label class="btn btn-secondary cursor-pointer justify-start">
-            <Icon svg={icons.archive} size={18} class="text-muted" />Pulihkan dari cadangan (JSON)
+            <Icon svg={icons.archive} size={18} class="text-muted" />{_(
+              'Pulihkan dari cadangan (JSON)',
+            )}
             <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
           </label>
           <a href="/import" class="btn btn-secondary justify-start">
-            <Icon svg={icons.archive} size={18} class="text-muted" />Impor transaksi (CSV / Excel)
+            <Icon svg={icons.archive} size={18} class="text-muted" />{_(
+              'Impor transaksi (CSV / Excel)',
+            )}
           </a>
         </div>
         <p class="text-xs text-muted">
-          Impor menerima ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau
-          spreadsheet sendiri; kolom dicocokkan sebelum disimpan. Mengimpor berkas yang sama dua
-          kali tidak menggandakan data.
+          {_(
+            'Impor menerima ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau spreadsheet sendiri; kolom dicocokkan sebelum disimpan. Mengimpor berkas yang sama dua kali tidak menggandakan data.',
+          )}
         </p>
         <div class="border-t border-line pt-3">
           <button class="btn btn-danger w-full justify-start" onclick={wipe}>
-            <Icon svg={icons.trash} size={18} />Hapus semua transaksi
+            <Icon svg={icons.trash} size={18} />{_('Hapus semua transaksi')}
           </button>
         </div>
       </section>
@@ -233,6 +276,6 @@
   </div>
 
   <p class="text-center text-xs text-muted lg:text-left">
-    {BRAND.name} oleh {BRAND.owner} · data tersimpan di perangkat Anda
+    {_('{0} oleh {1} · data tersimpan di perangkat Anda', BRAND.name, BRAND.owner)}
   </p>
 </main>

@@ -1,3 +1,4 @@
+import { t as _ } from '@tl/core';
 import { allocatePayment, debtBalance, personKey, uuidv7 } from '@tl/core';
 import { debtPaymentSchema, debtSchema, type Debt, type DebtPayment } from '@tl/shared';
 import { db } from './db';
@@ -30,11 +31,11 @@ export async function addDebtPayment(
 ): Promise<DebtPayment> {
   return db.transaction('rw', db.debts, db.debtPayments, async () => {
     const debt = await db.debts.get(debtId);
-    if (!debt || debt.deletedAt !== null) throw new Error('Catatan utang tidak ditemukan');
+    if (!debt || debt.deletedAt !== null) throw new Error(_('Catatan utang tidak ditemukan'));
     const payments = await db.debtPayments.where('debtId').equals(debtId).toArray();
     const { remaining } = debtBalance(debt, payments);
     if (Number.isSafeInteger(amount) && amount > remaining) {
-      throw new Error('Pembayaran melebihi sisa yang harus dibayar');
+      throw new Error(_('Pembayaran melebihi sisa yang harus dibayar'));
     }
     const now = Date.now();
     const payment = debtPaymentSchema.parse({
@@ -69,7 +70,7 @@ export async function addPersonPayment(
         (d) => d.deletedAt === null && d.direction === direction && personKey(d.person) === key,
       )
       .toArray();
-    if (debts.length === 0) throw new Error('Catatan utang tidak ditemukan');
+    if (debts.length === 0) throw new Error(_('Catatan utang tidak ditemukan'));
     const ids = new Set(debts.map((d) => d.id));
     const payments = await db.debtPayments.filter((p) => ids.has(p.debtId)).toArray();
     let parts;
