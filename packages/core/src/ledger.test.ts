@@ -129,6 +129,18 @@ describe('utang per orang', () => {
     expect(groups.find((g) => g.direction === 'borrow')!.remaining).toBe(200_000);
   });
 
+  it('satu pembayaran yang dibagi ke beberapa pinjaman tampil sebagai satu baris riwayat', () => {
+    const g = groupDebts(
+      [d('a', 'F', 500, 1), d('b', 'F', 1000, 2)],
+      [p('p1', 'a', 500, 9), p('p2', 'b', 200, 9), p('p3', 'b', 100, 12)],
+    )[0]!;
+    const pays = g.events.filter((e) => e.type === 'payment');
+    expect(pays.map((e) => [e.amount, e.ids])).toEqual([
+      [100, ['p3']],
+      [700, ['p1', 'p2']],
+    ]);
+  });
+
   it('lunas semua ditaruh di belakang', () => {
     const groups = groupDebts(
       [d('a', 'Ani', 100, 1), d('b', 'Budi', 100, 2)],

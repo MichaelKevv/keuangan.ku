@@ -57,6 +57,11 @@ export interface LedgerEvent {
   type: 'loan' | 'payment';
   id: string;
   debtId: string;
+  /**
+   * Semua baris pembentuknya. Satu pembayaran yang dibagi ke beberapa pinjaman (allocatePayment)
+   * tercatat sebagai beberapa baris dengan waktu sama; di riwayat ditampilkan sebagai satu.
+   */
+  ids: string[];
   at: number;
   amount: number;
   note: string;
@@ -106,16 +111,26 @@ export function groupDebts(
       type: 'loan',
       id: d.id,
       debtId: d.id,
+      ids: [d.id],
       at: d.occurredAt,
       amount: d.amount,
       note: d.note,
     });
     for (const p of live) {
       if (p.debtId !== d.id) continue;
+      const same = g.events.find(
+        (e) => e.type === 'payment' && e.at === p.paidAt && e.note === p.note,
+      );
+      if (same) {
+        same.amount += p.amount;
+        same.ids.push(p.id);
+        continue;
+      }
       g.events.push({
         type: 'payment',
         id: p.id,
         debtId: d.id,
+        ids: [p.id],
         at: p.paidAt,
         amount: p.amount,
         note: p.note,

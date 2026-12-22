@@ -82,7 +82,7 @@
   async function removeEvent(ev: LedgerEvent) {
     try {
       if (ev.type === 'payment') {
-        await deleteDebtPayment(ev.id);
+        for (const id of ev.ids) await deleteDebtPayment(id);
       } else {
         if (!confirm('Hapus pinjaman ini beserta pembayaran yang tercatat untuknya?')) return;
         await deleteDebt(ev.debtId);
@@ -117,7 +117,7 @@
           )}
         </p>
       </div>
-      <div class="text-right">
+      <div class="shrink-0 text-right whitespace-nowrap">
         {#if g.settled}
           <span class="rounded-full bg-income-soft px-2.5 py-0.5 text-xs font-semibold text-income">
             Lunas
@@ -155,7 +155,11 @@
               </span>
               {#if ev.note}<span class="block truncate text-xs text-muted">{ev.note}</span>{/if}
             </span>
-            <span class="num font-semibold {ev.type === 'payment' ? 'text-muted' : ''}">
+            <span
+              class="num font-semibold whitespace-nowrap {ev.type === 'payment'
+                ? 'text-muted'
+                : ''}"
+            >
               {ev.type === 'payment' ? '−' : '+'}{formatRupiah(ev.amount)}
             </span>
             <button
