@@ -1,4 +1,22 @@
-import { API_URL } from './auth';
+import { API_URL, loadSession, loginEnabled } from './auth';
+import { initNativeStorage } from './native';
+import { savePlan } from './plan';
+
+/**
+ * Perbarui salinan status paket di perangkat (dipanggil lazy saat Beranda dibuka). Tanpa sesi =
+ * paket gratis. Offline/gagal: salinan lama dibiarkan (berlaku sampai tanggal berakhirnya).
+ */
+export async function refreshPlan(o: Opts = {}): Promise<void> {
+  if (!loginEnabled(o.apiUrl)) return;
+  await initNativeStorage(); // Android: token ada di Keystore
+  const session = await loadSession();
+  if (!session) {
+    savePlan(null);
+    return;
+  }
+  const status = await fetchBilling(session.token, o);
+  if (status) savePlan(status);
+}
 
 /** Status langganan dari server (sumber kebenaran: server menegakkan gerbang sync, UI hanya menampilkan). */
 export interface BillingStatus {

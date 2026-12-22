@@ -8,6 +8,7 @@ import {
   type Wallet,
 } from '@tl/shared';
 import { db, TABLE_OF } from './db';
+import { assertWithinLimit } from './plan';
 
 export interface TransactionDraft {
   kind: Transaction['kind'];
@@ -103,6 +104,14 @@ export async function setBudget(
         budgetSchema.parse({ ...existing, limit, updatedAt: now }),
       );
     } else {
+      if (categoryId !== null) {
+        const perCategory = await db.budgets
+          .where('month')
+          .equals(month)
+          .filter((b) => b.categoryId !== null && b.deletedAt === null)
+          .count();
+        assertWithinLimit('budgets', perCategory);
+      }
       await db.budgets.add(
         budgetSchema.parse({
           id: uuidv7(now),

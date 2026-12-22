@@ -9,6 +9,11 @@ async function quickAdd(page: Page, text: string) {
   }
   await input.fill(text);
   await input.press('Enter');
+  // Tersimpan = kolom dikosongkan (web) atau lembar Catat tertutup (HP). Teks nominal juga muncul
+  // di pratinjau sebelum disimpan, jadi memeriksa "Rp …" saja tidak cukup.
+  await expect
+    .poll(async () => ((await input.isVisible()) ? await input.inputValue() : ''))
+    .toBe('');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -58,6 +63,7 @@ test('halaman utama fitur dapat dibuka tanpa error konsol', async ({ page }) => 
     '/debts',
     '/goals',
     '/split',
+    '/import',
   ]) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();

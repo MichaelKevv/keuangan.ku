@@ -1,8 +1,10 @@
 import { goalProgress, uuidv7 } from '@tl/core';
 import { goalDepositSchema, goalSchema, type Goal, type GoalDeposit } from '@tl/shared';
 import { db } from './db';
+import { assertWithinLimit } from './plan';
 
 export async function addGoal(input: Pick<Goal, 'name' | 'targetAmount'> & { icon?: string }) {
+  assertWithinLimit('goals', await db.goals.filter((g) => g.deletedAt === null).count());
   const now = Date.now();
   const goal = goalSchema.parse({
     id: uuidv7(now),

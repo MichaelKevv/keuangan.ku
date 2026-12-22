@@ -87,6 +87,8 @@
     void ensureSeed()
       .then(() => import('#lib/recurring'))
       .then((m) => m.runDueRecurring());
+    // Status premium untuk batas paket gratis (lazy: tidak menambah JS awal).
+    void import('#lib/billing').then((m) => m.refreshPlan());
     // Android: catat notifikasi bank/e-wallet yang menumpuk saat aplikasi tertutup.
     if (
       (

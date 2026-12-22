@@ -111,26 +111,6 @@
       fail(err);
     }
   }
-  async function importCsv(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
-    try {
-      const r = await (await backupLib()).importTransactionsCsv(await file.text());
-      const extra = [
-        r.duplicates ? `${r.duplicates} sudah ada` : '',
-        r.createdWallets.length ? `dompet baru: ${r.createdWallets.join(', ')}` : '',
-        r.createdCategories.length ? `kategori baru: ${r.createdCategories.join(', ')}` : '',
-        r.errors.length ? `${r.errors.length} baris bermasalah (${r.errors[0]})` : '',
-      ].filter(Boolean);
-      ok(
-        `Impor selesai: ${r.added} transaksi masuk${extra.length ? '; ' + extra.join('; ') : '.'}`,
-      );
-    } catch (err) {
-      fail(err);
-    }
-  }
   async function wipe() {
     if (!confirm('Hapus SEMUA transaksi di perangkat ini? Dompet dan kategori tetap ada.')) return;
     if (!confirm('Yakin? Sebaiknya unduh cadangan dulu. Tindakan ini ikut tersinkron ke akun.'))
@@ -234,15 +214,14 @@
             <Icon svg={icons.archive} size={18} class="text-muted" />Pulihkan dari cadangan (JSON)
             <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
           </label>
-          <label class="btn btn-secondary cursor-pointer justify-start">
-            <Icon svg={icons.archive} size={18} class="text-muted" />Impor transaksi (CSV)
-            <input type="file" accept=".csv,text/csv" class="sr-only" onchange={importCsv} />
-          </label>
+          <a href="/import" class="btn btn-secondary justify-start">
+            <Icon svg={icons.archive} size={18} class="text-muted" />Impor transaksi (CSV / Excel)
+          </a>
         </div>
         <p class="text-xs text-muted">
-          Impor CSV memakai format yang sama dengan ekspor di atas. Mengimpor berkas yang sama dua
-          kali tidak menggandakan data. Impor dari Excel atau aplikasi lain belum tersedia: simpan
-          sebagai CSV dengan kolom yang sama.
+          Impor menerima ekspor aplikasi ini, Money Manager, Money Lover, mutasi bank, atau
+          spreadsheet sendiri; kolom dicocokkan sebelum disimpan. Mengimpor berkas yang sama dua
+          kali tidak menggandakan data.
         </p>
         <div class="border-t border-line pt-3">
           <button class="btn btn-danger w-full justify-start" onclick={wipe}>

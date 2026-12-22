@@ -18,7 +18,7 @@
     syncOnce,
     wipeLocalData,
   } from '#lib/sync';
-  import { ensureSeed } from '#lib/repo';
+  import { savePlan } from '#lib/plan';
   import { initNativeStorage, isNative, listenForLogin, startNativeLogin } from '#lib/native';
 
   let session = $state<Session | null>(null);
@@ -38,6 +38,7 @@
       if (session) {
         void sync();
         billing = await fetchBilling(session.token);
+        if (billing) savePlan(billing);
       }
       if (isNative()) {
         const stop = await listenForLogin(async (r) => {
@@ -74,8 +75,10 @@
       if (e instanceof SyncHttpError && e.status === 402) {
         status = 'Sinkronisasi butuh Premium. Data tetap aman di perangkat.';
         billing = await fetchBilling(token);
+        if (billing) savePlan(billing);
       } else if (e instanceof SyncHttpError && e.status === 401) {
         await clearSession();
+        savePlan(null);
         session = null;
         status = 'Sesi berakhir. Masuk lagi untuk sinkron.';
       } else {
@@ -110,6 +113,7 @@
 
   async function signOut() {
     await logout();
+    savePlan(null);
     session = null;
     leaving = false;
     status = '';
@@ -130,8 +134,9 @@
     }
     if (!confirm('Hapus semua data keuangan dari HP ini? Data tetap ada di akun Anda.')) return;
     await logout();
+    savePlan(null);
     await wipeLocalData();
-    await ensureSeed();
+    await (await import('#lib/repo')).ensureSeed(); // lazy: repo menyeret skema Zod
     session = null;
     leaving = false;
     status = 'Anda sudah keluar dan data di HP ini dihapus. Masuk lagi untuk memulihkannya.';
@@ -144,6 +149,7 @@
     if (!ok) return;
     try {
       await deleteAccount();
+      savePlan(null);
       session = null;
       status = 'Akun dan data di server telah dihapus.';
     } catch (e) {

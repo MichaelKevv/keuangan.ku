@@ -1,4 +1,4 @@
-import { parseTransactionCsv, pickWinner, uuidv7 } from '@tl/core';
+import { parseTransactionCsv, pickWinner, uuidv7, type ImportRow } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
   ENTITY_NAMES,
@@ -110,6 +110,17 @@ const minute = (ms: number) => Math.floor(ms / 60_000);
  */
 export async function importTransactionsCsv(text: string): Promise<CsvImportResult> {
   const { rows, errors } = parseTransactionCsv(text);
+  return importRows(rows, errors);
+}
+
+/**
+ * Simpan baris impor (dari CSV ekspor, CSV/Excel aplikasi lain, dsb.). Dompet/kategori yang belum ada
+ * dibuat; duplikat dilewati. `errors` = pesan penguraian yang ikut dilaporkan.
+ */
+export async function importRows(
+  rows: readonly ImportRow[],
+  errors: readonly string[] = [],
+): Promise<CsvImportResult> {
   const result: CsvImportResult = {
     added: 0,
     duplicates: 0,

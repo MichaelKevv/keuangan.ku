@@ -7,6 +7,7 @@ import {
   type Wallet,
 } from '@tl/shared';
 import { db } from './db';
+import { assertWithinLimit } from './plan';
 
 /** Dipakai UI untuk menampilkan alasan penolakan yang bisa dipahami pengguna. */
 export class InUseError extends Error {}
@@ -18,6 +19,7 @@ const activeWalletCount = () =>
   db.wallets.filter((w) => w.deletedAt === null && !w.archived).count();
 
 export async function addWallet(input: WalletInput): Promise<Wallet> {
+  assertWithinLimit('wallets', await activeWalletCount());
   const now = Date.now();
   const wallet = walletSchema.parse({
     id: uuidv7(now),
@@ -43,6 +45,10 @@ export async function updateWallet(
   // Mengarsipkan dompet aktif terakhir membuat aplikasi tak bisa mencatat apa pun.
   if (patch.archived === true && !cur.archived && (await activeWalletCount()) <= 1) {
     throw new InUseError('Harus ada minimal satu dompet aktif');
+  }
+  // Mengaktifkan lagi dompet arsip = menambah dompet aktif.
+  if (patch.archived === false && cur.archived) {
+    assertWithinLimit('wallets', await activeWalletCount());
   }
   await db.wallets.put(walletSchema.parse({ ...cur, ...patch, updatedAt: Date.now() }));
 }

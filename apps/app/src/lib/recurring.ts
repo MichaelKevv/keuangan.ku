@@ -1,6 +1,10 @@
 import { autoOccurrences, occurrenceId, uuidv7 } from '@tl/core';
 import { recurringSchema, transactionSchema, type Recurring } from '@tl/shared';
 import { db } from './db';
+import { assertWithinLimit } from './plan';
+
+const activeScheduleCount = () =>
+  db.recurrings.filter((r) => r.deletedAt === null && !r.archived).count();
 
 type Input = Pick<
   Recurring,
@@ -37,6 +41,7 @@ async function validateRefs(r: Pick<Recurring, 'walletId' | 'categoryId' | 'kind
 }
 
 export async function addRecurring(input: Input): Promise<Recurring> {
+  assertWithinLimit('bills', await activeScheduleCount());
   await validateRefs(input);
   const now = Date.now();
   const r = recurringSchema.parse({
@@ -56,6 +61,9 @@ export async function updateRecurring(
 ): Promise<Recurring> {
   const existing = await db.recurrings.get(id);
   if (!existing || existing.deletedAt !== null) throw new Error('Jadwal tidak ditemukan');
+  if (patch.archived === false && existing.archived) {
+    assertWithinLimit('bills', await activeScheduleCount());
+  }
   const next = recurringSchema.parse({
     ...existing,
     ...patch,

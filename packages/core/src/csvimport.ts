@@ -5,8 +5,23 @@ import { WIB_OFFSET_MINUTES } from './time';
 export const MAX_IMPORT_ROWS = 20_000;
 export const MAX_IMPORT_CHARS = 5_000_000;
 
-/** Parser CSV (RFC 4180): kutip ganda, "" sebagai kutip, koma/baris baru dalam kutip, BOM, CRLF/LF. */
-export function parseCsv(text: string): string[][] {
+/**
+ * Tebak pemisah kolom dari baris pertama: Excel berbahasa Indonesia menyimpan CSV dengan titik koma.
+ */
+export type Delimiter = ',' | ';' | '\t';
+export function detectDelimiter(text: string): Delimiter {
+  const nl = text.search(/\r|\n/);
+  const line = nl < 0 ? text : text.slice(0, nl);
+  const count = (ch: string) => line.split(ch).length - 1;
+  const best = ([',', ';', '\t'] as const).reduce<Delimiter>(
+    (a, b) => (count(b) > count(a) ? b : a),
+    ',',
+  );
+  return count(best) > 0 ? best : ',';
+}
+
+/** Parser CSV (RFC 4180): kutip ganda, "" sebagai kutip, pemisah/baris baru dalam kutip, BOM, CRLF/LF. */
+export function parseCsv(text: string, delimiter: Delimiter = ','): string[][] {
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const rows: string[][] = [];
   let row: string[] = [];
@@ -27,7 +42,7 @@ export function parseCsv(text: string): string[][] {
     if (ch === '"' && cell === '') {
       quoted = true;
       started = true;
-    } else if (ch === ',') {
+    } else if (ch === delimiter) {
       row.push(cell);
       cell = '';
       started = true;

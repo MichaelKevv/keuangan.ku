@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { formatRupiah, parseQuickEntry } from '@tl/core';
+  import { formatRupiah, limitMessage, parseQuickEntry } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
+  import { countQuickText, quickTextLeft } from '#lib/plan';
 
   /** Catat dari teks bebas ("bensin 20rb bca"); dibaca di perangkat, dengan pratinjau sebelum simpan. */
   let { onsaved, autofocus = false }: { onsaved?: () => void; autofocus?: boolean } = $props();
@@ -21,6 +22,8 @@
   const uid = $props.id();
   let text = $state('');
   let error = $state('');
+  /** Sisa kuota catat cepat hari ini (paket gratis); null = tanpa batas. */
+  let left = $state(quickTextLeft());
 
   const quick = $derived.by(() => {
     const p = parseQuickEntry(text, wallets.current, categories.current);
@@ -43,15 +46,28 @@
       error = 'Tulis nominalnya, mis. "bensin 20rb bca".';
       return;
     }
+    left = quickTextLeft();
+    if (left === 0) {
+      error = limitMessage('quickText') + ' Tetap bisa mencatat lewat formulir di bawah.';
+      return;
+    }
     try {
+      // Saat aplikasi baru dibuka, daftar dompet (live query) bisa belum termuat: ambil langsung.
+      const walletId =
+        quick.walletId ||
+        (await db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'))[0]
+          ?.id ||
+        '';
       await addTransaction({
         kind: quick.kind,
         amount: quick.amount,
-        walletId: quick.walletId,
+        walletId,
         toWalletId: quick.toWalletId,
         categoryId: quick.categoryId,
         note: quick.note,
       });
+      countQuickText();
+      left = quickTextLeft();
       text = '';
       error = '';
       onsaved?.();
@@ -97,6 +113,9 @@
       {quick.note ? `· "${quick.note}"` : ''}
     {:else}
       Contoh: "gaji 5jt", "tf 100rb bca ke tunai"
+    {/if}
+    {#if left !== null && left <= 3}
+      <span class="block">Sisa catat cepat hari ini: {left} (paket gratis)</span>
     {/if}
   </p>
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
