@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { dateLocale, lang, setDictionary, t, tc } from './i18n';
+import { SEED_ID_PREFIX, dateLocale, lang, nameOf, setDictionary, storedName, t, tc } from './i18n';
 import { dayLabel } from './feed';
 import { limitMessage } from './plan';
 
@@ -48,5 +48,25 @@ describe('i18n', () => {
     expect(dayLabel('2026-12-22', now)).toBe('Today');
     expect(dayLabel('2026-12-01', now)).toBe('1 Dec');
     expect(limitMessage('wallets')).toBe('The free plan allows up to 3 active wallets.');
+  });
+});
+
+describe('nama data bawaan', () => {
+  const cash = { id: `${SEED_ID_PREFIX}000000000000`, name: 'Tunai' };
+  const mine = { id: '01890000-0000-7000-8000-000000000001', name: 'Tunai' };
+
+  it('hanya data bawaan yang diterjemahkan; buatan pengguna dan bahasa Indonesia apa adanya', () => {
+    expect(nameOf(cash)).toBe('Tunai');
+    setDictionary('en', { 'seed|Tunai': 'Cash' });
+    expect(nameOf(cash)).toBe('Cash');
+    expect(nameOf(mine)).toBe('Tunai');
+    expect(nameOf({ ...cash, name: 'Dompet saya' })).toBe('Dompet saya'); // sudah diganti pengguna
+  });
+
+  it('menyimpan formulir tanpa mengganti nama tidak menulis terjemahan ke data', () => {
+    setDictionary('en', { 'seed|Tunai': 'Cash' });
+    expect(storedName(cash, 'Cash')).toBe('Tunai');
+    expect(storedName(cash, 'Petty cash')).toBe('Petty cash');
+    expect(storedName(mine, 'Cash')).toBe('Cash');
   });
 });

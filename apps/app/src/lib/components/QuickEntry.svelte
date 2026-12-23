@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import { formatRupiah, limitMessage, parseQuickEntry } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -16,8 +16,10 @@
     () => db.categories.filter((c) => c.deletedAt === null && !c.archived).toArray(),
     [],
   );
-  const walletName = $derived(new Map(wallets.current.map((w) => [w.id, w.name])));
-  const catName = $derived(new Map(categories.current.map((c) => [c.id, `${c.icon} ${c.name}`])));
+  const walletName = $derived(new Map(wallets.current.map((w) => [w.id, nameOf(w)])));
+  const catName = $derived(
+    new Map(categories.current.map((c) => [c.id, `${c.icon} ${nameOf(c)}`])),
+  );
 
   const uid = $props.id();
   let text = $state('');

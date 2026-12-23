@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _, dateLocale } from '@tl/core';
+  import { nameOf, t as _, dateLocale } from '@tl/core';
   import { onMount, type Component } from 'svelte';
   import { BRAND } from '@tl/shared/brand';
   import type { Transaction } from '@tl/shared';
@@ -77,7 +77,7 @@
       (t) =>
         !q ||
         t.note.toLowerCase().includes(q) ||
-        (catOf(t.categoryId)?.name.toLowerCase().includes(q) ?? false) ||
+        (catName(t.categoryId)?.toLowerCase().includes(q) ?? false) ||
         (walletName.get(t.walletId)?.toLowerCase().includes(q) ?? false),
     );
     const all = groupByDay(feed);
@@ -108,8 +108,12 @@
   );
 
   const categoryMap = $derived(new Map(categories.current.map((c) => [c.id, c])));
-  const walletName = $derived(new Map(allWallets.current.map((w) => [w.id, w.name])));
+  const walletName = $derived(new Map(allWallets.current.map((w) => [w.id, nameOf(w)])));
   const catOf = (id: string | null) => (id ? categoryMap.get(id) : undefined);
+  const catName = (id: string | null) => {
+    const c = catOf(id);
+    return c ? nameOf(c) : undefined;
+  };
 
   onMount(() => {
     if (matchMedia('(min-width: 64rem)').matches) {
@@ -136,7 +140,7 @@
   const title = (t: Transaction) =>
     t.kind === 'transfer'
       ? `${walletName.get(t.walletId) ?? '?'} → ${walletName.get(t.toWalletId ?? '') ?? '?'}`
-      : (catOf(t.categoryId)?.name ?? _('Tanpa kategori'));
+      : (catName(t.categoryId) ?? _('Tanpa kategori'));
   const sign = (t: Transaction) => (t.kind === 'income' ? '+' : t.kind === 'expense' ? '−' : '');
   const toneOf = (t: Transaction) =>
     t.kind === 'income' ? 'text-income' : t.kind === 'expense' ? 'text-fg' : 'text-muted';

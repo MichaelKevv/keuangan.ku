@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import { dayKey, moveToDay, parseMoneyInput, plainAmount } from '@tl/core';
   import type { Category, Transaction, Wallet } from '@tl/shared';
   import { softDelete, updateTransaction } from '#lib/repo';
@@ -93,14 +93,14 @@
       <label class="field-label">
         {_('Dari')}
         <select class="field px-2" bind:value={walletId}>
-          {#each sameCurrency as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+          {#each sameCurrency as w (w.id)}<option value={w.id}>{nameOf(w)}</option>{/each}
         </select>
       </label>
       <label class="field-label">
         {_('Ke')}
         <select class="field px-2" bind:value={toWalletId}>
           {#each sameCurrency.filter((w) => w.id !== walletId) as w (w.id)}
-            <option value={w.id}>{w.name}</option>
+            <option value={w.id}>{nameOf(w)}</option>
           {/each}
         </select>
       </label>
@@ -109,13 +109,13 @@
         {_('Kategori')}
         <select class="field px-2" bind:value={categoryId}>
           <option value="">{_('Tanpa kategori')}</option>
-          {#each options as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
+          {#each options as c (c.id)}<option value={c.id}>{c.icon} {nameOf(c)}</option>{/each}
         </select>
       </label>
       <label class="field-label">
         {_('Dompet')}
         <select class="field px-2" bind:value={walletId}>
-          {#each sameCurrency as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+          {#each sameCurrency as w (w.id)}<option value={w.id}>{nameOf(w)}</option>{/each}
         </select>
       </label>
     {/if}

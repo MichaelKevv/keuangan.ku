@@ -1,9 +1,11 @@
+import { nameOf } from './i18n';
 import { parseAmount } from './money';
 
 /**
  * Input teks cepat: "bensin 20rb bca", "gaji 5jt", "transfer 100rb bca ke tunai".
  * Murni dan di perangkat: tidak ada teks yang dikirim ke mana pun, tanpa AI. Pencocokan memakai
- * nama dompet/kategori milik pengguna + kamus kata kunci untuk kategori bawaan.
+ * nama dompet/kategori milik pengguna (juga nama bawaan yang diterjemahkan) + kamus kata kunci
+ * Indonesia dan Inggris untuk kategori bawaan; keduanya selalu aktif karena orang biasa mencampur.
  */
 
 export interface QuickWallet {
@@ -42,8 +44,16 @@ const INCOME_WORDS = new Set([
   'cashback',
   'bunga',
   'dividen',
+  'salary',
+  'paycheck',
+  'income',
+  'received',
+  'refund',
+  'dividend',
 ]);
-const TRANSFER_WORDS = new Set(['transfer', 'tf', 'pindah', 'pindahkan']);
+const TRANSFER_WORDS = new Set(['transfer', 'tf', 'pindah', 'pindahkan', 'move']);
+const FROM_WORDS = new Set(['dari', 'from']);
+const TO_WORDS = new Set(['ke', 'to']);
 
 /** Kata kunci per nama kategori bawaan. Kategori buatan pengguna dicocokkan lewat namanya. */
 const KEYWORDS: Record<string, string[]> = {
@@ -66,6 +76,11 @@ const KEYWORDS: Record<string, string[]> = {
     'teh',
     'resto',
     'cafe',
+    'food',
+    'coffee',
+    'breakfast',
+    'dinner',
+    'restaurant',
   ],
   transport: [
     'bensin',
@@ -83,21 +98,97 @@ const KEYWORDS: Record<string, string[]> = {
     'tambal',
     'pertamax',
     'pertalite',
+    'fuel',
+    'petrol',
+    'parking',
+    'toll',
+    'taxi',
+    'train',
   ],
-  belanja: ['belanja', 'beli', 'shopee', 'tokopedia', 'indomaret', 'alfamart', 'baju', 'lazada'],
-  tagihan: ['listrik', 'pln', 'pdam', 'cicilan', 'kredivo', 'kos', 'sewa', 'bpjs', 'tagihan'],
-  'pulsa & internet': ['pulsa', 'paket data', 'internet', 'wifi', 'indihome', 'kuota'],
-  kesehatan: ['obat', 'dokter', 'apotek', 'klinik', 'vitamin'],
-  hiburan: ['nonton', 'bioskop', 'netflix', 'game', 'spotify', 'konser'],
-  pendidikan: ['sekolah', 'kuliah', 'buku', 'kursus', 'spp'],
-  'zakat & donasi': ['zakat', 'infaq', 'sedekah', 'donasi', 'amal'],
-  gaji: ['gaji'],
+  belanja: [
+    'belanja',
+    'beli',
+    'shopee',
+    'tokopedia',
+    'indomaret',
+    'alfamart',
+    'baju',
+    'lazada',
+    'shopping',
+    'groceries',
+    'buy',
+    'clothes',
+  ],
+  tagihan: [
+    'listrik',
+    'pln',
+    'pdam',
+    'cicilan',
+    'kredivo',
+    'kos',
+    'sewa',
+    'bpjs',
+    'tagihan',
+    'electricity',
+    'rent',
+    'bill',
+    'bills',
+    'installment',
+  ],
+  'pulsa & internet': [
+    'pulsa',
+    'paket data',
+    'internet',
+    'wifi',
+    'indihome',
+    'kuota',
+    'phone credit',
+    'data plan',
+  ],
+  kesehatan: [
+    'obat',
+    'dokter',
+    'apotek',
+    'klinik',
+    'vitamin',
+    'medicine',
+    'doctor',
+    'pharmacy',
+    'clinic',
+  ],
+  hiburan: [
+    'nonton',
+    'bioskop',
+    'netflix',
+    'game',
+    'spotify',
+    'konser',
+    'movie',
+    'cinema',
+    'concert',
+  ],
+  pendidikan: [
+    'sekolah',
+    'kuliah',
+    'buku',
+    'kursus',
+    'spp',
+    'school',
+    'tuition',
+    'book',
+    'books',
+    'course',
+  ],
+  'zakat & donasi': ['zakat', 'infaq', 'sedekah', 'donasi', 'amal', 'donation', 'charity'],
+  gaji: ['gaji', 'salary', 'paycheck'],
   bonus: ['bonus', 'thr'],
   usaha: ['jualan', 'omzet', 'usaha'],
 };
 
 const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}.,&]/gu, '');
 const words = (s: string) => s.trim().split(/\s+/).map(norm).filter(Boolean);
+/** Nama tersimpan dan nama tampilannya ("Tunai" dan "Cash"): keduanya boleh diketik pengguna. */
+const aliases = (x: { id: string; name: string }) => [...new Set([x.name, nameOf(x)])].map(words);
 
 /** Posisi awal urutan kata `seq` di `tokens` pada indeks yang belum terpakai, atau -1. */
 function findSeq(tokens: string[], used: boolean[], seq: string[]): number {
@@ -154,14 +245,16 @@ export function parseQuickEntry(
   for (let k = 0; k < amt.length; k++) used[amt.index + k] = true;
 
   // Dompet: nama terpanjang dulu agar "Tabungan BCA" menang atas "BCA".
-  const byLength = [...wallets].sort((a, b) => words(b.name).length - words(a.name).length);
+  const byLength = wallets
+    .flatMap((wallet) => aliases(wallet).map((seq) => ({ wallet, seq })))
+    .sort((a, b) => b.seq.length - a.seq.length);
   const found: { wallet: QuickWallet; at: number; len: number }[] = [];
   const probe = [...used];
-  for (const w of byLength) {
-    const seq = words(w.name);
+  for (const { wallet, seq } of byLength) {
+    if (found.some((f) => f.wallet === wallet)) continue;
     const at = findSeq(tokens, probe, seq);
     if (at >= 0) {
-      found.push({ wallet: w, at, len: seq.length });
+      found.push({ wallet, at, len: seq.length });
       for (let k = 0; k < seq.length; k++) probe[at + k] = true;
     }
   }
@@ -176,15 +269,16 @@ export function parseQuickEntry(
   if (isTransfer) {
     let [from, to] = [found[0]!, found[1]!];
     // "dari X ke Y" ditulis terbalik: "ke Y dari X"
-    if (tokens[from.at - 1] === 'ke' && tokens[to.at - 1] === 'dari') [from, to] = [to, from];
+    if (TO_WORDS.has(tokens[from.at - 1]!) && FROM_WORDS.has(tokens[to.at - 1]!)) {
+      [from, to] = [to, from];
+    }
     walletId = from.wallet.id;
     toWalletId = to.wallet.id;
     consume(from);
     consume(to);
     for (let i = 0; i < tokens.length; i++) {
-      if (TRANSFER_WORDS.has(tokens[i]!) || tokens[i] === 'dari' || tokens[i] === 'ke') {
-        used[i] = true;
-      }
+      const t = tokens[i]!;
+      if (TRANSFER_WORDS.has(t) || FROM_WORDS.has(t) || TO_WORDS.has(t)) used[i] = true;
     }
   } else if (found[0]) {
     walletId = found[0].wallet.id;
@@ -204,7 +298,7 @@ export function parseQuickEntry(
       const pool = categories.filter((c) => c.kind === k);
       // 1) nama kategori persis (milik pengguna, termasuk yang dibuat sendiri)
       for (const c of pool) {
-        if (findSeq(tokens, used, words(c.name)) >= 0) {
+        if (aliases(c).some((seq) => findSeq(tokens, used, seq) >= 0)) {
           kind = k;
           categoryId = c.id;
           break outer;

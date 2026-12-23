@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, storedName, t as _ } from '@tl/core';
   import {
     BASE_CURRENCY,
     CURRENCIES,
@@ -81,7 +81,7 @@
   }
   function startEdit(w: Wallet) {
     editingId = w.id;
-    name = w.name;
+    name = nameOf(w);
     kind = w.kind;
     openingText = w.openingBalance ? plainAmount(w.openingBalance, w.currency) : '';
     formOpen = true;
@@ -95,8 +95,11 @@
       return;
     }
     try {
-      if (editingId) await updateWallet(editingId, { name, kind, openingBalance: opening });
-      else await addWallet({ name, kind, openingBalance: opening, currency });
+      if (editingId) {
+        const cur = wallets.current.find((w) => w.id === editingId);
+        const stored = cur ? storedName(cur, name) : name;
+        await updateWallet(editingId, { name: stored, kind, openingBalance: opening });
+      } else await addWallet({ name, kind, openingBalance: opening, currency });
       formOpen = false;
       error = '';
     } catch (err) {
@@ -112,7 +115,7 @@
     }
   }
   async function remove(w: Wallet) {
-    if (!confirm(_('Hapus dompet "{0}"?', w.name))) return;
+    if (!confirm(_('Hapus dompet "{0}"?', nameOf(w)))) return;
     try {
       await deleteWallet(w.id);
       error = '';
@@ -248,7 +251,7 @@
                 <Icon svg={icons.wallet} size={19} />
               </span>
               <div class="min-w-0 flex-1">
-                <p class="truncate font-semibold">{w.name}</p>
+                <p class="truncate font-semibold">{nameOf(w)}</p>
                 <p class="text-xs text-muted">
                   {KINDS.find((k) => k.value === w.kind)?.label}{w.currency === BASE_CURRENCY
                     ? ''
@@ -262,7 +265,7 @@
               <div class="flex shrink-0 lg:-mx-2 lg:-mb-2 lg:border-t lg:border-line lg:pt-2">
                 <button
                   class="btn btn-ghost btn-icon"
-                  aria-label={_('Ubah {0}', w.name)}
+                  aria-label={_('Ubah {0}', nameOf(w))}
                   title={_('Ubah')}
                   onclick={() => startEdit(w)}
                 >
@@ -270,7 +273,7 @@
                 </button>
                 <button
                   class="btn btn-ghost btn-icon"
-                  aria-label={_('Arsipkan {0}', w.name)}
+                  aria-label={_('Arsipkan {0}', nameOf(w))}
                   title={_('Arsipkan')}
                   onclick={() => archive(w, true)}
                 >
@@ -278,7 +281,7 @@
                 </button>
                 <button
                   class="btn btn-ghost btn-icon hover:text-expense"
-                  aria-label={_('Hapus {0}', w.name)}
+                  aria-label={_('Hapus {0}', nameOf(w))}
                   title={_('Hapus')}
                   onclick={() => remove(w)}
                 >
@@ -313,7 +316,7 @@
             {#each archived as w (w.id)}
               <li class="flex items-center justify-between gap-2 p-3">
                 <div class="min-w-0">
-                  <p class="truncate font-medium text-muted">{w.name}</p>
+                  <p class="truncate font-medium text-muted">{nameOf(w)}</p>
                   <p class="num text-xs text-muted">
                     {balanceOf(w)}
                   </p>
@@ -361,7 +364,7 @@
                 value={fromId}
                 onchange={(e) => (from = e.currentTarget.value)}
               >
-                {#each active as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+                {#each active as w (w.id)}<option value={w.id}>{nameOf(w)}</option>{/each}
               </select>
             </label>
             <label class="field-label">
@@ -372,7 +375,7 @@
                 onchange={(e) => (to = e.currentTarget.value)}
               >
                 {#each targets as w (w.id)}
-                  <option value={w.id}>{w.name}</option>
+                  <option value={w.id}>{nameOf(w)}</option>
                 {/each}
               </select>
             </label>

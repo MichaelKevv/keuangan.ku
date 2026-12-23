@@ -32,6 +32,22 @@ export function tc(context: string, text: string, ...args: readonly (string | nu
   return fill(dict?.[`${context}|${text}`] ?? text, args);
 }
 
+/** Awalan id data bawaan (dompet "Tunai" + kategori awal); lihat seedId() di aplikasi. */
+export const SEED_ID_PREFIX = '00000000-0000-7000-8000-';
+
+/**
+ * Nama dompet/kategori untuk DITAMPILKAN. Data bawaan tersimpan dalam bahasa Indonesia (agar sync,
+ * ekspor, dan impor ulang konsisten) dan hanya diterjemahkan di tampilan; nama buatan pengguna apa adanya.
+ */
+export function nameOf(item: { id: string; name: string }): string {
+  return item.id.startsWith(SEED_ID_PREFIX) ? tc('seed', item.name) : item.name;
+}
+
+/** Nama untuk DISIMPAN dari formulir ubah: bila tidak diganti pengguna, pertahankan nama aslinya. */
+export function storedName(item: { id: string; name: string }, typed: string): string {
+  return typed.trim() === nameOf(item) ? item.name : typed;
+}
+
 function fill(out: string, args: readonly (string | number)[]): string {
   if (args.length === 0) return out;
   return out.replace(/\{(\d)\}/g, (m, i: string) => {

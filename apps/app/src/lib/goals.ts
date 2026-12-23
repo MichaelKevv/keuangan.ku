@@ -47,7 +47,7 @@ export async function addGoalDeposit(
     const deposits = await db.goalDeposits.where('goalId').equals(goalId).toArray();
     const { saved } = goalProgress(goal, deposits);
     if (Number.isSafeInteger(amount) && saved + amount < 0) {
-      throw new Error('Penarikan melebihi dana yang terkumpul');
+      throw new Error(_('Penarikan melebihi dana yang terkumpul'));
     }
     const now = Date.now();
     const deposit = goalDepositSchema.parse({

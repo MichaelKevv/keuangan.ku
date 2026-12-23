@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import {
     categoryBreakdown,
     formatRupiah,
@@ -35,7 +35,7 @@
 
   const catLabel = (id: string | null) => {
     const c = catOf(id);
-    return c ? `${c.icon} ${c.name}` : _('Tanpa kategori');
+    return c ? `${c.icon} ${nameOf(c)}` : _('Tanpa kategori');
   };
   const colorOf = (id: string | null) => catOf(id)?.color ?? '#94a3b8';
 

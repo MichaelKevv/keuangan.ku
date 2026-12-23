@@ -86,6 +86,27 @@ test('bahasa Inggris: dipilih di Profil, berlaku setelah muat ulang dan bisa dik
   await expect(page.getByRole('heading', { name: 'Profil', exact: true })).toBeVisible();
 });
 
+test('bahasa Inggris: nama bawaan diterjemahkan hanya di tampilan', async ({ page }) => {
+  // Tunggu data awal dibuat, lalu ganti bahasa.
+  await quickAdd(page, 'parkir 2rb');
+  await page.goto('/profile');
+  await page.getByRole('radio', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible();
+
+  await page.goto('/categories');
+  await expect(page.getByText('Food & Drinks')).toBeVisible();
+  // Simpan formulir ubah tanpa mengganti nama: data tersimpan tidak boleh jadi bahasa Inggris.
+  await page.getByRole('button', { name: 'Edit Food & Drinks' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeHidden();
+
+  await page.goto('/profile');
+  await page.getByRole('radio', { name: 'Indonesia' }).click();
+  await expect(page.getByRole('heading', { name: 'Profil', exact: true })).toBeVisible();
+  await page.goto('/categories');
+  await expect(page.getByText('Makan & Minum')).toBeVisible();
+});
+
 test('ekspor CSV menghasilkan berkas dengan transaksi', async ({ page }) => {
   await quickAdd(page, 'makan 30rb');
   await page.goto('/profile');

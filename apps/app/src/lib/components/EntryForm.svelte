@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import { BASE_CURRENCY, parseMoneyInput } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -105,7 +105,7 @@
         onchange={(e) => (categoryId = e.currentTarget.value)}
       >
         {#each kindCategories as c (c.id)}
-          <option value={c.id}>{c.icon} {c.name}</option>
+          <option value={c.id}>{c.icon} {nameOf(c)}</option>
         {/each}
       </select>
     </label>
@@ -117,7 +117,7 @@
         onchange={(e) => (walletId = e.currentTarget.value)}
       >
         {#each wallets.current as w (w.id)}
-          <option value={w.id}>{w.name}</option>
+          <option value={w.id}>{nameOf(w)}</option>
         {/each}
       </select>
     </label>

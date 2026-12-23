@@ -6,6 +6,7 @@ import {
   formatRupiah,
   htmlReport,
   monthSummary,
+  nameOf,
   periodOf,
   periodRange,
   transactionRows,
@@ -40,8 +41,8 @@ export function periodReportHtml(
     .filter((t) => t.deletedAt === null && t.occurredAt >= start && t.occurredAt < end)
     .sort((a, b) => a.occurredAt - b.occurredAt);
   const s = monthSummary(txs, month, startDay);
-  const wName = new Map(wallets.map((w) => [w.id, w.name]));
-  const cName = new Map(categories.map((c) => [c.id, c.name]));
+  const wName = new Map(wallets.map((w) => [w.id, nameOf(w)]));
+  const cName = new Map(categories.map((c) => [c.id, nameOf(c)]));
   const catRows = categoryBreakdown(txs, month, 'expense', startDay).map((c) => [
     c.categoryId ? (cName.get(c.categoryId) ?? '?') : _('Tanpa kategori'),
     formatRupiah(c.total),

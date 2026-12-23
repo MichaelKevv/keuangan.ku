@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { SEED_ID_PREFIX, setDictionary } from './i18n';
 import { parseQuickEntry } from './quick';
 
 const wallets = [
@@ -135,5 +136,41 @@ describe('parseQuickEntry', () => {
   it('tidak crash pada karakter aneh', () => {
     expect(parse('!!! 20rb ???')).toMatchObject({ amount: 20_000 });
     expect(parse('😀 20rb')).toMatchObject({ amount: 20_000 });
+  });
+});
+
+describe('parseQuickEntry bahasa Inggris', () => {
+  afterEach(() => setDictionary('id', null));
+
+  it('kata kunci Inggris berlaku di semua bahasa', () => {
+    expect(parse('coffee 20k bca')).toMatchObject({ categoryId: 'c-makan', walletId: 'w-bca' });
+    expect(parse('fuel 50k')).toMatchObject({ categoryId: 'c-trans', kind: 'expense' });
+    expect(parse('salary 5000k')).toMatchObject({ categoryId: 'c-gaji', kind: 'income' });
+    expect(parse('refund 10k')).toMatchObject({ categoryId: null, kind: 'income' });
+  });
+
+  it('transfer: from/to, termasuk urutan terbalik', () => {
+    const want = { kind: 'transfer', walletId: 'w-bca', toWalletId: 'w-gopay', note: '' };
+    expect(parse('transfer 100k from bca to gopay')).toMatchObject(want);
+    expect(parse('move 100k to gopay from bca')).toMatchObject(want);
+  });
+
+  it('nama bawaan bisa diketik dalam bahasa tampilan maupun aslinya', () => {
+    const cash = { id: `${SEED_ID_PREFIX}000000000000`, name: 'Tunai' };
+    const other = {
+      id: `${SEED_ID_PREFIX}000100000006`,
+      name: 'Hiburan',
+      kind: 'expense' as const,
+    };
+    const run = (t: string) => parseQuickEntry(t, [cash, wallets[1]!], [other]);
+    expect(run('xyz 10k cash')!.walletId).toBeNull(); // bahasa Indonesia: "Cash" bukan nama dompet
+    setDictionary('en', { 'seed|Tunai': 'Cash', 'seed|Hiburan': 'Entertainment' });
+    expect(run('entertainment 10k cash')).toMatchObject({
+      walletId: cash.id,
+      categoryId: other.id,
+    });
+    expect(run('hiburan 10k tunai')).toMatchObject({ walletId: cash.id, categoryId: other.id });
+    // Dua sebutan untuk dompet yang sama bukan transfer.
+    expect(run('transfer 10k cash tunai')!.kind).toBe('expense');
   });
 });

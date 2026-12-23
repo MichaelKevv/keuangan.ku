@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, storedName, t as _ } from '@tl/core';
   import type { Category } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -43,7 +43,7 @@
   }
   function startEdit(c: Category) {
     editingId = c.id;
-    name = c.name;
+    name = nameOf(c);
     icon = c.icon;
     color = c.color;
     formOpen = true;
@@ -54,8 +54,10 @@
   async function save(e: SubmitEvent) {
     e.preventDefault();
     try {
-      if (editingId) await updateCategory(editingId, { name, icon, color });
-      else await addCategory({ name, kind: tab, icon, color });
+      if (editingId) {
+        const cur = categories.current.find((c) => c.id === editingId);
+        await updateCategory(editingId, { name: cur ? storedName(cur, name) : name, icon, color });
+      } else await addCategory({ name, kind: tab, icon, color });
       formOpen = false;
       error = '';
     } catch (err) {
@@ -70,7 +72,7 @@
     }
   }
   async function remove(c: Category) {
-    if (!confirm(_('Hapus kategori "{0}"?', c.name))) return;
+    if (!confirm(_('Hapus kategori "{0}"?', nameOf(c)))) return;
     try {
       await deleteCategory(c.id);
       error = '';
@@ -179,14 +181,14 @@
                 {c.icon}
               </span>
               <p class="min-w-0 flex-1 truncate font-semibold">
-                {c.name}{#if c.archived}<span class="ml-2 text-xs font-normal text-muted">
+                {nameOf(c)}{#if c.archived}<span class="ml-2 text-xs font-normal text-muted">
                     {_('(arsip)')}
                   </span>{/if}
               </p>
               <div class="flex shrink-0">
                 <button
                   class="btn btn-ghost btn-icon"
-                  aria-label={_('Ubah {0}', c.name)}
+                  aria-label={_('Ubah {0}', nameOf(c))}
                   title={_('Ubah')}
                   onclick={() => startEdit(c)}
                 >
@@ -194,7 +196,7 @@
                 </button>
                 <button
                   class="btn btn-ghost btn-icon"
-                  aria-label="{c.archived ? _('Pulihkan') : _('Arsipkan')} {c.name}"
+                  aria-label="{c.archived ? _('Pulihkan') : _('Arsipkan')} {nameOf(c)}"
                   title={c.archived ? _('Pulihkan') : _('Arsipkan')}
                   onclick={() => archive(c, !c.archived)}
                 >
@@ -202,7 +204,7 @@
                 </button>
                 <button
                   class="btn btn-ghost btn-icon hover:text-expense"
-                  aria-label={_('Hapus {0}', c.name)}
+                  aria-label={_('Hapus {0}', nameOf(c))}
                   title={_('Hapus')}
                   onclick={() => remove(c)}
                 >

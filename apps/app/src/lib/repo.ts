@@ -1,5 +1,5 @@
 import { t as _ } from '@tl/core';
-import { uuidv7 } from '@tl/core';
+import { SEED_ID_PREFIX, uuidv7 } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
   budgetSchema,
@@ -156,7 +156,7 @@ const DEFAULT_INCOME: [string, string, string][] = [
  */
 export function seedId(group: number, index: number): string {
   const tail = String(group).padStart(4, '0') + String(index).padStart(8, '0');
-  return `00000000-0000-7000-8000-${tail}`;
+  return SEED_ID_PREFIX + tail;
 }
 
 /**
@@ -164,6 +164,9 @@ export function seedId(group: number, index: number): string {
  * selalu menang last-write-wins atas data bawaan perangkat baru.
  */
 const SEED_UPDATED_AT = 1;
+
+/** Nama bawaan; masing-masing butuh terjemahan `seed|<nama>` di kamus (dijaga en.test.ts). */
+export const SEED_NAMES = ['Tunai', ...[...DEFAULT_EXPENSE, ...DEFAULT_INCOME].map(([n]) => n)];
 
 /** Isi data awal (dompet "Tunai" + kategori umum Indonesia) sekali saja, aman dipanggil berulang. */
 export async function ensureSeed(): Promise<void> {

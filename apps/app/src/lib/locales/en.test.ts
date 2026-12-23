@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { SEED_NAMES } from '../repo';
 import en from './en';
 
 // Kumpulkan semua kunci terjemahan dari kode: _('...'), t('...'), tc('konteks', '...').
@@ -51,6 +52,10 @@ describe('kamus bahasa Inggris', () => {
   it('setiap teks di kode punya terjemahan', () => {
     const missing = [...keys].filter(([k]) => !(k in en)).map(([k, f]) => `${k}  (${f})`);
     expect(missing).toEqual([]);
+  });
+
+  it('setiap nama dompet/kategori bawaan punya terjemahan', () => {
+    expect(SEED_NAMES.filter((n) => !(`seed|${n}` in en))).toEqual([]);
   });
 
   it('placeholder {n} sama di sumber dan terjemahan', () => {

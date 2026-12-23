@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import { formatRupiah, parseAmount, splitByShares } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -132,7 +132,7 @@
           value={activeWallet}
           onchange={(e) => (walletId = e.currentTarget.value)}
         >
-          {#each wallets.current as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+          {#each wallets.current as w (w.id)}<option value={w.id}>{nameOf(w)}</option>{/each}
         </select>
       </label>
       <label class="field-label">
@@ -141,7 +141,7 @@
           <option value="">{_('Tanpa kategori')}</option>
           {#each categories.current as c (c.id)}<option value={c.id}>
               {c.icon}
-              {c.name}
+              {nameOf(c)}
             </option>{/each}
         </select>
       </label>
@@ -171,7 +171,7 @@
               class="field num w-20 text-center"
               type="number"
               min="0"
-              aria-label={_('Bobot {0}', p.name || 'saya')}
+              aria-label={_('Bobot {0}', p.name || _('saya'))}
               bind:value={p.share}
             />
           {/if}

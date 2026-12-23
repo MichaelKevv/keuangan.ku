@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import {
     BASE_CURRENCY,
     dayKey,
@@ -214,7 +214,7 @@
             aria-checked={activeWallet?.id === w.id}
             onclick={() => (walletId = w.id)}
           >
-            {w.name}
+            {nameOf(w)}
           </button>
         {/each}
       </div>
@@ -227,7 +227,7 @@
             aria-checked={activeTo?.id === w.id}
             onclick={() => (toWalletId = w.id)}
           >
-            {w.name}
+            {nameOf(w)}
           </button>
         {:else}
           <span class="text-sm text-muted">
@@ -252,7 +252,7 @@
           >
             {c.icon}
           </span>
-          <span class="w-full truncate text-center text-[11px] font-semibold">{c.name}</span>
+          <span class="w-full truncate text-center text-[11px] font-semibold">{nameOf(c)}</span>
         </button>
       {/each}
     </div>
@@ -264,7 +264,7 @@
           aria-checked={activeWallet?.id === w.id}
           onclick={() => (walletId = w.id)}
         >
-          {w.name}
+          {nameOf(w)}
         </button>
       {/each}
     </div>

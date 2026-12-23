@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _, dateLocale } from '@tl/core';
+  import { nameOf, t as _, dateLocale } from '@tl/core';
   import {
     BASE_CURRENCY,
     billsForMonth,
@@ -36,7 +36,7 @@
   const now = Date.now();
   let month = $state(monthOf(now));
   const bills = $derived(billsForMonth(items.current, txs.current, month, now));
-  const walletName = $derived(new Map(wallets.current.map((w) => [w.id, w.name])));
+  const walletName = $derived(new Map(wallets.current.map((w) => [w.id, nameOf(w)])));
   const currencyOf = $derived(new Map(wallets.current.map((w) => [w.id, w.currency])));
   /** Nominal jadwal dalam mata uang dompetnya. */
   const money = (r: Recurring) =>
@@ -267,7 +267,7 @@
             value={activeWalletId}
             onchange={(e) => (walletId = e.currentTarget.value)}
           >
-            {#each wallets.current as w (w.id)}<option value={w.id}>{w.name}</option>{/each}
+            {#each wallets.current as w (w.id)}<option value={w.id}>{nameOf(w)}</option>{/each}
           </select>
         </label>
         {#if kind === 'transfer'}
@@ -279,7 +279,7 @@
               onchange={(e) => (toWalletId = e.currentTarget.value)}
             >
               {#each wallets.current.filter((w) => w.id !== activeWalletId && w.currency === currencyOf.get(activeWalletId)) as w (w.id)}
-                <option value={w.id}>{w.name}</option>
+                <option value={w.id}>{nameOf(w)}</option>
               {/each}
             </select>
           </label>
@@ -294,7 +294,7 @@
               <option value="">{_('Tanpa kategori')}</option>
               {#each kindCategories as c (c.id)}<option value={c.id}>
                   {c.icon}
-                  {c.name}
+                  {nameOf(c)}
                 </option>{/each}
             </select>
           </label>

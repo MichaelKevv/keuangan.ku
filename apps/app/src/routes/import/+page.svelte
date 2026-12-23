@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import {
     EMPTY_MAP,
     dayKey,
@@ -181,7 +181,7 @@
               value={defaultWallet}
               onchange={(e) => (walletChoice = e.currentTarget.value)}
             >
-              {#each wallets.current as w (w.id)}<option value={w.name}>{w.name}</option>{/each}
+              {#each wallets.current as w (w.id)}<option value={w.name}>{nameOf(w)}</option>{/each}
             </select>
           </label>
         {/if}

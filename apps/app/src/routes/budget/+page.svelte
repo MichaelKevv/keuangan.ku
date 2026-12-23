@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t as _ } from '@tl/core';
+  import { nameOf, t as _ } from '@tl/core';
   import {
     budgetProgress,
     formatRupiah,
@@ -29,7 +29,7 @@
   const catOf = (id: string | null) => categories.current.find((c) => c.id === id);
   const label = (id: string | null) => {
     const c = catOf(id);
-    return c ? `${c.icon} ${c.name}` : _('Kategori');
+    return c ? `${c.icon} ${nameOf(c)}` : _('Kategori');
   };
   const unbudgeted = $derived(
     categories.current.filter(
@@ -182,7 +182,10 @@
               value={newCategoryId}
               onchange={(e) => (newCategory = e.currentTarget.value)}
             >
-              {#each unbudgeted as c (c.id)}<option value={c.id}>{c.icon} {c.name}</option>{/each}
+              {#each unbudgeted as c (c.id)}<option value={c.id}>
+                  {c.icon}
+                  {nameOf(c)}
+                </option>{/each}
             </select>
           </label>
           <label class="field-label lg:w-40">
