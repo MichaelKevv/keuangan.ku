@@ -72,6 +72,9 @@ importers:
       '@capacitor/core':
         specifier: ^9.2.0
         version: 9.2.0
+      '@capacitor/local-notifications':
+        specifier: ^9.0.1
+        version: 9.0.1(@capacitor/core@9.2.0)
       '@fontsource-variable/plus-jakarta-sans':
         specifier: ^5.3.1
         version: 5.3.1
@@ -191,6 +194,11 @@ packages:
 
   '@capacitor/core@9.2.0':
     resolution: {integrity: sha512-9vQsUqeDrHHhfZPcqbgcg2X/0QEy3rzIlt6UxL2ozgSnET3ELJBDxJedMl9bHyfeCrOnEmdYBLDyuGPgEVUiWA==}
+
+  '@capacitor/local-notifications@9.0.1':
+    resolution: {integrity: sha512-21n+SrtB7Oh19QYFgmQg3fIYhBlCqYyav2HnCNxqdpovIv4JYxAeEQK+OrXOXLLbcXuo8g2bFeZvxsAqFaY+5A==}
+    peerDependencies:
+      '@capacitor/core': '>=9.0.0'
 
   '@cloudflare/kv-asset-handler@0.5.1':
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
@@ -2660,6 +2668,10 @@ snapshots:
   '@capacitor/core@9.2.0':
     dependencies:
       tslib: 2.9.1
+
+  '@capacitor/local-notifications@9.0.1(@capacitor/core@9.2.0)':
+    dependencies:
+      '@capacitor/core': 9.2.0
 
   '@cloudflare/kv-asset-handler@0.5.1': {}
 

@@ -120,7 +120,7 @@ describe('plugin auto-catat', () => {
     // Tiruan perilaku Capacitor: properti apa pun, termasuk `then`, menjadi panggilan native.
     const methods: Record<string, () => Promise<unknown>> = {
       isEnabled: async () => ({ enabled: true }),
-      drain: async () => ({ items: [] }),
+      pending: async () => ({ items: [] }),
     };
     const proxy = new Proxy(
       {},
@@ -144,6 +144,41 @@ describe('plugin auto-catat', () => {
       vi.unstubAllGlobals();
     }
   });
+});
+
+it('antrean notifikasi baru dihapus setelah dicatat; gagal mencatat = tetap di antrean', async () => {
+  const items = [{ packageName: 'id.dana', title: 'DANA', text: 'x', postedAt: 1 }];
+  const done = vi.fn(async () => {});
+  const processNotifications = vi.fn().mockRejectedValueOnce(new Error('basis data'));
+  processNotifications.mockResolvedValue({ recorded: 0, unmatchedSources: ['DANA'] });
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+  });
+  vi.doMock('./autocatat', () => ({ processNotifications }));
+  vi.doMock('@capacitor/core', () => ({
+    registerPlugin: () => ({
+      isEnabled: async () => ({ enabled: true }),
+      pending: async () => ({ items }),
+      done,
+    }),
+  }));
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+  try {
+    const m = await import('./native');
+    await expect(m.runAutoCapture()).rejects.toThrow('basis data');
+    expect(done).not.toHaveBeenCalled();
+    const both = [m.runAutoCapture(), m.runAutoCapture()];
+    await Promise.all(both);
+    expect(processNotifications).toHaveBeenCalledTimes(2);
+    expect(done).toHaveBeenCalledWith({ count: 1 });
+    expect(m.unmatchedSources()).toEqual(['DANA']);
+  } finally {
+    vi.doUnmock('./autocatat');
+    vi.doUnmock('@capacitor/core');
+    vi.unstubAllGlobals();
+  }
 });
 
 it('halaman pembayaran di Android dibuka di Custom Tab, aplikasi tidak berpindah halaman', async () => {

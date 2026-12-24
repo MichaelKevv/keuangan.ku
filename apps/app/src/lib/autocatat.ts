@@ -1,4 +1,5 @@
 import { parseNotification, parseQuickEntry, type NotificationInput } from '@tl/core';
+import { recentEntries } from './history';
 import { db } from './db';
 import { addTransaction } from './repo';
 
@@ -35,9 +36,20 @@ export async function processNotifications(
   const wallets = await db.wallets.filter((w) => w.deletedAt === null && !w.archived).toArray();
   const categories = await db.categories.filter((c) => c.deletedAt === null).toArray();
   const seenRow = await db.meta.get(SEEN_KEY);
+  const past = await recentEntries();
   let seen: Seen = Array.isArray(seenRow?.value) ? (seenRow!.value as Seen) : [];
   const horizon = Math.max(0, ...items.map((i) => i.postedAt)) - DEDUPE_MS * 5;
   seen = seen.filter((s) => s.at >= horizon);
+
+  /** Dompet yang namanya memuat `text`, atau sebaliknya ("BANK BRI" -> dompet "BRI"). */
+  const named = (text: string) => {
+    const s = text.toLowerCase();
+    if (!s) return undefined;
+    return (
+      wallets.find((w) => w.name.toLowerCase().includes(s)) ??
+      wallets.find((w) => s.split(/[^a-z0-9]+/).includes(w.name.toLowerCase()))
+    );
+  };
 
   for (const item of [...items].sort((a, b) => a.postedAt - b.postedAt)) {
     const parsed = parseNotification(item);
@@ -45,22 +57,45 @@ export async function processNotifications(
       result.ignored++;
       continue;
     }
-    if (
-      seen.some((s) => s.key === parsed.fingerprint && Math.abs(item.postedAt - s.at) <= DEDUPE_MS)
-    ) {
+    const wallet = named(parsed.source);
+    // Isi saldo antar dompet sendiri = transfer. Bank dan e-wallet sama-sama memberi tahu, jadi
+    // kuncinya memakai pasangan dompet agar tercatat sekali.
+    const other = parsed.topUp ? named(parsed.counterparty) : undefined;
+    const transfer =
+      wallet && other && other !== wallet && other.currency === wallet.currency
+        ? parsed.kind === 'income'
+          ? { from: other.id, to: wallet.id }
+          : { from: wallet.id, to: other.id }
+        : null;
+    const key = transfer
+      ? `transfer|${transfer.from}|${transfer.to}|${parsed.amount}`
+      : parsed.fingerprint;
+    if (seen.some((s) => s.key === key && Math.abs(item.postedAt - s.at) <= DEDUPE_MS)) {
       result.duplicates++;
       continue;
     }
-    const src = parsed.source.toLowerCase();
-    const wallet = wallets.find((w) => w.name.toLowerCase().includes(src));
     if (!wallet) {
       if (!result.unmatchedSources.includes(parsed.source))
         result.unmatchedSources.push(parsed.source);
       continue;
     }
-    // Kategori dari pihak lawan memakai kamus kata kunci yang sama dengan catat cepat.
+    if (transfer) {
+      await addTransaction({
+        kind: 'transfer',
+        amount: parsed.amount,
+        walletId: transfer.from,
+        toWalletId: transfer.to,
+        categoryId: null,
+        note: '(otomatis)',
+        occurredAt: item.postedAt,
+      });
+      seen.push({ key, at: item.postedAt });
+      result.recorded++;
+      continue;
+    }
+    // Kategori dari pihak lawan memakai riwayat dan kamus kata kunci yang sama dengan catat cepat.
     const guess = parsed.counterparty
-      ? parseQuickEntry(`${parsed.counterparty} ${parsed.amount}`, [], categories)
+      ? parseQuickEntry(`${parsed.counterparty} ${parsed.amount}`, [], categories, undefined, past)
       : null;
     const kindMatches = guess && guess.kind === parsed.kind;
     await addTransaction({
@@ -74,7 +109,7 @@ export async function processNotifications(
       ),
       occurredAt: item.postedAt,
     });
-    seen.push({ key: parsed.fingerprint, at: item.postedAt });
+    seen.push({ key, at: item.postedAt });
     result.recorded++;
   }
   await db.meta.put({ key: SEEN_KEY, value: seen });

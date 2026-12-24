@@ -4,4 +4,9 @@
     <string name="title_activity_main">Secukupnya</string>
     <string name="package_name">id.trilinedlabs.keuangan</string>
     <string name="custom_url_scheme">id.trilinedlabs.keuangan</string>
+    <string name="widget_label">Masih boleh belanja hari ini</string>
+    <string name="widget_sample">Rp 95.000</string>
+    <string name="widget_empty">Buka untuk memperbarui jatah</string>
+    <string name="widget_add">Catat</string>
+    <string name="widget_description">Jatah belanja hari ini, dengan tombol Catat</string>
 </resources>

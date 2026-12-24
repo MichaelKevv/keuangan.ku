@@ -6,10 +6,13 @@
     isNative,
     openNotificationAccessSettings,
     runAutoCapture,
+    unmatchedSources,
   } from '#lib/native';
+  import ParserTest from './ParserTest.svelte';
 
   let enabled = $state(false);
   let status = $state('');
+  let unmatched = $state(unmatchedSources());
 
   const refresh = async () => (enabled = await autoCaptureEnabled());
   onMount(() => {
@@ -22,15 +25,8 @@
 
   async function checkNow() {
     const r = await runAutoCapture();
-    status = r
-      ? _('{0} transaksi dicatat', r.recorded) +
-        (r.unmatchedSources.length
-          ? _(
-              '. Buat dompet bernama {0} agar notifikasinya bisa dicatat.',
-              r.unmatchedSources.join(', '),
-            )
-          : '.')
-      : _('Tidak ada notifikasi baru.');
+    unmatched = unmatchedSources();
+    status = r ? _('{0} transaksi dicatat', r.recorded) + '.' : _('Tidak ada notifikasi baru.');
   }
 </script>
 
@@ -52,5 +48,11 @@
       {/if}
     </div>
     {#if status}<p class="notice notice-ok" role="status">{status}</p>{/if}
+    {#if unmatched.length}
+      <p class="text-sm font-semibold">
+        {_('Buat dompet bernama {0} agar notifikasinya bisa dicatat.', unmatched.join(', '))}
+      </p>
+    {/if}
+    <ParserTest />
   </section>
 {/if}

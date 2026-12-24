@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# ML Kit (pembaca struk) membuat kelas Registrar lewat refleksi. Aturan bawaannya tidak menyebut
+# konstruktor, sehingga R8 membuangnya dan pemindaian gagal hanya di APK rilis.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }

@@ -16,7 +16,7 @@ import org.json.JSONObject;
 /**
  * Menangkap notifikasi bank/e-wallet DI PERANGKAT. Hanya paket pada daftar putih yang disimpan;
  * notifikasi aplikasi lain (WhatsApp, SMS, dll.) langsung dibuang tanpa dibaca. Teks disimpan di
- * SharedPreferences privat aplikasi sampai diambil WebView (drain), lalu dihapus. Tidak ada
+ * SharedPreferences privat aplikasi sampai dicatat aplikasi, lalu dihapus. Tidak ada
  * akses jaringan di kelas ini.
  *
  * Daftar paket HARUS sama dengan KNOWN_SOURCES di packages/core/src/notifparse.ts
@@ -67,25 +67,38 @@ public class NotifListenerService extends NotificationListenerService {
 
     static void enqueue(Context ctx, JSONObject item) throws JSONException {
         synchronized (LOCK) {
-            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            JSONArray all = new JSONArray(p.getString(KEY, "[]"));
+            JSONArray all = pending(ctx);
             all.put(item);
             // Batasi antrean: buang yang terlama bila WebView lama tidak mengambil.
             JSONArray kept = new JSONArray();
             for (int i = Math.max(0, all.length() - MAX_ITEMS); i < all.length(); i++) {
                 kept.put(all.get(i));
             }
-            p.edit().putString(KEY, kept.toString()).apply();
+            prefs(ctx).edit().putString(KEY, kept.toString()).apply();
         }
     }
 
-    /** Mengambil seluruh antrean lalu mengosongkannya (atomik terhadap enqueue). */
-    static JSONArray drain(Context ctx) throws JSONException {
+    static JSONArray pending(Context ctx) throws JSONException {
         synchronized (LOCK) {
-            SharedPreferences p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            JSONArray all = new JSONArray(p.getString(KEY, "[]"));
-            p.edit().remove(KEY).apply();
-            return all;
+            return new JSONArray(prefs(ctx).getString(KEY, "[]"));
         }
+    }
+
+    /** Hapus `count` item terlama; yang masuk setelah pending() tetap menunggu. */
+    static void done(Context ctx, int count) throws JSONException {
+        synchronized (LOCK) {
+            JSONArray all = pending(ctx);
+            JSONArray rest = new JSONArray();
+            for (int i = count; i < all.length(); i++) rest.put(all.get(i));
+            prefs(ctx).edit().putString(KEY, rest.toString()).apply();
+        }
+    }
+
+    static void clear(Context ctx) {
+        prefs(ctx).edit().remove(KEY).apply();
+    }
+
+    private static SharedPreferences prefs(Context ctx) {
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 }

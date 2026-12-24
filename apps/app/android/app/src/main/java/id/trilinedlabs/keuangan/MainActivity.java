@@ -12,6 +12,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(SecureTokenPlugin.class);
         registerPlugin(NotificationCapturePlugin.class);
         registerPlugin(SaveFilePlugin.class);
+        registerPlugin(GlancePlugin.class);
+        registerPlugin(VoicePlugin.class);
+        registerPlugin(ReceiptPlugin.class);
+        registerPlugin(BiometricPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -78,6 +78,40 @@ describe('processNotifications', () => {
   });
 });
 
+describe('isi saldo dan kebiasaan pengguna', () => {
+  it('isi saldo antar dompet sendiri = satu transfer, walau bank dan e-wallet sama-sama memberi tahu', async () => {
+    const bri = await addWallet({ name: 'BRI', kind: 'bank', openingBalance: 0 });
+    const gopay = await addWallet({ name: 'GoPay', kind: 'ewallet', openingBalance: 0 });
+    const masuk = n({
+      packageName: 'com.gojek.gopay',
+      title: 'GoPay',
+      text: 'Top up Rp50.000 dari BRI berhasil',
+    });
+    expect((await processNotifications([masuk])).recorded).toBe(1);
+    const keluar = n({
+      packageName: 'id.co.bri.brimo',
+      title: 'BRImo',
+      text: 'Top Up GoPay sebesar Rp50.000 berhasil',
+      postedAt: T0 + 20_000,
+    });
+    expect(await processNotifications([keluar])).toMatchObject({ recorded: 0, duplicates: 1 });
+    const all = await db.transactions.toArray();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ kind: 'transfer', walletId: bri.id, toWalletId: gopay.id });
+  });
+
+  it('kategori yang dikoreksi pengguna dipakai untuk notifikasi berikutnya', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([n()]);
+    const hiburan = (await db.categories.toArray()).find((c) => c.name === 'Hiburan')!;
+    const [t] = await db.transactions.toArray();
+    await db.transactions.update(t!.id, { categoryId: hiburan.id });
+    await processNotifications([n({ postedAt: T0 + 86_400_000 })]);
+    const later = await db.transactions.where('occurredAt').above(T0).first();
+    expect(later?.categoryId).toBe(hiburan.id);
+  });
+});
+
 describe('paritas daftar paket Kotlin/Java <-> TypeScript', () => {
   it('NotifListenerService.ALLOWED sama dengan KNOWN_SOURCES', () => {
     const java = readFileSync(

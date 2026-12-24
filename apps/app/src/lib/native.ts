@@ -139,7 +139,8 @@ export async function listenForLogin(
 interface NotificationCapturePlugin {
   isEnabled(): Promise<{ enabled: boolean }>;
   openSettings(): Promise<void>;
-  drain(): Promise<{ items: import('./autocatat').RawNotification[] }>;
+  pending(): Promise<{ items: import('./autocatat').RawNotification[] }>;
+  done(opts: { count: number }): Promise<void>;
 }
 
 /**
@@ -161,15 +162,33 @@ export async function openNotificationAccessSettings(): Promise<void> {
   if (isNative()) await (await capturePlugin()).plugin.openSettings();
 }
 
-/** Mengambil antrean notifikasi dari native lalu mencatatnya. Dipanggil saat aplikasi dibuka. */
-export async function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult | null> {
+/** Mencatat antrean notifikasi dari native. Dipanggil saat aplikasi dibuka dan kembali ke depan. */
+export function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult | null> {
+  // Satu per satu: dua pemanggilan bersamaan akan membaca antrean yang sama.
+  capturing ??= capture().finally(() => (capturing = null));
+  return capturing;
+}
+const UNMATCHED_KEY = 'capture_unmatched';
+/** Sumber notifikasi terakhir yang tidak punya dompet bernama sama. */
+export const unmatchedSources = (): string[] =>
+  JSON.parse(localStorage.getItem(UNMATCHED_KEY) ?? '[]') as string[];
+
+let capturing: ReturnType<typeof capture> | null = null;
+
+async function capture(): Promise<import('./autocatat').AutoRecordResult | null> {
   if (!isNative()) return null;
   const { plugin } = await capturePlugin();
   if (!(await plugin.isEnabled()).enabled) return null;
-  const { items } = await plugin.drain();
+  const { items } = await plugin.pending();
   if (items.length === 0) return null;
   const { processNotifications } = await import('./autocatat');
-  return processNotifications(items);
+  const result = await processNotifications(items);
+  await plugin.done({ count: items.length });
+  // Diingat untuk Profil: pencatatan biasanya berjalan sendiri tanpa ada yang melihat hasilnya.
+  if (result.unmatchedSources.length) {
+    localStorage.setItem(UNMATCHED_KEY, JSON.stringify(result.unmatchedSources));
+  } else if (result.recorded) localStorage.removeItem(UNMATCHED_KEY);
+  return result;
 }
 
 interface SaveFilePlugin {

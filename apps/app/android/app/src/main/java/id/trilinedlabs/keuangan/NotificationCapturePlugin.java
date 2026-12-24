@@ -4,7 +4,6 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
-import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -35,12 +34,26 @@ public class NotificationCapturePlugin extends Plugin {
         call.resolve();
     }
 
+    /** Isi antrean, belum dihapus: bila aplikasi mati sebelum mencatat, notifikasinya tidak hilang. */
     @PluginMethod
-    public void drain(PluginCall call) {
+    public void pending(PluginCall call) {
         try {
+            // Jangan JSArray.from(...): untuk JSONArray hasilnya null dan kuncinya hilang diam-diam.
             JSObject res = new JSObject();
-            res.put("items", JSArray.from(NotifListenerService.drain(getContext())));
+            res.put("items", NotifListenerService.pending(getContext()));
             call.resolve(res);
+        } catch (JSONException e) {
+            NotifListenerService.clear(getContext());
+            call.reject("Antrean notifikasi rusak");
+        }
+    }
+
+    /** Hapus `count` notifikasi terlama yang sudah dicatat. */
+    @PluginMethod
+    public void done(PluginCall call) {
+        try {
+            NotifListenerService.done(getContext(), call.getInt("count", 0));
+            call.resolve();
         } catch (JSONException e) {
             call.reject("Antrean notifikasi rusak");
         }
