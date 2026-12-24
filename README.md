@@ -33,10 +33,11 @@ belanja: _hari ini masih boleh keluar berapa?_
   hari. Boros hari ini, jatah besok menyesuaikan.
 - **Akibatnya terlihat sebelum disimpan.** Selagi nominal diketik, sisa jatah hari ini ikut berubah.
 - **Catat seperti mengirim pesan.** Ketik `bensin 20rb bca`, `gaji 5jt`, atau `tf 100rb bca ke tunai`;
-  jenis, nominal, kategori, dan dompet terisi sendiri. Teksnya diproses di perangkat.
+  jenis, nominal, kategori, dan dompet terisi sendiri. Teksnya diproses di perangkat, dan kategori yang
+  pernah Anda koreksi diingat. Bisa juga diucapkan.
 - **Tetap jalan tanpa internet.** Data utama ada di perangkat. Akun hanya diperlukan untuk
   menyinkronkan HP dan web.
-- **Tanpa iklan dan pelacak.** Ukuran APK sekitar 1,3 MB.
+- **Tanpa iklan dan pelacak.** Ukuran APK di bawah 2 MB.
 - **Mengikuti kebiasaan di Indonesia.** Bulan bisa dimulai dari tanggal gajian, utang piutang dicatat per
   orang, dan tagihan makan bersama bisa dibagi.
 - **Data mudah dibawa.** Impor dari Money Manager, Money Lover, mutasi bank, atau spreadsheet; ekspor ke
@@ -50,12 +51,15 @@ belanja: _hari ini masih boleh keluar berapa?_
 
 | Kelompok  | Isi                                                                                         |
 | --------- | ------------------------------------------------------------------------------------------- |
-| Mencatat  | Keypad kalkulator, catat lewat teks, transfer antar dompet, dompet mata uang asing          |
+| Mencatat  | Keypad kalkulator, catat lewat teks atau suara, foto struk, transfer, dompet mata uang asing |
 | Rencana   | Anggaran total dan per kategori, tagihan, transaksi berulang, tujuan tabungan               |
-| Melihat   | Daftar dan kalender, perbandingan dengan bulan lalu, komposisi per kategori                 |
+| Melihat   | Daftar dan kalender, pencarian di semua bulan, perbandingan bulan, kategori dan subkategori |
+| Android\* | Widget jatah harian, pengingat tagihan, baca total dari struk, kunci sidik jari              |
 | Orang lain | Utang piutang per orang, bagi tagihan rata atau berbobot                                   |
 | Akun      | Masuk dengan Google, sinkronisasi otomatis HP dan web, hapus akun beserta datanya di server |
 | Lainnya   | Kunci PIN, mode gelap, bahasa Indonesia dan Inggris                                         |
+
+\* Mulai v0.5.0. Foto struk disimpan di perangkat saja, tidak ikut sinkronisasi maupun cadangan.
 
 **Gratis:** mencatat tanpa batas dan semua fitur di atas, dengan batas 3 dompet aktif, 3 anggaran kategori
 per bulan, 3 tagihan atau jadwal, 2 tujuan tabungan, dan 10 catat lewat teks per hari. Sinkronisasi
@@ -63,11 +67,11 @@ gratis untuk saat ini. Paket Premium yang membuka batas tersebut belum dijual.
 
 ## Yang belum ada
 
-- Notifikasi pengingat tagihan, widget layar utama, dan kunci sidik jari.
-- Catat lewat suara dan pindai struk.
-- Aplikasi iPhone dan dompet bersama keluarga.
+- Aplikasi iPhone di App Store. Di iPhone, versi web bisa dipasang ke layar utama.
+- Dompet bersama keluarga.
 - Pencatatan otomatis dari notifikasi bank dan e-wallet sudah ada di Android, tetapi masih percobaan:
-  belum diuji dengan notifikasi asli dari tiap aplikasi.
+  polanya cocok dengan contoh notifikasi GoPay, OVO, DANA, ShopeePay, dan BRI yang tersedia umum, sedangkan
+  BCA dan Mandiri belum terbukti.
 - Data di server belum dienkripsi dari ujung ke ujung. Rinciannya di
   [kebijakan privasi](https://keuanganku.project-kevin.my.id/privacy).
 
