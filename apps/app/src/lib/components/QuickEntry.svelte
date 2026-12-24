@@ -1,12 +1,22 @@
 <script lang="ts">
   import { nameOf, t as _ } from '@tl/core';
-  import { formatRupiah, limitMessage, parseQuickEntry } from '@tl/core';
+  import { formatRupiah, isBaseCurrency, limitMessage, parseQuickEntry } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import AllowanceEffect from './AllowanceEffect.svelte';
   import { countQuickText, quickTextLeft } from '#lib/plan';
 
   /** Catat dari teks bebas ("bensin 20rb bca"); dibaca di perangkat, dengan pratinjau sebelum simpan. */
-  let { onsaved, autofocus = false }: { onsaved?: () => void; autofocus?: boolean } = $props();
+  let {
+    onsaved,
+    autofocus = false,
+    effect = false,
+  }: {
+    onsaved?: () => void;
+    autofocus?: boolean;
+    /** Tampilkan akibatnya terhadap jatah hari ini (di lembar Catat). */
+    effect?: boolean;
+  } = $props();
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null && !w.archived).sortBy('sortOrder'),
@@ -40,6 +50,12 @@
       categoryId: p.categoryId ?? fallback?.id ?? null,
     };
   });
+  const showEffect = $derived(
+    effect &&
+      (!quick ||
+        (quick.kind === 'expense' &&
+          isBaseCurrency(wallets.current.find((w) => w.id === quick.walletId) ?? {}))),
+  );
   const KIND_LABEL = {
     expense: _('Pengeluaran'),
     income: _('Pemasukan'),
@@ -137,4 +153,5 @@
     {/if}
   </p>
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
+  {#if showEffect}<AllowanceEffect amount={quick?.amount ?? null} class="rounded-xl" />{/if}
 </form>

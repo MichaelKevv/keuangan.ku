@@ -562,6 +562,10 @@ const en: Record<string, string> = {
   'Belum ada tujuan': 'No goals yet',
   'Belum ada batas total. Dengan batas total, jatah belanja harian tampil di Hari ini.':
     'No overall limit yet. With one, your daily allowance shows on Today.',
+  'Sisa jatah hari ini': 'Left to spend today',
+  'Lewat {0}': '{0} over',
+  'Jatah besok jadi': 'Tomorrow becomes',
+  menjadi: 'becomes',
 };
 
 export default en;

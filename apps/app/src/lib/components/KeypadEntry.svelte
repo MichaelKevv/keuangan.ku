@@ -13,6 +13,7 @@
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
+  import AllowanceEffect from './AllowanceEffect.svelte';
   import Icon from './Icon.svelte';
   import { moneyInput } from '#lib/moneyinput';
   import * as icons from '#lib/icons';
@@ -180,8 +181,8 @@
   </div>
 
   <!-- Nominal: keypad di layar sentuh (keyboard sistem tidak muncul), ketik biasa di desktop. -->
-  <div class="rounded-xl bg-surface-2 px-4 py-3">
-    <label class="flex items-baseline gap-2">
+  <div class="overflow-hidden rounded-xl bg-surface-2">
+    <label class="flex items-baseline gap-2 px-4 pt-3 pb-2">
       <span class="text-sm font-semibold text-muted">
         {currency === BASE_CURRENCY ? 'Rp' : currency}
       </span>
@@ -199,7 +200,7 @@
         oninput={() => (error = '')}
       />
     </label>
-    <p id="amount-result" class="num min-h-5 text-sm text-muted" aria-live="polite">
+    <p id="amount-result" class="num px-4 text-sm text-muted not-empty:pb-2.5" aria-live="polite">
       {#if amount !== null && hasOperator(expr)}= {formatMoney(amount, currency)}
       {:else if amount !== null}{#if formatMoney(amount, currency) !== `Rp ${expr}`}{formatMoney(
             amount,
@@ -207,6 +208,9 @@
           )}{/if}
       {:else if expr}{_('Nominal belum valid')}{/if}
     </p>
+    {#if kind === 'expense' && currency === BASE_CURRENCY && day === today}
+      <AllowanceEffect {amount} />
+    {/if}
   </div>
 
   {#if kind === 'transfer'}
@@ -377,6 +381,23 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.375rem;
+  }
+  /* Layar pendek: isi di atasnya yang digulir, keypad dan Simpan tetap di tempat. Saat keyboard
+     sistem terbuka (layar < 30rem) keypad ikut tergulir agar kolom catatan tidak tertutup. */
+  @media (min-height: 30rem) {
+    .pad {
+      --sheet-end: max(1rem, env(safe-area-inset-bottom));
+      position: sticky;
+      bottom: 0;
+      margin-bottom: calc(-1 * var(--sheet-end));
+      padding-bottom: var(--sheet-end);
+      background: var(--surface);
+      box-shadow: 0 -8px 10px var(--surface);
+    }
+    form :is(.chips, .cats) button,
+    form :global(.field) {
+      scroll-margin-bottom: 17rem;
+    }
   }
   .pad button {
     display: flex;

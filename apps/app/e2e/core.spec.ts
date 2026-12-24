@@ -42,6 +42,32 @@ test('jatah harian: atur batas di Hari ini, belanja langsung memotongnya', async
   await expect.poll(amount).toBe(before - 20_000);
 });
 
+test('lembar Catat: efek ke jatah hari ini terlihat sebelum disimpan', async ({ page }) => {
+  await page.getByLabel(/^Berapa batas belanja Anda sampai/).fill('31jt');
+  await page.getByRole('button', { name: 'Pakai batas ini' }).click();
+  await expect(page.getByText('Masih boleh belanja hari ini')).toBeVisible();
+  const wide = await page.evaluate(() => matchMedia('(min-width: 64rem)').matches);
+  if (!wide) await page.setViewportSize({ width: 360, height: 640 }); // HP kecil
+  await page.getByRole('button', { name: wide ? 'Catat transaksi' : 'Catat' }).click();
+
+  const sheet = page.getByRole('dialog');
+  const left = sheet.getByText('Sisa jatah hari ini').locator('..').locator('b');
+  const before = Number((await left.innerText()).replace(/\D/g, ''));
+  await sheet.getByRole('textbox', { name: /Nominal/ }).pressSequentially('20000');
+  const rp = (n: number) => `Rp ${new Intl.NumberFormat('id-ID').format(n)}`;
+  await expect(left).toHaveText(rp(before - 20_000));
+  // Pemasukan tidak memotong jatah.
+  await sheet.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(left).toBeHidden();
+  await sheet.getByRole('button', { name: 'Keluar', exact: true }).click();
+  // Simpan selalu terlihat tanpa menggulir, juga di layar kecil.
+  const save = sheet.getByRole('button', { name: 'Simpan' }).filter({ visible: true });
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await save.click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText(rp(before - 20_000)).first()).toBeVisible();
+});
+
 test('riwayat: transaksi hari ini tampil dan bisa disaring per jenis', async ({ page }) => {
   await quickAdd(page, 'bensin 20rb');
   await page.getByRole('link', { name: 'Lihat semua di Riwayat' }).click();

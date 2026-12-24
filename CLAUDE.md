@@ -8,17 +8,18 @@
 
 Lebih baik dari aplikasi sejenis dengan cara yang bisa diukur, bukan klaim:
 
-| Target | Batas |
-|---|---|
-| Catat 1 transaksi | ≤ 3 ketukan dari layar utama, ≤ 5 detik |
-| Cold start di HP Android 3 GB RAM | ≤ 1,5 detik sampai bisa input |
-| Ukuran APK (release, per-ABI) | ≤ 10 MB |
-| JS awal untuk web (gzip) | ≤ 100 KB |
-| Fungsi inti tanpa internet | 100% (catat, lihat, anggaran, laporan) |
-| Iklan / tracker pihak ketiga | Tidak ada |
-| Wajib login untuk mulai pakai | Tidak |
+| Target                            | Batas                                   |
+| --------------------------------- | --------------------------------------- |
+| Catat 1 transaksi                 | ≤ 3 ketukan dari layar utama, ≤ 5 detik |
+| Cold start di HP Android 3 GB RAM | ≤ 1,5 detik sampai bisa input           |
+| Ukuran APK (release, per-ABI)     | ≤ 10 MB                                 |
+| JS awal untuk web (gzip)          | ≤ 100 KB                                |
+| Fungsi inti tanpa internet        | 100% (catat, lihat, anggaran, laporan)  |
+| Iklan / tracker pihak ketiga      | Tidak ada                               |
+| Wajib login untuk mulai pakai     | Tidak                                   |
 
 ### Pembeda utama (urutan prioritas)
+
 1. **Offline-first + sync**: data utama di perangkat, sinkron ke web/HP lain saat login.
 2. **Input super cepat**: keypad kalkulator, kategori/dompet terakhir otomatis, template & transaksi berulang, widget layar utama.
 3. **Auto-catat dari notifikasi** bank/e-wallet (BCA, Mandiri, BRI, GoPay, OVO, DANA, ShopeePay). Parsing **di perangkat**, tidak ada teks notifikasi yang dikirim ke server. Android saja.
@@ -30,24 +31,25 @@ Lebih baik dari aplikasi sejenis dengan cara yang bisa diukur, bukan klaim:
 
 ## Tech stack (pilihan final, ringan)
 
-| Lapisan | Pilihan | Alasan singkat |
-|---|---|---|
-| Bahasa | TypeScript (strict) | Satu bahasa di UI, API, dan shared |
-| UI | **Svelte 5 + SvelteKit** (`adapter-static`, mode SPA) | Compile-time, bundle terkecil di kelasnya |
-| Styling | **Tailwind CSS v4**, komponen sendiri / headless | Tanpa library UI berat |
-| Grafik | SVG buatan sendiri atau uPlot | Hindari Chart.js/ECharts |
-| Web | **PWA** (service worker, installable, offline) | Web = build yang sama dengan app |
-| Android | **Capacitor** membungkus build web | APK kecil, satu UI, plugin native hanya jika perlu |
-| Plugin native | Kotlin kecil: `NotificationListenerService`, widget; ML Kit OCR (fase lanjut) | Hanya untuk yang web tidak bisa |
-| Data lokal | **Dexie (IndexedDB)** di balik interface `Repository` | Jalan identik di web & WebView; bisa diganti SQLite native bila perlu |
-| API | **Hono** di **Cloudflare Workers** | Sangat ringan, tier gratis besar |
-| DB server | **Cloudflare D1 (SQLite)** + **Drizzle ORM** | Murah, skema sama gaya SQLite |
-| Validasi | **Zod** di `packages/shared` | Skema dipakai klien & server |
-| Auth | Email + Google OAuth (library auth ringan; jangan tulis kripto sendiri) | Opsional, tidak memblokir pemakaian lokal |
-| Monorepo | **pnpm workspaces** | Cepat, hemat disk |
-| Test | Vitest (unit), Playwright (E2E web) | |
+| Lapisan       | Pilihan                                                                       | Alasan singkat                                                        |
+| ------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Bahasa        | TypeScript (strict)                                                           | Satu bahasa di UI, API, dan shared                                    |
+| UI            | **Svelte 5 + SvelteKit** (`adapter-static`, mode SPA)                         | Compile-time, bundle terkecil di kelasnya                             |
+| Styling       | **Tailwind CSS v4**, komponen sendiri / headless                              | Tanpa library UI berat                                                |
+| Grafik        | SVG buatan sendiri atau uPlot                                                 | Hindari Chart.js/ECharts                                              |
+| Web           | **PWA** (service worker, installable, offline)                                | Web = build yang sama dengan app                                      |
+| Android       | **Capacitor** membungkus build web                                            | APK kecil, satu UI, plugin native hanya jika perlu                    |
+| Plugin native | Kotlin kecil: `NotificationListenerService`, widget; ML Kit OCR (fase lanjut) | Hanya untuk yang web tidak bisa                                       |
+| Data lokal    | **Dexie (IndexedDB)** di balik interface `Repository`                         | Jalan identik di web & WebView; bisa diganti SQLite native bila perlu |
+| API           | **Hono** di **Cloudflare Workers**                                            | Sangat ringan, tier gratis besar                                      |
+| DB server     | **Cloudflare D1 (SQLite)** + **Drizzle ORM**                                  | Murah, skema sama gaya SQLite                                         |
+| Validasi      | **Zod** di `packages/shared`                                                  | Skema dipakai klien & server                                          |
+| Auth          | Email + Google OAuth (library auth ringan; jangan tulis kripto sendiri)       | Opsional, tidak memblokir pemakaian lokal                             |
+| Monorepo      | **pnpm workspaces**                                                           | Cepat, hemat disk                                                     |
+| Test          | Vitest (unit), Playwright (E2E web)                                           |                                                                       |
 
 Alternatif yang **sengaja tidak dipilih**:
+
 - Flutter: web berat (engine ±2 MB+), SEO buruk.
 - React Native: web via react-native-web kurang ringan.
 - Dua codebase native: biaya dua kali.
@@ -60,16 +62,16 @@ Jangan ganti stack tanpa alasan terukur terhadap tabel target di atas.
 
 Prinsip: biaya tetap bulanan di awal **nol**; biaya baru muncul seiring pengguna/pendapatan.
 
-| Item | Biaya |
-|---|---|
-| Web (Cloudflare Pages) | Gratis |
-| API (Workers) + DB (D1) | Gratis dalam batas tier gratis (cek batas terbaru di dokumentasi Cloudflare sebelum menghitung kapasitas) |
-| Backup (R2 atau ekspor D1 terjadwal) | Gratis/sangat murah |
-| Domain | ± Rp 150–300 ribu/tahun |
-| Akun Google Play Console | ± USD 25, sekali bayar |
-| Monitoring (Sentry, UptimeRobot, tier gratis) | Gratis |
-| Pembayaran web (Midtrans/Xendit) | Tanpa biaya bulanan, potongan per transaksi |
-| Pembayaran Android (Play Billing) | Potongan Google dari penjualan |
+| Item                                          | Biaya                                                                                                     |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Web (Cloudflare Pages)                        | Gratis                                                                                                    |
+| API (Workers) + DB (D1)                       | Gratis dalam batas tier gratis (cek batas terbaru di dokumentasi Cloudflare sebelum menghitung kapasitas) |
+| Backup (R2 atau ekspor D1 terjadwal)          | Gratis/sangat murah                                                                                       |
+| Domain                                        | ± Rp 150–300 ribu/tahun                                                                                   |
+| Akun Google Play Console                      | ± USD 25, sekali bayar                                                                                    |
+| Monitoring (Sentry, UptimeRobot, tier gratis) | Gratis                                                                                                    |
+| Pembayaran web (Midtrans/Xendit)              | Tanpa biaya bulanan, potongan per transaksi                                                               |
+| Pembayaran Android (Play Billing)             | Potongan Google dari penjualan                                                                            |
 
 Aturan: jangan menambah layanan berbayar bulanan tanpa pendapatan yang menutupnya. Bila batas tier gratis tercapai, optimalkan dulu (cache, batching sync) sebelum upgrade.
 
@@ -115,6 +117,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 ## Status implementasi
 
 **Sudah (diuji):**
+
 - `core`: format/parse Rupiah ("15rb", "1,5jt"), UUIDv7, waktu WIB, saldo & ringkasan bulan, jatah harian, LWW deterministik.
 - `shared`: skema Zod semua entitas + kontrak sync (batas 200 perubahan/push, 500/pull).
 - `api`: `/health`, `POST /v1/sync/push`, `GET /v1/sync/pull`; push atomik (satu `batch`), idempoten, konvergen, terisolasi per user; CORS allowlist, batas body 1 MB. Diuji dengan SQLite asli.
@@ -124,6 +127,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 - Sync lintas akun: `claimSyncUser()` mereset cursor/watermark saat akun berganti; data lokal tetap di perangkat dan ikut terkirim ke akun yang baru login (perangkat bersama = data bercampur). Di Profil, "Keluar" menawarkan "Keluar dan hapus data dari HP ini" (`wipeLocalData`), hanya bila sync terakhir berhasil dan tidak ada perubahan tertinggal.
 - **UI (diuji logikanya, belum diuji di browser/perangkat)**: dompet (tambah/ubah/arsip/hapus, transfer antar dompet); kategori (tambah/ubah/arsip/hapus dengan penolakan bila terpakai); anggaran total + per kategori dengan progres; laporan bulanan (ringkasan, rincian per kategori, grafik batang harian SVG) dan ekspor CSV (aman dari formula injection, BOM UTF-8). Logika di `packages/core/src/report.ts` dan `apps/app/src/lib/manage.ts`; aturan integritas (dompet/kategori terpakai tidak bisa dihapus, dompet aktif terakhir tidak bisa diarsipkan/dihapus, jenis kategori harus cocok) dites di `manage.test.ts`.
 - **Hari ini** (`/`, dulu Beranda): jatah harian (`DailyHero`), isian anggaran bila belum ada batas total (`BudgetSetup`), tagihan terdekat (`UpcomingBills`), transaksi hari ini dan kemarin. Hitungan di `packages/core/src/daily.ts` (`dailyAllowance`, `upcomingBills`): (batas − pengeluaran lain − tagihan belum keluar) ÷ sisa hari, lalu dikurangi belanja hari ini; tagihan yang dibayar hari ini tidak memotong jatah karena sudah disisihkan (dikenali dari `occurrenceId`).
+- **Efek belanja di lembar Catat** (`AllowanceEffect.svelte`, `afterSpending` di core): "Rp 95.612 → Rp 75.612" selagi mengetik, di keypad dan mode Ketik; hanya untuk pengeluaran Rupiah tanggal hari ini bila ada anggaran total, dan tidak pernah menghalangi Simpan. Keypad menempel di bawah lembar (`position: sticky`, layar ≥ 30rem) agar Simpan terlihat di HP kecil.
 - **Riwayat** (`/history`): navigasi bulan, ringkasan, filter jenis, cari, daftar/kalender. Daftar per hari WIB dengan ubah inline ada di `TransactionDays.svelte` (dipakai Hari ini dan Riwayat; kolomnya mengikuti lebar wadah lewat container query). **Rencana** (`/plan`): pintu ke anggaran, tagihan, tujuan (tab HP; di web ada di sidebar).
 - Catat cepat: kolom teks di Hari ini pada web, di HP lewat tombol Catat > Ketik ("bensin 20rb bca", "gaji 5jt", "tf 100rb bca ke tunai") dengan pratinjau; parser murni di `packages/core/src/quick.ts` (nama dompet/kategori pengguna + kamus kata kunci kategori bawaan, tanpa AI, tanpa kirim ke server). Belum ada: suara, kamera/OCR, pembelajaran dari koreksi pengguna.
 - Ringkasan (`/reports`): donut komposisi per kategori dan garis kumulatif bulan ini vs bulan lalu pada tanggal yang sama (`monthCompare` di core), SVG buatan sendiri (`Donut.svelte`, `CompareChart.svelte`).
@@ -150,6 +154,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 - Proyek Android (Capacitor): **berhasil di-build 24 Des 2026** (debug 5,2 MB; rilis dengan R8 1,45 MB, belum ditandatangani); **diuji sebagian di HP (Xiaomi, Android 16)**: catat lewat keypad, simpan tanpa internet, dan data bertahan setelah ditutup paksa. Di APK service worker sengaja dimatikan (`lib/sw.ts`), karena cache-nya menyajikan kode lama setelah APK diperbarui. Proxy plugin Capacitor jangan dikembalikan langsung dari fungsi async (`await` memanggil `then()` di native); bungkus dalam objek. Belum diuji di HP: tirai status bar saat digulir, tombol kembali. Butuh JDK 21, Node >= 24 (Capacitor CLI), SDK platform 37.0. Di mesin dev semuanya ada di `~/Android` (`jdk-21`, `node-24`, `Sdk`), tidak mengganti versi sistem. Build: `export JAVA_HOME=~/Android/jdk-21 ANDROID_HOME=~/Android/Sdk PATH=~/Android/node-24/bin:$PATH`, lalu build web dengan `VITE_API_URL` terisi, `cap sync android`, dan `./gradlew assembleDebug` di `apps/app/android`.
 
 **Belum (urutan kerja berikutnya):**
+
 1. **Login di Android native: kode selesai, sudah terkompilasi, BELUM diuji di perangkat** (allowlist skema kustom dan migrasi `0002` sudah diterapkan di produksi). Alur: `@capacitor/browser` (Custom Tabs) → Google → server mengalihkan ke `id.trilinedlabs.keuangan://auth?code=…` (intent-filter di manifest) → `@capacitor/app` `appUrlOpen`/`getLaunchUrl` → tukar kode. Skema kustom bisa dibajak aplikasi lain, jadi tahap tukar-kode memakai PKCE sendiri (`app_challenge` di `/auth/google/start`, `verifier` di `POST /auth/token`; wajib untuk return_to non-http; kode hangus bila verifier salah). Token sesi disimpan terenkripsi AES-GCM di Android Keystore lewat plugin lokal `SecureToken` (tidak memakai plugin pihak ketiga karena yang ada baru mendukung Capacitor 8). Kode: `apps/app/src/lib/native.ts`, `auth.ts`, `AccountBar.svelte`. **Sebelum rilis:** uji login di perangkat (termasuk cold start via deep link dan batal di Custom Tab), tambahkan `id.trilinedlabs.keuangan://auth` ke `AUTH_RETURN_ALLOWLIST`, dan terapkan migrasi `0002`.
 2. **Gerbang premium**: sync sudah ditegakkan di server; sisanya: Play Billing, auto-catat sebagai fitur premium (keputusan produk), uji Midtrans sungguhan.
 3. Bisa dikerjakan di mesin ini: terjemahan judul laporan cetak/PDF, kurs/konversi bila diputuskan.
@@ -158,6 +163,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 6. Ikon final (sekarang placeholder dari `apps/app/scripts/gen-icons.mjs`).
 
 **Menunggu pemilik (konfigurasi, bukan kode):**
+
 - **Login Google (sync):** buat OAuth client "Web application" dengan redirect URI `https://api-keuanganku.project-kevin.my.id/auth/google/callback`, isi `GOOGLE_CLIENT_ID` di `apps/api/wrangler.toml`, lalu `wrangler secret put GOOGLE_CLIENT_SECRET`. Sampai itu, `/auth/*` menjawab 503 dan sync mati.
 - **Midtrans:** `wrangler secret put MIDTRANS_SERVER_KEY` dan Notification URL `https://api-keuanganku.project-kevin.my.id/webhooks/midtrans`. Sampai itu, checkout menjawab 503.
 
@@ -215,6 +221,7 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 ## Monetisasi (disetujui pemilik: freemium)
 
 Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
+
 - **Gratis**: catat tanpa batas, beberapa dompet, anggaran dasar, laporan bulanan, ekspor CSV.
 - **Premium**: sync multi-perangkat, auto-catat notifikasi, scan struk, dompet keluarga, hutang-piutang, laporan lanjutan/ekspor PDF-XLSX, dompet & anggaran tanpa batas.
 - Harga awal (hipotesis untuk diuji): Rp 15–25 rb/bulan, Rp 99–149 rb/tahun, lifetime Rp 199–299 rb, uji coba 14 hari.

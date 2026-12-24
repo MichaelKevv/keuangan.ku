@@ -45,7 +45,7 @@
     {#if mode === 'pad'}
       <KeypadEntry onsaved={close} />
     {:else}
-      <QuickEntry onsaved={close} autofocus />
+      <QuickEntry onsaved={close} autofocus effect />
     {/if}
   </div>
 </dialog>

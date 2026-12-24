@@ -1,6 +1,6 @@
 import type { Recurring, Transaction } from '@tl/shared';
 import { describe, expect, it } from 'vitest';
-import { dailyAllowance, occurrenceId, upcomingBills, uuidv7 } from './index';
+import { afterSpending, dailyAllowance, occurrenceId, upcomingBills, uuidv7 } from './index';
 
 const at = (iso: string) => Date.parse(`${iso}+07:00`);
 const now = at('2026-12-24T10:00:00'); // 8 hari tersisa bila periode = bulan kalender
@@ -110,6 +110,21 @@ describe('dailyAllowance', () => {
     const usd = tx(5_000, '2026-12-24T08:00:00', { currency: 'USD' });
     const r = dailyAllowance(800_000, [usd], [bill(999, 26)], () => 'USD', now);
     expect(r).toMatchObject({ spentToday: 0, reserved: 0, allowance: 100_000 });
+  });
+});
+
+describe('afterSpending', () => {
+  it.each([20_000, 120_000, 5_000_000])('sama dengan hasil setelah %i benar-benar dicatat', (n) => {
+    const txs = [tx(2_189_100, '2026-12-10T09:00:00'), tx(62_000, '2026-12-24T08:00:00')];
+    const bills = [bill(200_000, 26), bill(350_000, 28)];
+    const preview = afterSpending(dailyAllowance(4_000_000, txs, bills, idr, now), n);
+    const real = dailyAllowance(4_000_000, [...txs, tx(n, '2026-12-24T10:00:00')], bills, idr, now);
+    expect(preview).toEqual(real);
+  });
+
+  it('hari terakhir periode: tetap tanpa jatah besok', () => {
+    const d = dailyAllowance(100_000, [], [], idr, at('2026-12-31T09:00:00'));
+    expect(afterSpending(d, 150_000)).toMatchObject({ left: -50_000, tomorrow: null });
   });
 });
 

@@ -121,3 +121,16 @@ export function dailyAllowance(
     daysLeft,
   };
 }
+
+/** Jatah setelah belanja `amount` lagi hari ini (pratinjau sebelum disimpan). */
+export function afterSpending(d: DailyAllowance, amount: number): DailyAllowance {
+  const remaining = d.remaining - amount;
+  return {
+    ...d,
+    spentToday: d.spentToday + amount,
+    left: d.left - amount,
+    tomorrow: d.daysLeft > 1 ? Math.max(0, Math.floor(remaining / (d.daysLeft - 1))) : null,
+    remaining,
+    spent: d.spent + amount,
+  };
+}
