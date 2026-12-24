@@ -2,8 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { withPwa } from '@vite-pwa/sveltekit';
 import { defineConfig } from 'vite';
+import { BRAND } from '../../packages/shared/src/brand';
 
-const BRAND_NAME = 'Keuangan'; // TODO: samakan dengan packages/shared/src/brand.ts saat nama final
 const THEME = '#0A1230';
 
 export default defineConfig({
@@ -23,8 +23,8 @@ export default defineConfig({
       {
         registerType: 'autoUpdate',
         manifest: {
-          name: BRAND_NAME,
-          short_name: BRAND_NAME,
+          name: BRAND.name,
+          short_name: BRAND.name,
           description: 'Pencatat keuangan pribadi yang cepat dan bisa dipakai offline.',
           lang: 'id',
           start_url: '/',

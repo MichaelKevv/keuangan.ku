@@ -1,4 +1,4 @@
-# Keuangan (nama produk belum final)
+# Secukupnya
 
 Pencatat keuangan pribadi untuk **web (PWA) dan Android**, offline-first dengan sinkronisasi opsional.
 Milik TrilinedLabs. Panduan lengkap untuk pengembang dan Claude Code ada di [CLAUDE.md](CLAUDE.md).

@@ -1,8 +1,8 @@
-# CLAUDE.md — Catatin
+# CLAUDE.md — Secukupnya
 
-**Catatin** adalah aplikasi pencatat keuangan pribadi untuk **Android + Web** dari satu basis kode UI. Target pasar: pengguna Indonesia, termasuk HP Android kelas bawah dan koneksi lambat. Referensi kategori: aplikasi "Catat Pengeluaran" (`id.catatpengeluaran`) dan sejenisnya (Money Manager, Money Lover, Dompetku, Finku, Buku Kas).
+**Secukupnya** adalah aplikasi pencatat keuangan pribadi untuk **Android + Web** dari satu basis kode UI. Target pasar: pengguna Indonesia, termasuk HP Android kelas bawah dan koneksi lambat. Referensi kategori: aplikasi "Catat Pengeluaran" (`id.catatpengeluaran`) dan sejenisnya (Money Manager, Money Lover, Dompetku, Finku, Buku Kas).
 
-> **Status repo: scaffolding selesai (belum rilis).** Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk **belum final**: identitas ada di satu tempat (`packages/shared/src/brand.ts`), ganti di sana lalu di `apps/app/capacitor.config.ts` dan `apps/app/vite.config.ts` (manifest PWA). Pemilik bisnis: TrilinedLabs.
+> **Status repo: scaffolding selesai (belum rilis).** Struktur, perintah, dan tes di bawah sudah nyata dan diverifikasi. Lihat "Status implementasi" untuk yang sudah/belum dibuat. Nama produk ada di `packages/shared/src/brand.ts` (manifest PWA membacanya langsung) dan ditulis ulang di `apps/app/capacitor.config.ts` serta `strings.xml` Android; `brand.test.ts` menjaga ketiganya sama. Pengenal teknis sengaja tetap memakai nama lama `keuangan` (applicationId, skema deep link, basis data Dexie, penanda cadangan JSON, D1, Worker, subdomain): mengubahnya memutus pembaruan aplikasi atau data pengguna. Pemilik bisnis: TrilinedLabs.
 
 ## Tujuan produk
 
@@ -160,7 +160,6 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 3. Bisa dikerjakan di mesin ini: terjemahan judul laporan cetak/PDF, kurs/konversi bila diputuskan.
 4. Butuh perangkat: uji redesign (app bar, tirai status bar, tombol kembali) di HP kelas bawah, uji auto-catat dengan notifikasi asli, biometrik, widget layar utama, notifikasi pengingat tagihan, OCR struk (ML Kit) + UI kamera, Play Billing.
 5. Butuh akun/layanan luar: backup Google Drive, Sentry/UptimeRobot, dompet keluarga & split bill lintas perangkat (butuh desain berbagi data di server), enkripsi end-to-end.
-6. Ikon final (sekarang placeholder dari `apps/app/scripts/gen-icons.mjs`).
 
 **Menunggu pemilik (konfigurasi, bukan kode):**
 
@@ -172,6 +171,8 @@ Versi dikunci oleh `pnpm-lock.yaml` (jangan menebak versi dari ingatan; Svelte, 
 **Setup login Google (sekali):** Google Cloud Console → OAuth client "Web application" → Authorized redirect URI `<PUBLIC_API_URL>/auth/google/callback`; isi `GOOGLE_CLIENT_ID`, `PUBLIC_API_URL`, `AUTH_RETURN_ALLOWLIST` di `wrangler.toml`, dan `GOOGLE_CLIENT_SECRET` via `wrangler secret put` (lokal: `apps/api/.dev.vars`, lihat `.dev.vars.example`). Terapkan migrasi `0001_auth`. Di `apps/app/.env` isi `VITE_API_URL`. Belum pernah dicoba terhadap Google sungguhan (tes memakai Google palsu).
 
 **Anggaran performa saat ini:** JS awal terbesar per rute ±99,9 KB gzip dari batas 100 KB (rute `/recurring`, tanpa ruang sama sekali); Hari ini ±76 KB dan Profil ±75 KB sejak `#lib/repo` dan `#lib/sync` (menyeret Zod ±24 KB) dimuat lazy di sana. Diukur `node apps/app/scripts/bundle-size.mjs` setelah `pnpm build`: entry + layout + node halaman, import statis saja. Rute yang mengimpor repo/skema secara statis (Dompet, Tagihan, dll.) mendekati batas: fitur baru di sana harus lazy. Opsi pelonggaran terbesar: ganti Zod di klien dengan validasi ringan. Jangan impor `BRAND` dari `@tl/shared` (menyeret Zod); pakai `@tl/shared/brand`. Jangan impor `$app/navigation` di layout (menambah ±14 KB ke setiap rute).
+
+**Logo:** huruf S dari dua garis (putih = uang keluar, biru = uang masuk) di atas ink. Bentuknya ditulis di `apps/app/scripts/gen-icons.mjs` (menghasilkan `static/icon-*.png`), `favicon.svg`, `Sidebar.svelte`, dan vektor `res/drawable/ic_launcher_{background,foreground,monochrome}.xml` (ikon adaptif, ikon bertema, dan layar pembuka Android); ubah bersama-sama.
 
 **Desain (TrilinedLabs):** token warna semantik di `apps/app/src/routes/layout.css` (ink `#0A1230` utama, sky `#2E9BFF` aksen; kelas `bg-surface`, `text-muted`, `text-income`, `text-expense`, dst.; mode gelap = menukar variabel di `.dark`). Komponen dasar CSS: `.page`, `.card`, `.btn btn-primary|secondary|ghost|danger`, `.field`, `.field-label`, `.seg`, `.hero`, `.empty`, `.num`. Font Plus Jakarta Sans (variable, self-host via `@fontsource-variable`). Jangan pakai kelas `slate-*`/`emerald-*` langsung. Dua tampilan dari satu kode, batas `lg` (1024px): **HP** = tab bawah (Hari ini, Riwayat, Rencana, Dompet; Profil lewat ikon di Hari ini) + tombol Catat tengah (lembar bawah `EntrySheet`), satu kolom; **web** = sidebar ink (`Sidebar.svelte`, dimuat lazy hanya di layar lebar), grid dua kolom, dialog catat dengan pintasan `N`. **Redesign UX (commit 0a4a9ff, dari riset Money Manager/Monarch/Material 3):** lembar Catat = keypad kalkulator (`KeypadEntry.svelte`, `evalMoneyExpr` di `core/calc.ts`; kategori diurutkan dari yang paling sering dipakai 90 hari, dompet/kategori terakhir di localStorage `entry.last`; keypad disembunyikan bila pointer halus/desktop) dengan mode "Ketik" (QuickEntry); Riwayat punya tampilan Daftar/Kalender (`MonthCalendar.svelte`, `calendarMonth` di `core/calendar.ts`, hanya Rupiah) dan kolom cari; di HP halaman turunan (peta `SUB` di `+layout.svelte`: Anggaran, Tagihan, Tujuan, Ringkasan, Utang, Bagi tagihan, Profil, Kategori, Impor) memakai app bar dengan tombol kembali dan tab bawah disembunyikan. Diuji di browser (Playwright, 360 px dan 1440 px), di HP Android baru Beranda dan keypad yang diuji. Ikon: SVG garis dari `#lib/icons` (navigasi di `#lib/icons-nav` agar layout tetap kecil), `<Icon svg={icons.x} />`; jangan pakai emoji untuk ikon UI.
 
@@ -239,13 +240,14 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 
 ## Repo
 
-- Remote: `https://github.com/MichaelKevv/keuangan.ku.git`, branch default `main-prod`.
+- Remote: `https://github.com/MichaelKevv/secukupnya.git` (dulu `keuangan.ku`; GitHub mengalihkan alamat lama), branch default `main-prod`.
 - Isi lama (proyek Laravel) sudah dikosongkan atas permintaan pemilik; tidak ada kode lama yang dipakai ulang.
 - Jangan force-push ke `main-prod` tanpa persetujuan pemilik.
 
 ## Keputusan yang sudah diambil
 
 - Model: freemium, tanpa iklan, sync web ↔ aplikasi di premium.
+- **Nama produk: Secukupnya** (24 Des 2026), dari ide jatah harian. "Keuangan.ku" tidak dipakai karena beberapa aplikasi sejenis di Play Store sudah bernama KeuanganKu.
 - iOS: **ditunda** (setelah Android + web stabil).
 - Domain: sementara subdomain `project-kevin.my.id` (lihat bagian Deploy).
 - Hosting: Cloudflare (Workers + aset statis + D1).
@@ -261,5 +263,5 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 
 ## Pertanyaan terbuka (putuskan lalu hapus dari sini)
 
-- **Nama produk**: "Catatin" sudah dipakai produk lain (catatin.app pencatat keuangan, catatin.id aplikasi kasir) sehingga berisiko. Pilih nama pengganti lalu cek Play Store, App Store, PDKI, dan handle sosial secara manual.
+- Merek "Secukupnya" belum dicek di PDKI dan App Store, dan handle sosial belum diamankan.
 - Auto-catat notifikasi: premium atau gratis (usulan: premium dengan uji coba 14 hari)?

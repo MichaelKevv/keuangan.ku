@@ -1,63 +1,34 @@
-// Membuat ikon PNG placeholder (hijau + koin putih) tanpa dependensi. Ganti dengan ikon final
-// saat nama/brand diputuskan. Jalankan: node scripts/gen-icons.mjs
-import { deflateSync } from 'node:zlib';
-import { mkdirSync, writeFileSync } from 'node:fs';
+// Membuat PNG ikon web dari satu gambar logo (huruf S dua garis: uang masuk dan uang keluar).
+// Jalankan: node scripts/gen-icons.mjs (memakai Chromium Playwright; set CHROME=/path/browser
+// untuk memakai browser terpasang).
+// Bentuk yang sama ditulis ulang sebagai vektor di res/drawable/ic_launcher_*.xml, favicon.svg,
+// dan Sidebar.svelte: ubah bersama-sama.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
 
-const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'static');
-mkdirSync(out, { recursive: true });
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-const crcTable = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-const crc32 = (buf) => {
-  let c = 0xffffffff;
-  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-};
-const chunk = (type, data) => {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  const body = Buffer.concat([Buffer.from(type), data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body));
-  return Buffer.concat([len, body, crc]);
-};
+/** Kotak 72 = bagian ikon adaptif Android yang terlihat; isi di dalam zona aman maskable. */
+const svg = (px) => `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}"
+  viewBox="0 0 72 72" style="display:block">
+  <defs><radialGradient id="g" cx="1" cy="0" r="1.1">
+    <stop stop-color="#2e9bff" stop-opacity=".26"/>
+    <stop offset=".6" stop-color="#2e9bff" stop-opacity="0"/>
+  </radialGradient></defs>
+  <path fill="#0a1230" d="M0 0h72v72H0z"/><path fill="url(#g)" d="M0 0h72v72H0z"/>
+  <g fill="none" stroke-width="9" stroke-linecap="round">
+    <path stroke="#2e9bff" d="M36 36h4.8a7.7 7.7 0 0 1 0 15.4H23.5"/>
+    <path stroke="#fff" d="M48.5 20.6H31.2a7.7 7.7 0 0 0 0 15.4H36"/>
+  </g></svg>`;
 
-function png(size) {
-  const bg = [0x05, 0x96, 0x69];
-  const fg = [0xff, 0xff, 0xff];
-  const c = size / 2;
-  const r = size * 0.28; // koin di zona aman maskable (±40% tengah)
-  const rows = [];
-  for (let y = 0; y < size; y++) {
-    const row = Buffer.alloc(1 + size * 3);
-    for (let x = 0; x < size; x++) {
-      const inside = (x - c) ** 2 + (y - c) ** 2 <= r * r;
-      const px = inside ? fg : bg;
-      row[1 + x * 3] = px[0];
-      row[2 + x * 3] = px[1];
-      row[3 + x * 3] = px[2];
-    }
-    rows.push(row);
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 2; // RGB
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(Buffer.concat(rows))),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+const browser = await chromium.launch({ executablePath: process.env.CHROME });
+const page = await browser.newPage();
+// Kotak penuh: sudutnya dipotong sendiri oleh sistem (maskable, apple-touch-icon).
+for (const px of [192, 512]) {
+  await page.setViewportSize({ width: px, height: px });
+  await page.setContent(`<style>body{margin:0}</style>${svg(px)}`);
+  await page.screenshot({ path: join(root, `static/icon-${px}.png`) });
+  console.log(`icon-${px}.png`);
 }
-
-for (const size of [192, 512]) {
-  writeFileSync(join(out, `icon-${size}.png`), png(size));
-  console.log(`icon-${size}.png`);
-}
+await browser.close();

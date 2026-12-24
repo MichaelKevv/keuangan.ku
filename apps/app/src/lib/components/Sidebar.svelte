@@ -52,7 +52,20 @@
   class="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-white/5 bg-ink text-white lg:flex"
 >
   <div class="px-6 pt-7 pb-5">
-    <a href="/" class="text-xl font-extrabold tracking-tight">{BRAND.name}</a>
+    <a href="/" class="flex items-center gap-2 text-xl font-extrabold tracking-tight">
+      <svg
+        viewBox="18 15 36 42"
+        class="h-7 w-6"
+        fill="none"
+        stroke-width="9"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path stroke="#2e9bff" d="M36 36h4.8a7.7 7.7 0 0 1 0 15.4H23.5" />
+        <path stroke="#fff" d="M48.5 20.6H31.2a7.7 7.7 0 0 0 0 15.4H36" />
+      </svg>
+      {BRAND.name}
+    </a>
     <p class="mt-0.5 text-xs text-white/60">{_('oleh {0}', BRAND.owner)}</p>
   </div>
   <div class="px-4">

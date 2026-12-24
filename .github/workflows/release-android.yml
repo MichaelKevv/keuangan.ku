@@ -46,7 +46,7 @@ jobs:
             echo "ANDROID_VERSION_NAME=$name"
             echo "ANDROID_VERSION_CODE=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))"
           } >> "$GITHUB_ENV"
-          echo "apk=keuangan-$name.apk" >> "$GITHUB_OUTPUT"
+          echo "apk=secukupnya-$name.apk" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -97,7 +97,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: keuangan-*.apk*
+          path: secukupnya-*.apk*
           if-no-files-found: error
           retention-days: 14
 
@@ -116,4 +116,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh release create "$GITHUB_REF_NAME" keuangan-*.apk* --verify-tag --generate-notes --title "Keuangan $GITHUB_REF_NAME"
+        run: gh release create "$GITHUB_REF_NAME" secukupnya-*.apk* --verify-tag --generate-notes --title "Secukupnya $GITHUB_REF_NAME"
