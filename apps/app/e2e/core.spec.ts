@@ -1,16 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Catat lewat kolom "Catat cepat" inline di Beranda (HP dan web; dimuat lazy, jadi ditunggu). */
+/** Catat lewat "Catat cepat": inline di web, lewat tombol Catat lalu Ketik di HP. */
 async function quickAdd(page: Page, text: string) {
   const input = page.getByLabel('Catat cepat').first();
+  const wide = await page.evaluate(() => matchMedia('(min-width: 64rem)').matches);
+  if (!wide) {
+    await page.getByRole('navigation').getByRole('button', { name: 'Catat' }).click();
+    await page.getByRole('button', { name: 'Ketik' }).click();
+  }
   await expect(input).toBeVisible();
   await input.fill(text);
   await input.press('Enter');
-  // Tersimpan = kolom dikosongkan. Teks nominal juga muncul
+  // Tersimpan = kolom dikosongkan (web) atau lembarnya tertutup (HP). Teks nominal juga muncul
   // di pratinjau sebelum disimpan, jadi memeriksa "Rp …" saja tidak cukup.
-  await expect
-    .poll(async () => ((await input.isVisible()) ? await input.inputValue() : ''))
-    .toBe('');
+  if (wide) await expect(input).toHaveValue('');
+  else await expect(input).toBeHidden();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -21,6 +25,33 @@ test.beforeEach(async ({ page }) => {
 test('catat pengeluaran dengan teks bebas lalu tampil di daftar', async ({ page }) => {
   await quickAdd(page, 'bensin 20rb');
   await expect(page.getByText('Rp 20.000').first()).toBeVisible();
+});
+
+test('jatah harian: atur batas di Hari ini, belanja langsung memotongnya', async ({ page }) => {
+  const amount = async () => {
+    const text = await page.locator('section[aria-labelledby="daily-title"] p').first().innerText();
+    return Number(text.replace(/\D/g, ''));
+  };
+  // 31 jt: jatah per hari minimal 1 jt, berapa pun sisa hari bulan ini.
+  await page.getByLabel(/^Berapa batas belanja Anda sampai/).fill('31jt');
+  await page.getByRole('button', { name: 'Pakai batas ini' }).click();
+  await expect(page.getByText('Masih boleh belanja hari ini')).toBeVisible();
+  const before = await amount();
+  expect(before).toBeGreaterThanOrEqual(1_000_000);
+  await quickAdd(page, 'bensin 20rb');
+  await expect.poll(amount).toBe(before - 20_000);
+});
+
+test('riwayat: transaksi hari ini tampil dan bisa disaring per jenis', async ({ page }) => {
+  await quickAdd(page, 'bensin 20rb');
+  await page.getByRole('link', { name: 'Lihat semua di Riwayat' }).click();
+  await expect(page.getByRole('heading', { name: 'Riwayat', exact: true })).toBeVisible();
+  const row = page.getByRole('button', { name: /Ubah transaksi:/ });
+  await expect(row).toHaveCount(1);
+  await page.getByRole('button', { name: 'Masuk', exact: true }).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await expect(row).toHaveCount(1);
 });
 
 test('data bertahan setelah muat ulang (IndexedDB)', async ({ page }) => {
@@ -53,6 +84,8 @@ test('halaman utama fitur dapat dibuka tanpa error konsol', async ({ page }) => 
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   for (const path of [
+    '/history',
+    '/plan',
     '/wallets',
     '/reports',
     '/profile',

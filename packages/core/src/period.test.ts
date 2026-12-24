@@ -12,7 +12,6 @@ import {
   periodDays,
   periodOf,
   periodRange,
-  safeToSpend,
 } from './index';
 
 const at = (iso: string) => Date.parse(iso);
@@ -125,11 +124,5 @@ describe('fungsi laporan memakai startDay', () => {
     // periode Nov (25 Okt..24 Nov): satu-satunya transaksi ada di hari ke-31, belum tercapai di hari ke-16
     expect(r.previousSameDay).toBe(0);
     expect(r.diff).toBe(200);
-  });
-
-  it('safeToSpend memakai sisa hari periode', () => {
-    const s = safeToSpend(1000, 0, at('2026-12-20T09:00:00+07:00'), 25);
-    expect(s.daysLeft).toBe(5);
-    expect(s.perDay).toBe(200);
   });
 });

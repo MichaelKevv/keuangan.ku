@@ -297,15 +297,10 @@
 
       <!-- HP: halaman lain yang tidak ada di tab bawah. Di web semuanya ada di sidebar. -->
       <nav class="card divide-y divide-line lg:hidden" aria-label={_('Kelola uang')}>
-        {#each [{ href: '/budget', label: _('Anggaran'), icon: icons.target }, { href: '/recurring', label: _('Tagihan & berulang'), icon: icons.repeat }, { href: '/goals', label: _('Tujuan tabungan'), icon: icons.piggy }, { href: '/debts', label: _('Utang piutang'), icon: icons.people }, { href: '/split', label: _('Bagi tagihan'), icon: icons.people }] as l (l.href)}
+        {#each [{ href: '/debts', label: _('Utang piutang'), icon: icons.people }, { href: '/split', label: _('Bagi tagihan'), icon: icons.people }] as l (l.href)}
           <a href={l.href} class="flex min-h-13 items-center gap-3 px-4">
             <Icon svg={l.icon} class="text-muted" />
             <span class="flex-1 font-medium">{l.label}</span>
-            {#if l.href === '/recurring' && unpaidBills}
-              <span class="text-sm font-semibold text-expense">
-                {_('{0} belum dibayar', unpaidBills)}
-              </span>
-            {/if}
             <Icon svg={icons.right} size={18} class="text-muted" />
           </a>
         {/each}

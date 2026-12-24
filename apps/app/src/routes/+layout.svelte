@@ -33,12 +33,12 @@
   /* Web: sidebar dimuat hanya di layar ≥1024px (ruangnya sudah dipesan lewat lg:pl-64). */
   let Sidebar = $state<Component | null>(null);
 
-  /* HP: empat tab + tombol catat di tengah; menu lain lewat Dompet dan Profil. */
+  /* HP: empat tab + tombol catat di tengah; menu lain lewat Rencana, Dompet, dan Profil. */
   const TABS: Item[] = [
-    { href: '/', label: _('Beranda'), icon: icons.home },
+    { href: '/', label: _('Hari ini'), icon: icons.home },
+    { href: '/history', label: _('Riwayat'), icon: icons.list },
+    { href: '/plan', label: _('Rencana'), icon: icons.target },
     { href: '/wallets', label: _('Dompet'), icon: icons.wallet },
-    { href: '/reports', label: _('Ringkasan'), icon: icons.chart },
-    { href: '/profile', label: _('Profil'), icon: icons.user },
   ];
 
   /*
@@ -46,11 +46,13 @@
    * seperti pola Material (navigasi bar di halaman utama, toolbar di halaman berikutnya).
    */
   const SUB: Record<string, { title: string; parent: string }> = {
-    '/budget': { title: _('Anggaran'), parent: '/wallets' },
-    '/recurring': { title: _('Tagihan & berulang'), parent: '/wallets' },
-    '/goals': { title: _('Tujuan tabungan'), parent: '/wallets' },
+    '/budget': { title: _('Anggaran'), parent: '/plan' },
+    '/recurring': { title: _('Tagihan & berulang'), parent: '/plan' },
+    '/goals': { title: _('Tujuan tabungan'), parent: '/plan' },
+    '/reports': { title: _('Ringkasan'), parent: '/history' },
     '/debts': { title: _('Utang piutang'), parent: '/wallets' },
     '/split': { title: _('Bagi tagihan'), parent: '/wallets' },
+    '/profile': { title: _('Profil'), parent: '/' },
     '/categories': { title: _('Kategori'), parent: '/profile' },
     '/import': { title: _('Impor transaksi'), parent: '/profile' },
   };

@@ -222,7 +222,7 @@
           </select>
           <span class="text-xs font-normal">
             {_(
-              'Berlaku untuk Beranda, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut tersinkron.',
+              'Berlaku untuk Hari ini, Riwayat, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut tersinkron.',
             )}
           </span>
         </label>

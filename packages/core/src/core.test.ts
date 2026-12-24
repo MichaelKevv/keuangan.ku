@@ -8,7 +8,6 @@ import {
   monthSummary,
   parseAmount,
   pickWinner,
-  safeToSpend,
   uuidv7,
   walletBalance,
 } from './index';
@@ -114,20 +113,6 @@ describe('walletBalance & monthSummary', () => {
       net: 750_000,
     });
     expect(monthSummary(txs, '2026-03')).toEqual({ income: 0, expense: 0, net: 0 });
-  });
-});
-
-describe('safeToSpend', () => {
-  const now = Date.UTC(2026, 1, 15, 0, 0); // 15 Feb WIB -> 14 hari tersisa
-  it('membagi sisa anggaran dengan sisa hari (dibulatkan ke bawah)', () => {
-    const r = safeToSpend(3_000_000, 1_000_000, now);
-    expect(r.daysLeft).toBe(14);
-    expect(r.perDay).toBe(Math.floor(2_000_000 / 14));
-    expect(r.over).toBe(false);
-  });
-  it('0 per hari dan over=true bila anggaran terlampaui', () => {
-    const r = safeToSpend(1_000_000, 1_500_000, now);
-    expect(r).toMatchObject({ perDay: 0, over: true, remaining: -500_000 });
   });
 });
 

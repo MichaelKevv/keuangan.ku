@@ -8,7 +8,11 @@ export * from './icons-nav';
 
 const circle = (cx: number, cy: number, r: number) => `<circle cx="${cx}" cy="${cy}" r="${r}"/>`;
 
-export const target = circle(12, 12, 9) + circle(12, 12, 5) + circle(12, 12, 1);
+export const chart =
+  p('M21 12c.55 0 1-.45.95-1A10 10 0 0 0 13 2.05c-.55-.05-1 .4-1 .95v8a1 1 0 0 0 1 1z') +
+  p('M21.2 15.9A10 10 0 1 1 8 2.83');
+export const user =
+  p('M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2') + '<circle cx="12" cy="7" r="4"/>';
 export const repeat =
   p('m17 2 4 4-4 4') +
   p('M3 11v-1a4 4 0 0 1 4-4h14') +
@@ -51,7 +55,6 @@ export const backspace =
   p('M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2Z') + p('m18 9-6 6m0-6 6 6');
 export const calendar =
   `<rect x="3" y="4" width="18" height="18" rx="2"/>` + p('M16 2v4M8 2v4M3 10h18');
-export const list = p('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01');
 export const search = circle(11, 11, 8) + p('m21 21-4.3-4.3');
 export const keyboard =
   `<rect x="2" y="4" width="20" height="16" rx="2"/>` +

@@ -10,10 +10,7 @@ export const wallet =
   p(
     'M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1',
   ) + p('M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4');
-export const chart =
-  p('M21 12c.55 0 1-.45.95-1A10 10 0 0 0 13 2.05c-.55-.05-1 .4-1 .95v8a1 1 0 0 0 1 1z') +
-  p('M21.2 15.9A10 10 0 1 1 8 2.83');
-export const user =
-  p('M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2') + '<circle cx="12" cy="7" r="4"/>';
+export const list = p('M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01');
+export const target = [9, 5, 1].map((r) => `<circle cx="12" cy="12" r="${r}"/>`).join('');
 export const plus = p('M5 12h14M12 5v14');
 export const back = p('M19 12H5') + p('m12 19-7-7 7-7');

@@ -143,9 +143,7 @@
         {@render bar(progress.total, _('Semua pengeluaran'), true)}
       {:else}
         <p class="empty">
-          {_(
-            'Belum ada batas total. Dengan batas total, Beranda bisa menampilkan berapa yang aman dibelanjakan per hari.',
-          )}
+          {_('Belum ada batas total. Dengan batas total, jatah belanja harian tampil di Hari ini.')}
         </p>
       {/if}
       <form onsubmit={saveTotal} class="flex gap-2">

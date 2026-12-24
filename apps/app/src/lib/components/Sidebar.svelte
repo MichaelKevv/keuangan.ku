@@ -15,17 +15,23 @@
     {
       label: _('Ikhtisar'),
       items: [
-        { href: '/', label: _('Beranda'), icon: icons.home },
+        { href: '/', label: _('Hari ini'), icon: icons.home },
+        { href: '/history', label: _('Riwayat'), icon: icons.list },
         { href: '/reports', label: _('Ringkasan'), icon: icons.chart },
+      ],
+    },
+    {
+      label: _('Rencana'),
+      items: [
         { href: '/budget', label: _('Anggaran'), icon: icons.target },
+        { href: '/recurring', label: _('Tagihan & berulang'), icon: icons.repeat },
+        { href: '/goals', label: _('Tujuan tabungan'), icon: icons.piggy },
       ],
     },
     {
       label: _('Uang'),
       items: [
         { href: '/wallets', label: _('Dompet'), icon: icons.wallet },
-        { href: '/recurring', label: _('Tagihan & berulang'), icon: icons.repeat },
-        { href: '/goals', label: _('Tujuan tabungan'), icon: icons.piggy },
         { href: '/debts', label: _('Utang piutang'), icon: icons.people },
       ],
     },

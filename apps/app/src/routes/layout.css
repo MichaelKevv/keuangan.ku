@@ -174,8 +174,9 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
+    /* Hanya berisi judul: tidak memakan tempat, tetapi judulnya tetap terbaca pembaca layar. */
     .sub .page-head:not(:has(> :not(h1):not(.hidden))) {
-      display: none;
+      position: absolute;
     }
     .sub .page-head {
       min-height: 0;
