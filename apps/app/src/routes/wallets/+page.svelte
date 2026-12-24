@@ -7,10 +7,11 @@
     formatMoney,
     monthOf,
     parseMoneyInput,
-    plainAmount,
+    editableAmount,
     walletBalance,
   } from '@tl/core';
   import type { Wallet } from '@tl/shared';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
@@ -83,7 +84,7 @@
     editingId = w.id;
     name = nameOf(w);
     kind = w.kind;
-    openingText = w.openingBalance ? plainAmount(w.openingBalance, w.currency) : '';
+    openingText = w.openingBalance ? editableAmount(w.openingBalance, w.currency) : '';
     formOpen = true;
     error = '';
   }
@@ -219,6 +220,7 @@
                 inputmode="decimal"
                 autocomplete="off"
                 placeholder={formCurrency === BASE_CURRENCY ? '0' : '0.00'}
+                {@attach moneyInput(formCurrency)}
                 bind:value={openingText}
               />
             </label>
@@ -387,6 +389,7 @@
               inputmode="decimal"
               autocomplete="off"
               placeholder={fromCurrency === BASE_CURRENCY ? '50rb' : '10.00'}
+              {@attach moneyInput(fromCurrency)}
               bind:value={transferText}
             />
           </label>

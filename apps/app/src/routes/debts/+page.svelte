@@ -10,6 +10,7 @@
     type PersonLedger,
   } from '@tl/core';
   import type { Debt } from '@tl/shared';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -191,6 +192,7 @@
           autocomplete="off"
           placeholder={_('Nominal bayar')}
           aria-label={_('Nominal pembayaran')}
+          {@attach moneyInput()}
           bind:value={payText}
         />
         <button class="btn btn-primary">{_('Simpan')}</button>
@@ -297,6 +299,7 @@
             autocomplete="off"
             placeholder={_('500rb')}
             required
+            {@attach moneyInput()}
             bind:value={amountText}
           />
         </label>

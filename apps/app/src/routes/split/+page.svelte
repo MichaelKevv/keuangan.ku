@@ -1,6 +1,7 @@
 <script lang="ts">
   import { nameOf, t as _ } from '@tl/core';
   import { formatRupiah, parseAmount, splitByShares } from '@tl/core';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -118,6 +119,7 @@
           autocomplete="off"
           placeholder={_('250rb')}
           required
+          {@attach moneyInput()}
           bind:value={totalText}
         />
       </label>

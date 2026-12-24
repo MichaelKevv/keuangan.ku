@@ -8,11 +8,13 @@
     hasOperator,
     minorDigits,
     moveToDay,
+    pressDigits,
   } from '@tl/core';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
   import Icon from './Icon.svelte';
+  import { moneyInput } from '#lib/moneyinput';
   import * as icons from '#lib/icons';
 
   /**
@@ -90,14 +92,14 @@
 
   function press(key: string) {
     error = '';
-    if (key === 'del') expr = expr.slice(0, -1);
+    if (key === 'del') expr = decimals ? expr.slice(0, -1) : pressDigits(expr, null);
     else if (key === '+' || key === '-') {
       if (expr === '') return;
       expr = /[+-]$/.test(expr) ? expr.slice(0, -1) + key : expr + key;
     } else if (key === ',') {
       const term = expr.split(/[+-]/).at(-1) ?? '';
       if (!term.includes(',')) expr += term === '' ? '0,' : ',';
-    } else if (expr.length < 24) expr += key;
+    } else if (expr.length < 32) expr = decimals ? expr + key : pressDigits(expr, key);
   }
 
   function setKind(k: Kind) {
@@ -192,13 +194,17 @@
         autocomplete="off"
         placeholder="0"
         aria-describedby="amount-result"
+        {@attach moneyInput(currency)}
         bind:value={expr}
         oninput={() => (error = '')}
       />
     </label>
     <p id="amount-result" class="num min-h-5 text-sm text-muted" aria-live="polite">
       {#if amount !== null && hasOperator(expr)}= {formatMoney(amount, currency)}
-      {:else if amount !== null}{formatMoney(amount, currency)}
+      {:else if amount !== null}{#if formatMoney(amount, currency) !== `Rp ${expr}`}{formatMoney(
+            amount,
+            currency,
+          )}{/if}
       {:else if expr}{_('Nominal belum valid')}{/if}
     </p>
   </div>

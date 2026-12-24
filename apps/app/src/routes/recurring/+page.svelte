@@ -6,9 +6,10 @@
     formatMoney,
     monthOf,
     parseMoneyInput,
-    plainAmount,
+    editableAmount,
   } from '@tl/core';
   import type { Recurring } from '@tl/shared';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -112,7 +113,7 @@
     toWalletId = r.toWalletId ?? '';
     repeat = r.freq === 'weekly' ? `w${r.everyWeeks}` : `m${r.everyMonths}`;
     startDate = r.startDate ?? today;
-    amountText = plainAmount(r.amount, currencyOf.get(r.walletId) ?? BASE_CURRENCY);
+    amountText = editableAmount(r.amount, currencyOf.get(r.walletId) ?? BASE_CURRENCY);
     walletId = r.walletId;
     categoryId = r.categoryId ?? '';
     day = r.dayOfMonth;
@@ -257,6 +258,7 @@
             inputmode="decimal"
             autocomplete="off"
             placeholder={_('800rb')}
+            {@attach moneyInput(currencyOf.get(activeWalletId) ?? BASE_CURRENCY)}
             bind:value={amountText}
           />
         </label>

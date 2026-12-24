@@ -107,6 +107,28 @@ test('bahasa Inggris: nama bawaan diterjemahkan hanya di tampilan', async ({ pag
   await expect(page.getByText('Makan & Minum')).toBeVisible();
 });
 
+test('kolom nominal: titik ribuan otomatis, sufiks tetap terbaca benar', async ({ page }) => {
+  await page.goto('/budget');
+  const total = page.getByLabel('Batas anggaran total');
+  await total.click();
+  await page.keyboard.type('1250000');
+  await expect(total).toHaveValue('1.250.000');
+  // Menyisipkan di tengah: kursor tetap di belakang digit yang diketik.
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type('99');
+  await expect(total).toHaveValue('199.250.000');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('1500rb');
+  await expect(total).toHaveValue('1500rb');
+  await total.press('Enter');
+  await expect(page.getByText('Rp 1.500.000').first()).toBeVisible();
+  // Kolom dikosongkan setelah simpan; ketikan berikutnya mulai bersih.
+  await total.click();
+  await page.keyboard.type('75000');
+  await expect(total).toHaveValue('75.000');
+});
+
 test('ekspor CSV menghasilkan berkas dengan transaksi', async ({ page }) => {
   await quickAdd(page, 'makan 30rb');
   await page.goto('/profile');

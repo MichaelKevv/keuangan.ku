@@ -7,6 +7,7 @@
     parseAmount,
     type BudgetProgress,
   } from '@tl/core';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
@@ -154,6 +155,7 @@
           autocomplete="off"
           placeholder={progress.total ? _('Ubah batas total') : _('Batas total, mis. 3jt')}
           aria-label={_('Batas anggaran total')}
+          {@attach moneyInput()}
           bind:value={totalText}
         />
         <button class="btn btn-primary">{_('Atur')}</button>
@@ -195,6 +197,7 @@
               inputmode="decimal"
               autocomplete="off"
               placeholder={_('500rb')}
+              {@attach moneyInput()}
               bind:value={newText}
             />
           </label>

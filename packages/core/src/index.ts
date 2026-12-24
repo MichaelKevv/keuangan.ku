@@ -22,4 +22,5 @@ export * from './htmlreport';
 export * from './currency';
 export * from './i18n';
 export * from './calc';
+export * from './amountinput';
 export * from './calendar';

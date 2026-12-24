@@ -1,7 +1,8 @@
 <script lang="ts">
   import { nameOf, t as _ } from '@tl/core';
-  import { dayKey, moveToDay, parseMoneyInput, plainAmount } from '@tl/core';
+  import { dayKey, moveToDay, parseMoneyInput, editableAmount } from '@tl/core';
   import type { Category, Transaction, Wallet } from '@tl/shared';
+  import { moneyInput } from '#lib/moneyinput';
   import { softDelete, updateTransaction } from '#lib/repo';
   import Icon from './Icon.svelte';
   import * as icons from '#lib/icons';
@@ -20,7 +21,7 @@
 
   // Nilai awal diambil sekali dari transaksi; editor dibuat ulang tiap dibuka.
   // svelte-ignore state_referenced_locally
-  let amountText = $state(plainAmount(tx.amount, tx.currency));
+  let amountText = $state(editableAmount(tx.amount, tx.currency));
   // svelte-ignore state_referenced_locally
   let walletId = $state(tx.walletId);
   // svelte-ignore state_referenced_locally
@@ -85,6 +86,7 @@
       class="field num text-lg font-bold"
       inputmode="decimal"
       autocomplete="off"
+      {@attach moneyInput(tx.currency)}
       bind:value={amountText}
     />
   </label>

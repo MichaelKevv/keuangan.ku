@@ -2,6 +2,7 @@
   import { t as _ } from '@tl/core';
   import { formatRupiah, goalProgress, parseAmount } from '@tl/core';
   import type { Goal } from '@tl/shared';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -132,6 +133,7 @@
           autocomplete="off"
           placeholder={_('5jt')}
           required
+          {@attach moneyInput()}
           bind:value={targetText}
         />
       </label>
@@ -197,6 +199,7 @@
                       ? _('Nominal tarik')
                       : _('Nominal setor')}
                   aria-label={_('Nominal')}
+                  {@attach moneyInput()}
                   bind:value={amountText}
                 />
                 <button class="btn btn-primary">{_('OK')}</button>

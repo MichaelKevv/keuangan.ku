@@ -1,6 +1,7 @@
 <script lang="ts">
   import { nameOf, t as _ } from '@tl/core';
   import { BASE_CURRENCY, parseMoneyInput } from '@tl/core';
+  import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
@@ -92,6 +93,7 @@
       placeholder={walletCurrency === BASE_CURRENCY
         ? _('15rb / 15000 / 1,5jt')
         : `${walletCurrency} 12.50`}
+      {@attach moneyInput(walletCurrency)}
       bind:value={amountText}
     />
   </label>

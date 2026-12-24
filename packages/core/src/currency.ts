@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, minorDigits } from './money';
+import { BASE_CURRENCY, formatRupiah, minorDigits } from './money';
 
 // Modul terpisah dari money.ts agar tabel label dan format ekspor hanya dimuat oleh halaman
 // yang memakainya (Dompet, impor/ekspor), bukan ikut JS awal Beranda.
@@ -28,3 +28,9 @@ export function plainAmount(amount: number, currency: string = BASE_CURRENCY): s
   const scale = 10 ** d;
   return `${amount < 0 ? '-' : ''}${Math.floor(abs / scale)}.${String(abs % scale).padStart(d, '0')}`;
 }
+
+/** Nominal untuk mengisi kolom ubah: Rupiah "1.250.000", mata uang berdesimal "12.50". */
+export const editableAmount = (amount: number, currency: string = BASE_CURRENCY): string =>
+  minorDigits(currency) === 0
+    ? formatRupiah(amount).replace('Rp ', '')
+    : plainAmount(amount, currency);
