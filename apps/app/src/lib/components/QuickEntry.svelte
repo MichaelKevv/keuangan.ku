@@ -11,11 +11,14 @@
     onsaved,
     autofocus = false,
     effect = false,
+    compact = false,
   }: {
     onsaved?: () => void;
     autofocus?: boolean;
     /** Tampilkan akibatnya terhadap jatah hari ini (di lembar Catat). */
     effect?: boolean;
+    /** Satu baris (Hari ini di HP): label dan contoh disembunyikan, pratinjau muncul saat mengetik. */
+    compact?: boolean;
   } = $props();
 
   const wallets = live(
@@ -52,10 +55,13 @@
   });
   const showEffect = $derived(
     effect &&
-      (!quick ||
-        (quick.kind === 'expense' &&
-          isBaseCurrency(wallets.current.find((w) => w.id === quick.walletId) ?? {}))),
+      (quick
+        ? quick.kind === 'expense' &&
+          isBaseCurrency(wallets.current.find((w) => w.id === quick.walletId) ?? {})
+        : !compact),
   );
+  const hasInfo = $derived(!compact || !!quick || (left !== null && left <= 3));
+  let input: HTMLInputElement;
   const KIND_LABEL = {
     expense: _('Pengeluaran'),
     income: _('Pemasukan'),
@@ -70,7 +76,7 @@
     }
     left = quickTextLeft();
     if (left === 0) {
-      error = limitMessage('quickText') + _(' Tetap bisa mencatat lewat formulir di bawah.');
+      error = limitMessage('quickText') + _(' Tetap bisa mencatat lewat tombol Catat.');
       return;
     }
     try {
@@ -104,6 +110,8 @@
       left = quickTextLeft();
       text = '';
       error = '';
+      // Tutup keyboard HP agar jatah dan daftar yang baru langsung terlihat.
+      if (compact) input.blur();
       onsaved?.();
     } catch (err) {
       error = err instanceof Error ? err.message : _('Terjadi kesalahan');
@@ -112,21 +120,24 @@
 </script>
 
 <form onsubmit={submit} class="flex flex-col gap-2">
-  <label for="{uid}-q" class="text-sm font-semibold">{_('Catat cepat')}</label>
+  <label for="{uid}-q" class={compact ? 'sr-only' : 'text-sm font-semibold'}>
+    {_('Catat cepat')}
+  </label>
   <div class="flex gap-2">
     <!-- svelte-ignore a11y_autofocus -->
     <input
+      bind:this={input}
       id="{uid}-q"
-      class="field"
+      class={['field', { 'min-h-12': compact }]}
       placeholder={_('bensin 20rb bca')}
       autocomplete="off"
       enterkeyhint="done"
       {autofocus}
       bind:value={text}
     />
-    <button class="btn btn-primary">{_('Catat')}</button>
+    <button class={['btn btn-primary', { 'min-h-12': compact }]}>{_('Catat')}</button>
   </div>
-  <p class="min-h-5 text-xs text-muted" aria-live="polite">
+  <p class={['text-xs text-muted', hasInfo ? 'min-h-5' : '-mt-2']} aria-live="polite">
     {#if quick}
       <span
         class="font-semibold {quick.kind === 'income'
@@ -145,7 +156,7 @@
         )}
       {/if}
       {quick.note ? `· "${quick.note}"` : ''}
-    {:else}
+    {:else if !compact}
       {_('Contoh: "gaji 5jt", "tf 100rb bca ke tunai"')}
     {/if}
     {#if left !== null && left <= 3}

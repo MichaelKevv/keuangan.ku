@@ -5,7 +5,7 @@
  * memastikan setiap teks di kode punya terjemahan di sini.
  */
 const en: Record<string, string> = {
-  ' Tetap bisa mencatat lewat formulir di bawah.': ' You can still record using the form below.',
+  ' Tetap bisa mencatat lewat tombol Catat.': ' You can still record with the Record button.',
   '(arsip)': '(archived)',
   '(dihentikan)': '(stopped)',
   ', {0} dilewati karena tidak valid.': ', {0} skipped as invalid.',
@@ -550,8 +550,8 @@ const en: Record<string, string> = {
   otomatis: 'automatic',
   '{0} tagihan lagi': '{0} more bills',
   'Belum ada catatan hari ini': 'Nothing recorded today',
-  'Tekan Catat, pilih Ketik, lalu tulis seperti mengirim pesan:':
-    'Tap Record, choose Type, then write it like a message:',
+  'Tulis belanja pertama di kolom di atas, seperti mengirim pesan.':
+    'Write your first expense in the box above, like a message.',
   'Lihat semua di Riwayat': 'See all in History',
   'Grafik dan perbandingan bulan': 'Charts and month comparison',
   'Belum ada batas total': 'No overall limit yet',

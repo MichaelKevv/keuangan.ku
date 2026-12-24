@@ -22,8 +22,9 @@
   import UpcomingBills from '#lib/components/UpcomingBills.svelte';
   import * as icons from '#lib/icons';
 
-  // Kolom cepat dan formulir rinci hanya tampil inline di web; di HP lewat tombol Catat.
-  let QuickEntry = $state<Component | null>(null);
+  // HP: kolom cepat satu baris di bawah jatah. Web: kolom cepat dan formulir rinci di sisi kanan.
+  const wide = matchMedia('(min-width: 64rem)').matches;
+  let QuickEntry = $state<Component<{ compact?: boolean; effect?: boolean }> | null>(null);
   let EntryForm = $state<Component | null>(null);
 
   const wallets = live(() => db.wallets.filter((w) => w.deletedAt === null).toArray(), []);
@@ -85,8 +86,8 @@
   const emptyToday = $derived(groups[0]?.day !== dayKey(now));
 
   onMount(() => {
-    if (matchMedia('(min-width: 64rem)').matches) {
-      void import('#lib/components/QuickEntry.svelte').then((m) => (QuickEntry = m.default));
+    void import('#lib/components/QuickEntry.svelte').then((m) => (QuickEntry = m.default));
+    if (wide) {
       void import('#lib/components/EntryForm.svelte').then((m) => (EntryForm = m.default));
     }
     // Seed dulu, lalu buat transaksi otomatis (gaji/cicilan) yang sudah jatuh tempo.
@@ -133,7 +134,7 @@
   <div
     class="grid grid-cols-1 gap-4.5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-x-8"
   >
-    <div class="flex flex-col gap-6 lg:order-last">
+    <div class="flex flex-col gap-4.5 lg:order-last lg:gap-6">
       {#if !ready}
         <div class="hero h-56" aria-hidden="true"></div>
       {:else if daily}
@@ -142,10 +143,14 @@
         <BudgetSetup {month} startDay={sd} {lastLimit} preview={allowance} />
       {/if}
 
+      <div class="min-h-12 lg:hidden">
+        {#if QuickEntry && !wide}<QuickEntry compact effect />{/if}
+      </div>
+
       <section class="card hidden flex-col gap-4 p-5 lg:flex" aria-label={_('Catat transaksi')}>
         <h2 class="text-base font-bold">{_('Catat transaksi')}</h2>
         <div class="min-h-[6.5rem]">
-          {#if QuickEntry}<QuickEntry />{/if}
+          {#if QuickEntry && wide}<QuickEntry />{/if}
         </div>
         <div class="border-t border-line pt-4">
           {#if EntryForm}<EntryForm />{/if}
@@ -163,10 +168,7 @@
             <p class="font-semibold">{_('Belum ada catatan hari ini')}</p>
             {#if !groups.length}
               <p class="mt-1 text-muted lg:hidden">
-                {_('Tekan Catat, pilih Ketik, lalu tulis seperti mengirim pesan:')}
-              </p>
-              <p class="mt-3 rounded-lg lg:hidden bg-surface-2 px-3.5 py-2.5 font-semibold">
-                {_('bensin 20rb bca')}
+                {_('Tulis belanja pertama di kolom di atas, seperti mengirim pesan.')}
               </p>
             {/if}
           </div>

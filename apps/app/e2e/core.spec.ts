@@ -1,20 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** Catat lewat "Catat cepat": inline di web, lewat tombol Catat lalu Ketik di HP. */
+/** Catat lewat kolom "Catat cepat" di Hari ini (dimuat lazy, jadi ditunggu). */
 async function quickAdd(page: Page, text: string) {
   const input = page.getByLabel('Catat cepat').first();
-  const wide = await page.evaluate(() => matchMedia('(min-width: 64rem)').matches);
-  if (!wide) {
-    await page.getByRole('navigation').getByRole('button', { name: 'Catat' }).click();
-    await page.getByRole('button', { name: 'Ketik' }).click();
-  }
   await expect(input).toBeVisible();
   await input.fill(text);
   await input.press('Enter');
-  // Tersimpan = kolom dikosongkan (web) atau lembarnya tertutup (HP). Teks nominal juga muncul
-  // di pratinjau sebelum disimpan, jadi memeriksa "Rp …" saja tidak cukup.
-  if (wide) await expect(input).toHaveValue('');
-  else await expect(input).toBeHidden();
+  // Tersimpan = kolom dikosongkan. Teks nominal juga muncul di pratinjau sebelum disimpan,
+  // jadi memeriksa "Rp …" saja tidak cukup.
+  await expect(input).toHaveValue('');
 }
 
 test.beforeEach(async ({ page }) => {
@@ -48,9 +42,15 @@ test('lembar Catat: efek ke jatah hari ini terlihat sebelum disimpan', async ({ 
   await expect(page.getByText('Masih boleh belanja hari ini')).toBeVisible();
   const wide = await page.evaluate(() => matchMedia('(min-width: 64rem)').matches);
   if (!wide) await page.setViewportSize({ width: 360, height: 640 }); // HP kecil
-  await page.getByRole('button', { name: wide ? 'Catat transaksi' : 'Catat' }).click();
+  const open = wide
+    ? page.getByRole('button', { name: 'Catat transaksi' })
+    : page.getByRole('navigation').getByRole('button', { name: 'Catat' });
+  await open.click();
 
   const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Ketik' }).click();
+  await expect(sheet.getByLabel('Catat cepat')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Keypad' }).click();
   const left = sheet.getByText('Sisa jatah hari ini').locator('..').locator('b');
   const before = Number((await left.innerText()).replace(/\D/g, ''));
   await sheet.getByRole('textbox', { name: /Nominal/ }).pressSequentially('20000');
