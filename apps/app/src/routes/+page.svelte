@@ -97,6 +97,29 @@
   }
   const countOf = (kind: FeedFilter) => monthFeed(txs.current, month, kind, sd).length;
 
+  const stats = $derived([
+    {
+      label: _('Pengeluaran'),
+      value: summary.expense,
+      tone: 'text-expense',
+      hint: _('{0} transaksi', countOf('expense')),
+    },
+    {
+      label: _('Pemasukan'),
+      value: summary.income,
+      tone: 'text-income',
+      hint: _('{0} transaksi', countOf('income')),
+    },
+    {
+      label: _('Total saldo'),
+      value: totalBalance,
+      tone: '',
+      hint: _('{0} dompet aktif', wallets.current.length),
+    },
+  ]);
+  /** Panjang angka terpanjang: ukuran huruf ketiga kotak mengikutinya agar tidak terpotong. */
+  const statChars = $derived(Math.max(...stats.map((s) => formatRupiah(s.value).length)));
+
   // "Aman dibelanjakan" selalu tentang hari ini (periode berjalan), apa pun bulan yang sedang dilihat.
   const monthBudget = $derived(
     budgets.current.find((b) => b.month === currentMonth && b.categoryId === null),
@@ -235,19 +258,20 @@
         <MonthPicker bind:month startDay={sd} />
       </div>
       <dl
-        class="card grid divide-y divide-line lg:grid-cols-3 lg:gap-4 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none"
+        style="--n:{statChars}"
+        class="card grid divide-y divide-line xl:grid-cols-3 xl:gap-4 xl:divide-y-0 xl:border-0 xl:bg-transparent xl:shadow-none"
       >
-        {#each [{ label: 'Pengeluaran', value: summary.expense, tone: 'text-expense', hint: `${countOf('expense')} transaksi` }, { label: 'Pemasukan', value: summary.income, tone: 'text-income', hint: `${countOf('income')} transaksi` }, { label: 'Total saldo', value: totalBalance, tone: '', hint: `${wallets.current.length} dompet aktif` }] as s (s.label)}
+        {#each stats as s (s.label)}
           <div
-            class="flex min-w-0 items-center justify-between gap-3 px-4 py-3 lg:flex-col lg:items-stretch lg:justify-start lg:gap-0 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
+            class="flex min-w-0 items-center xl:[container-type:inline-size] justify-between gap-3 px-4 py-3 xl:flex-col xl:items-stretch xl:justify-start xl:gap-0 xl:rounded-xl xl:border xl:border-line xl:bg-surface xl:p-5 xl:shadow-[var(--shadow)]"
           >
-            <dt class="text-xs font-medium text-muted lg:text-sm">{s.label}</dt>
+            <dt class="text-xs font-medium text-muted xl:text-sm">{s.label}</dt>
             <dd
-              class="num truncate text-[0.9375rem] font-bold lg:mt-2 lg:text-xl lg:font-extrabold xl:text-[1.75rem] {s.tone}"
+              class="num truncate text-[0.9375rem] font-bold xl:mt-2 xl:text-[length:min(1.75rem,calc(100cqi/var(--n)/0.6))] xl:font-extrabold {s.tone}"
             >
               {formatRupiah(s.value)}
             </dd>
-            <dd class="mt-1 hidden text-xs text-muted lg:mt-auto lg:block lg:pt-3">{s.hint}</dd>
+            <dd class="mt-1 hidden text-xs text-muted xl:mt-auto xl:block xl:pt-3">{s.hint}</dd>
           </div>
         {/each}
       </dl>

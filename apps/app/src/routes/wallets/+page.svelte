@@ -244,7 +244,7 @@
         >
           {#each active as w (w.id)}
             <li
-              class="flex items-center gap-3 p-3 lg:flex-col lg:items-stretch lg:gap-4 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
+              class="flex items-center gap-2 p-3 lg:flex-col lg:items-stretch lg:gap-4 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:p-5 lg:shadow-[var(--shadow)]"
             >
               <span
                 class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent"
@@ -253,18 +253,18 @@
                 <Icon svg={icons.wallet} size={19} />
               </span>
               <div class="min-w-0 flex-1">
-                <p class="truncate font-semibold">{nameOf(w)}</p>
+                <p class="font-semibold wrap-break-word lg:truncate">{nameOf(w)}</p>
                 <p class="text-xs text-muted">
                   {KINDS.find((k) => k.value === w.kind)?.label}{w.currency === BASE_CURRENCY
                     ? ''
                     : ` · ${w.currency}`}
                 </p>
-                <p class="num mt-2 hidden text-2xl font-extrabold lg:block">
+                <!-- HP: saldo di bawah nama; sebaris dengan tiga tombol membuat nama terpotong. -->
+                <p class="num text-[0.9375rem] font-bold lg:mt-2 lg:text-2xl lg:font-extrabold">
                   {balanceOf(w)}
                 </p>
               </div>
-              <p class="num font-bold lg:hidden">{balanceOf(w)}</p>
-              <div class="flex shrink-0 lg:-mx-2 lg:-mb-2 lg:border-t lg:border-line lg:pt-2">
+              <div class="-mr-2 flex shrink-0 lg:-mx-2 lg:-mb-2 lg:border-t lg:border-line lg:pt-2">
                 <button
                   class="btn btn-ghost btn-icon"
                   aria-label={_('Ubah {0}', nameOf(w))}
@@ -347,7 +347,7 @@
           {_(
             '{0} dompet aktif{1}',
             active.length,
-            unpaidBills ? ` · ${unpaidBills} tagihan belum dibayar` : '',
+            unpaidBills ? _(' · {0} tagihan belum dibayar', unpaidBills) : '',
           )}
         </p>
       </section>

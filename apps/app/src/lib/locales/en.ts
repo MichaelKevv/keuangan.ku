@@ -522,6 +522,14 @@ const en: Record<string, string> = {
   'Belum ada transaksi di bulan ini. Ketuk Catat untuk mulai.':
     'No transactions this month yet. Tap Record to start.',
   'Tidak ada transaksi untuk filter ini.': 'No transactions for this filter.',
+  ' · {0} tagihan belum dibayar': ' · {0} unpaid bills',
+  'lebih banyak': 'more',
+  'lebih sedikit': 'less',
+  pinjaman: 'loan',
+  pembayaran: 'payment',
+  'Semua pengeluaran': 'All expenses',
+  '{0} transaksi': '{0} transactions',
+  '{0} dompet aktif': '{0} active wallets',
 };
 
 export default en;

@@ -88,7 +88,7 @@
   </dl>
 
   <div class="seg lg:w-80" role="group" aria-label={_('Jenis laporan')}>
-    {#each [['expense', 'Pengeluaran'], ['income', 'Pemasukan']] as const as [k, label] (k)}
+    {#each [['expense', _('Pengeluaran')], ['income', _('Pemasukan')]] as const as [k, label] (k)}
       <button data-tone={k} aria-pressed={tab === k} onclick={() => (tab = k)}>{label}</button>
     {/each}
   </div>
@@ -106,7 +106,7 @@
             <strong class="num text-fg">{formatRupiah(Math.abs(cmp.diff))}</strong>
             {_(
               '{0} dari bulan lalu sampai tanggal {1}.',
-              cmp.diff > 0 ? 'lebih banyak' : 'lebih sedikit',
+              cmp.diff > 0 ? _('lebih banyak') : _('lebih sedikit'),
               cmp.throughDay,
             )}
           {/if}
@@ -141,7 +141,10 @@
           <Donut
             slices={rows.map((r) => ({ value: r.total, color: colorOf(r.categoryId) }))}
             center={formatRupiah(total)}
-            label={_('Komposisi {0} per kategori', tab === 'expense' ? 'pengeluaran' : 'pemasukan')}
+            label={_(
+              'Komposisi {0} per kategori',
+              tab === 'expense' ? _('Pengeluaran') : _('Pemasukan'),
+            )}
           />
         </div>
       {:else}

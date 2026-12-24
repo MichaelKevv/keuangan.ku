@@ -140,7 +140,7 @@
     <section class="flex flex-col gap-3" aria-labelledby="total-title">
       <h2 id="total-title" class="section-title">{_('Total bulan ini')}</h2>
       {#if progress.total}
-        {@render bar(progress.total, 'Semua pengeluaran', true)}
+        {@render bar(progress.total, _('Semua pengeluaran'), true)}
       {:else}
         <p class="empty">
           {_(

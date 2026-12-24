@@ -171,7 +171,7 @@
               class="btn btn-ghost btn-icon -mr-3 hover:text-expense"
               aria-label={_(
                 'Hapus {0} {1}',
-                ev.type === 'loan' ? 'pinjaman' : 'pembayaran',
+                ev.type === 'loan' ? _('pinjaman') : _('pembayaran'),
                 dateOf(ev.at),
               )}
               title={_('Hapus')}
