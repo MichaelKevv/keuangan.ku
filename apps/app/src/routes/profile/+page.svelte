@@ -291,5 +291,6 @@
 
   <p class="text-center text-xs text-muted lg:text-left">
     {_('{0} oleh {1} · data tersimpan di perangkat Anda', BRAND.name, BRAND.owner)}
+    · <a class="inline-block py-3 underline" href="/privacy">{_('Kebijakan privasi')}</a>
   </p>
 </main>

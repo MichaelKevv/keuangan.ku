@@ -145,3 +145,23 @@ describe('plugin auto-catat', () => {
     }
   });
 });
+
+it('halaman pembayaran di Android dibuka di Custom Tab, aplikasi tidak berpindah halaman', async () => {
+  const open = vi.fn(async () => {});
+  vi.doMock('@capacitor/browser', () => ({ Browser: { open } }));
+  vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+  vi.stubGlobal('window', { location: { href: 'https://localhost/profile' } });
+  try {
+    const { openExternal } = await import('./native');
+    await openExternal('https://pay.example/a');
+    expect(open).toHaveBeenCalledWith({ url: 'https://pay.example/a' });
+    expect(window.location.href).toBe('https://localhost/profile');
+    vi.stubGlobal('Capacitor', undefined);
+    await openExternal('https://pay.example/b');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(window.location.href).toBe('https://pay.example/b');
+  } finally {
+    vi.doUnmock('@capacitor/browser');
+    vi.unstubAllGlobals();
+  }
+});

@@ -198,7 +198,6 @@ const en: Record<string, string> = {
     'The PIN lock hides the app from other people holding your phone. Data on the device is not encrypted; biometric lock and encryption are coming.',
   'Kurang {0}': '{0} to go',
   Lainnya: 'Other',
-  'Langganan lewat Google Play segera hadir.': 'Subscriptions via Google Play are coming soon.',
   'Laporan periode ini (PDF)': 'Report for this period (PDF)',
   'Lembar kerja tidak ditemukan di berkas Excel': 'No worksheet found in the Excel file',
   'Liburan, HP baru, dana darurat': 'Holiday, new phone, emergency fund',
@@ -416,7 +415,6 @@ const en: Record<string, string> = {
   '{0} transaksi diekspor.': '{0} transactions exported.',
   '{0} transaksi dihapus.': '{0} transactions deleted.',
   '{0} transaksi masuk{1}.': '{0} transactions imported{1}.',
-  '{0} · Rp {1}': '{0} · Rp {1}',
   '{0} · tiap {1} bulan': '{0} · every {1} months',
   '{0} · {1} pinjaman · terakhir {2}': '{0} · {1} loans · last {2}',
   '· {0} baris': '· {0} rows',
@@ -576,6 +574,25 @@ const en: Record<string, string> = {
   'Profil: sinkronisasi bermasalah': 'Profile: sync has a problem',
   '{0}. Ketuk untuk mengubah ke {1}': '{0}. Tap to change to {1}',
   'Pencatat Keuangan': 'Money Tracker',
+  'paket|1 bulan': '1 month',
+  'paket|1 tahun': '1 year',
+  'paket|Seumur hidup': 'Lifetime',
+  'Premium: dompet, anggaran kategori, tagihan, tujuan tabungan, dan catat cepat tanpa batas.':
+    'Premium: unlimited wallets, category budgets, bills, savings goals, and quick entries.',
+  'Sekali bayar lewat Midtrans, tidak diperpanjang otomatis.':
+    'One-time payment through Midtrans, no automatic renewal.',
+  'Langganan segera dibuka.': 'Subscriptions open soon.',
+  'Sudah membayar? Paket aktif sendiri setelah pembayaran dikonfirmasi.':
+    'Already paid? Your plan activates by itself once the payment is confirmed.',
+  'Data apa yang disimpan saat Anda masuk:': 'What is stored when you sign in:',
+  'Kebijakan privasi': 'Privacy policy',
+  Pembayaran: 'Payment',
+  'Pembayaran sedang diproses': 'Your payment is being processed',
+  'Paket aktif sendiri setelah pembayaran dikonfirmasi. Bila Anda membayar dari aplikasi Android, tutup halaman ini untuk kembali ke aplikasi.':
+    'Your plan activates by itself once the payment is confirmed. If you paid from the Android app, close this page to return to it.',
+  'Buka Profil': 'Open Profile',
+  'Hubungi kami': 'Contact us',
+  'Berlaku sejak {0}': 'Effective {0}',
 };
 
 export default en;

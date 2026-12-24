@@ -2,7 +2,7 @@ import { t as _ } from '@tl/core';
 import { liveQuery } from 'dexie';
 import { account } from './account.svelte';
 import { API_URL, clearSession, loadSession, logout, type Session } from './auth';
-import { fetchBilling } from './billing';
+import { fetchBilling, paymentCleared, paymentPending } from './billing';
 import { db } from './db';
 import { initNativeStorage, isNative, listenForLogin } from './native';
 import { savePlan } from './plan';
@@ -16,6 +16,8 @@ import { settings } from './settings.svelte';
 const AFTER_CHANGE_MS = 1500;
 const POLL_MS = 60_000;
 const TIMEOUT_MS = 30_000;
+/** Setelah kembali dari halaman pembayaran: konfirmasi Midtrans bisa datang beberapa saat kemudian. */
+const PAY_CHECKS_MS = [0, 5_000, 15_000, 45_000];
 
 /** Ada selama pengguna belum keluar sendiri: sesi yang hilang berarti kedaluwarsa, bukan keluar. */
 const SIGNED_IN_KEY = 'signed_in';
@@ -28,6 +30,7 @@ let pending = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let running: Promise<boolean> | null = null;
 let started: Promise<void> | undefined;
+let payTimers: ReturnType<typeof setTimeout>[] = [];
 
 /** Aman dipanggil berulang; pemanggil berikutnya menunggu pembacaan sesi yang sama. */
 export const startSync = (): Promise<void> => (started ??= start());
@@ -51,14 +54,27 @@ async function start(): Promise<void> {
   addEventListener('online', auto);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden || pending > 0) auto();
+    if (!document.hidden) watchPayment();
   });
   setInterval(() => {
-    if (!document.hidden) auto();
+    if (document.hidden) return;
+    auto();
+    if (account.paying) void refreshBilling();
   }, POLL_MS);
   if (account.session) {
     auto();
     void refreshBilling();
+    watchPayment();
   }
+}
+
+/** Cek status paket beberapa kali selama ada pembayaran yang belum dikonfirmasi. */
+function watchPayment(): void {
+  account.paying = !!account.session && paymentPending(null);
+  payTimers.forEach(clearTimeout);
+  payTimers = account.paying
+    ? PAY_CHECKS_MS.map((ms) => setTimeout(() => account.paying && void refreshBilling(), ms))
+    : [];
 }
 
 /** Pemicu otomatis berhenti bila server meminta Premium; tombol Sinkronkan tetap bisa mencoba lagi. */
@@ -84,8 +100,9 @@ export function signedIn(session: Session): void {
 async function refreshBilling(): Promise<void> {
   if (!account.session) return;
   const status = await fetchBilling(account.session.token);
-  if (!status) return;
+  if (!status || !account.session) return; // offline, atau sudah keluar selagi menunggu
   account.billing = status;
+  account.paying = paymentPending(status);
   savePlan(status);
 }
 
@@ -149,8 +166,10 @@ async function expire(): Promise<void> {
 function forget(): void {
   remember(false);
   savePlan(null);
+  paymentCleared();
   account.session = null;
   account.billing = null;
+  account.paying = false;
   account.problem = null;
   account.lastAt = 0;
 }

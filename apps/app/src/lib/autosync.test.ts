@@ -101,3 +101,24 @@ it('keluar sendiri tidak dianggap sesi berakhir', async () => {
   vi.resetModules();
   expect((await open(false)).account.problem).toBeNull();
 });
+
+it('kembali dari halaman pembayaran: status paket diperiksa sampai aktif', async () => {
+  const { account } = await open(true);
+  const free = { premium: false, reason: 'none', until: null, plan: null, plans: [] };
+  let billing: object = free;
+  const other = globalThis.fetch;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) =>
+    url.endsWith('/v1/billing') ? Response.json(billing) : other(url, init),
+  );
+  const { paymentStarted } = await import('./billing');
+  paymentStarted(free as never);
+  document.dispatchEvent(new Event('visibilitychange'));
+  expect(account.paying).toBe(true);
+  await vi.waitFor(() => expect(account.billing?.reason).toBe('none'));
+  expect(account.paying).toBe(true);
+  billing = { ...free, premium: true, reason: 'subscription', plan: 'monthly', until: 9e15 };
+  document.dispatchEvent(new Event('visibilitychange'));
+  await vi.waitFor(() => expect(account.billing?.reason).toBe('subscription'));
+  expect(account.paying).toBe(false);
+  expect(kv.has('pay_started')).toBe(false);
+});

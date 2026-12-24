@@ -10,6 +10,8 @@ export const BRAND = {
   fullName: 'Secukupnya - Pencatat Keuangan',
   tagline: 'Catat uang, tanpa ribet.',
   owner: 'TrilinedLabs',
+  /** Email untuk pertanyaan privasi (tampil di /privacy). Kosong = bagian kontak disembunyikan. */
+  contactEmail: '' as string,
   /**
    * JANGAN diubah: aplikasi yang sudah terpasang tidak akan bisa diperbarui (dianggap aplikasi
    * lain) dan datanya tertinggal. Karena itu masih memakai nama lama.

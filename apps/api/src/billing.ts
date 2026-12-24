@@ -148,7 +148,12 @@ export function billingRoutes({ auth, fetchImpl = fetch, now = Date.now }: Billi
           accept: 'application/json',
           authorization: `Basic ${btoa(`${key}:`)}`,
         },
-        body: JSON.stringify({ transaction_details: { order_id: orderId, gross_amount: amount } }),
+        body: JSON.stringify({
+          transaction_details: { order_id: orderId, gross_amount: amount },
+          ...(c.env.PUBLIC_WEB_URL && {
+            callbacks: { finish: `${c.env.PUBLIC_WEB_URL}/paid` },
+          }),
+        }),
       });
       if (!res.ok) return c.json({ error: 'payment_provider_error' }, 502);
       const data = (await res.json().catch(() => null)) as {
@@ -209,16 +214,23 @@ export function webhookRoutes({ now = Date.now }: Pick<BillingDeps, 'now'> = {})
       if (order.status === 'paid') return c.json({ ok: true, duplicate: true });
 
       // Tandai dulu secara kondisional: dua webhook bersamaan tidak boleh menambah masa aktif dua kali.
-      await db
-        .prepare("UPDATE payments SET status = 'paid' WHERE order_id = ? AND status <> 'paid'")
-        .bind(n.order_id)
-        .run();
       const claimed = await db
-        .prepare('SELECT status FROM payments WHERE order_id = ?')
+        .prepare(
+          "UPDATE payments SET status = 'paid' WHERE order_id = ? AND status <> 'paid' RETURNING order_id",
+        )
         .bind(n.order_id)
-        .first<{ status: string }>();
-      if (claimed?.status !== 'paid') return c.json({ error: 'retry' }, 409);
-      await grantPlan(db, order.user_id, order.plan, 'midtrans', now());
+        .first();
+      if (!claimed) return c.json({ ok: true, duplicate: true });
+      try {
+        await grantPlan(db, order.user_id, order.plan, 'midtrans', now());
+      } catch (e) {
+        // Sudah dibayar tetapi paket belum aktif: buka lagi agar kiriman ulang Midtrans memprosesnya.
+        await db
+          .prepare("UPDATE payments SET status = 'pending' WHERE order_id = ?")
+          .bind(n.order_id)
+          .run();
+        throw e;
+      }
       return c.json({ ok: true });
     },
   );

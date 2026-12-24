@@ -29,6 +29,8 @@ export interface Env {
   MIDTRANS_SERVER_KEY?: string;
   /** "production" untuk live; selain itu sandbox. */
   MIDTRANS_ENV?: string;
+  /** URL web tanpa slash akhir; setelah membayar pengguna diarahkan ke `<url>/paid`. */
+  PUBLIC_WEB_URL?: string;
 }
 
 export interface Vars {

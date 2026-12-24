@@ -55,6 +55,8 @@
     '/profile': { title: _('Profil'), parent: '/' },
     '/categories': { title: _('Kategori'), parent: '/profile' },
     '/import': { title: _('Impor transaksi'), parent: '/profile' },
+    '/privacy': { title: _('Kebijakan privasi'), parent: '/profile' },
+    '/paid': { title: _('Pembayaran'), parent: '/profile' },
   };
   const sub = $derived(SUB[page.url.pathname.replace(/\/$/, '')] ?? null);
   // Kembali = riwayat bila datang dari dalam aplikasi (posisi gulir terjaga), selain itu ke induk.

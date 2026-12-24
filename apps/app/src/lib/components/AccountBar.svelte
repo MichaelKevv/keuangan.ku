@@ -2,18 +2,17 @@
   import { t as _, tc, dateLocale } from '@tl/core';
   import { account } from '#lib/account.svelte';
   import { deleteAccount, loginEnabled, loginUrl } from '#lib/auth';
-  import { billingLabel, startCheckout } from '#lib/billing';
   import { isNative, startNativeLogin } from '#lib/native';
+  import Subscription from './Subscription.svelte';
 
   // Dimuat juga oleh layout saat aplikasi dibuka; di sini hanya dipakai untuk tombol.
   const syncLib = () => import('#lib/autosync.svelte');
 
-  /** Pesan hasil tombol (galat pembayaran, akun dihapus, dst.); selain itu status sync. */
+  /** Pesan hasil tombol (akun dihapus, gagal keluar, dst.); selain itu status sync. */
   let notice = $state('');
   /** Pilihan keluar sedang ditampilkan (simpan data di HP atau hapus). */
   let leaving = $state(false);
 
-  const billing = $derived(account.billing);
   const status = $derived.by(() => {
     if (account.busy) return _('Menyinkronkan…');
     switch (account.problem) {
@@ -37,15 +36,6 @@
   async function sync() {
     notice = '';
     await (await syncLib()).syncNow();
-  }
-
-  async function subscribe(plan: string) {
-    if (!account.session) return;
-    try {
-      window.location.href = await startCheckout(account.session.token, plan);
-    } catch (e) {
-      notice = (e as Error).message;
-    }
   }
 
   async function signIn() {
@@ -109,24 +99,7 @@
     {#if account.session}
       <p class="truncate font-semibold">{account.session.user.email}</p>
       <p class="text-muted" role="status">{notice || status}</p>
-      {#if billing}
-        <p class="font-semibold">{billingLabel(billing)}</p>
-        {#if billing.syncFree}
-          <p class="text-muted">{_('Sinkronisasi gratis untuk saat ini.')}</p>
-        {:else if billing.reason !== 'subscription' || billing.until !== null}
-          {#if isNative()}
-            <p class="text-muted">{_('Langganan lewat Google Play segera hadir.')}</p>
-          {:else if billing.checkoutAvailable}
-            <div class="flex flex-wrap gap-2">
-              {#each billing.plans as p (p.id)}
-                <button class="btn btn-secondary" onclick={() => subscribe(p.id)}>
-                  {_('{0} · Rp {1}', p.label, p.amount.toLocaleString('id-ID'))}
-                </button>
-              {/each}
-            </div>
-          {/if}
-        {/if}
-      {/if}
+      {#if account.billing}<Subscription billing={account.billing} />{/if}
       <div class="mt-1 flex flex-wrap gap-2">
         <button class="btn btn-primary" disabled={account.busy} onclick={sync}>
           {_('Sinkronkan')}
@@ -163,6 +136,10 @@
       <button class="btn btn-secondary mt-1 w-full" onclick={signIn}>
         {_('Masuk dengan Google')}
       </button>
+      <p class="text-xs text-muted">
+        {_('Data apa yang disimpan saat Anda masuk:')}
+        <a class="font-semibold text-accent underline" href="/privacy">{_('Kebijakan privasi')}</a>
+      </p>
     {/if}
   </section>
 {/if}

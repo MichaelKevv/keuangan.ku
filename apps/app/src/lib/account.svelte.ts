@@ -14,9 +14,19 @@ export const account = $state<{
   /** Waktu sync terakhir yang berhasil sejak aplikasi dibuka (epoch ms); 0 = belum. */
   lastAt: number;
   billing: BillingStatus | null;
+  /** Halaman pembayaran sudah dibuka dan paket belum aktif. */
+  paying: boolean;
   /** Pesan dari alur login di Android (batal, gagal). */
   loginMessage: string;
-}>({ session: null, busy: false, problem: null, lastAt: 0, billing: null, loginMessage: '' });
+}>({
+  session: null,
+  busy: false,
+  problem: null,
+  lastAt: 0,
+  billing: null,
+  paying: false,
+  loginMessage: '',
+});
 
 /** Butuh tindakan pengguna. Offline tidak termasuk: itu wajar dan pulih sendiri. */
 export const needsAttention = () => account.problem !== null && account.problem !== 'offline';

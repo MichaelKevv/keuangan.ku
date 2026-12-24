@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { billingLabel, fetchBilling, startCheckout, type BillingStatus } from './billing';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  billingLabel,
+  fetchBilling,
+  paymentPending,
+  paymentStarted,
+  startCheckout,
+  type BillingStatus,
+} from './billing';
 
 const base: BillingStatus = {
   premium: true,
@@ -53,5 +60,42 @@ describe('billing klien', () => {
     await expect(
       startCheckout('t', 'monthly', { apiUrl: 'x', fetchImpl: resp({}, 503) }),
     ).rejects.toThrow();
+  });
+});
+
+describe('menunggu konfirmasi pembayaran', () => {
+  const kv = new Map<string, string>();
+  beforeEach(() => {
+    kv.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kv.get(k) ?? null,
+      setItem: (k: string, v: string) => void kv.set(k, v),
+      removeItem: (k: string) => void kv.delete(k),
+    });
+  });
+  const monthly: BillingStatus = { ...base, reason: 'subscription', plan: 'monthly', until: 5_000 };
+
+  it('selesai begitu langganan aktif, dan tidak menunggu lagi setelahnya', () => {
+    expect(paymentPending(base, 0)).toBe(false);
+    paymentStarted(base, 0);
+    expect(paymentPending(null, 1)).toBe(true);
+    expect(paymentPending(base, 1)).toBe(true);
+    expect(paymentPending(monthly, 2)).toBe(false);
+    expect(paymentPending(base, 3)).toBe(false);
+  });
+
+  it('perpanjangan: baru selesai saat masa aktif bertambah atau jadi seumur hidup', () => {
+    paymentStarted(monthly, 0);
+    expect(paymentPending(monthly, 1)).toBe(true);
+    expect(paymentPending({ ...monthly, until: 9_000 }, 2)).toBe(false);
+    paymentStarted(monthly, 0);
+    expect(paymentPending({ ...monthly, until: null }, 2)).toBe(false);
+  });
+
+  it('berhenti menunggu setelah satu jam atau bila catatannya rusak', () => {
+    paymentStarted(base, 0);
+    expect(paymentPending(base, 60 * 60_000)).toBe(false);
+    kv.set('pay_started', '{rusak');
+    expect(paymentPending(base, 0)).toBe(false);
   });
 });

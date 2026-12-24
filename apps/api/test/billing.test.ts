@@ -27,7 +27,10 @@ const addUser = (id: string, createdAt: number) =>
     .bind(id, `${id}@example.com`, createdAt)
     .run();
 
-let lastMidtransBody: { transaction_details: { order_id: string; gross_amount: number } } | null;
+let lastMidtransBody: {
+  transaction_details: { order_id: string; gross_amount: number };
+  callbacks?: { finish: string };
+} | null;
 const fakeMidtrans = (async (_url: string, init?: RequestInit) => {
   lastMidtransBody = JSON.parse(String(init?.body));
   return new Response(JSON.stringify({ token: 't', redirect_url: 'https://pay.example/x' }), {
@@ -111,6 +114,31 @@ describe('checkout & webhook Midtrans', () => {
     const res = await as('u1', '/v1/billing/checkout', post({ plan }));
     return { res, orderId: lastMidtransBody?.transaction_details.order_id ?? '' };
   }
+
+  it('setelah membayar diarahkan ke halaman /paid web (bila alamat web diisi)', async () => {
+    await checkout('monthly');
+    expect(lastMidtransBody?.callbacks).toBeUndefined();
+    const e = env({ PUBLIC_WEB_URL: 'https://web.example' });
+    await as('u1', '/v1/billing/checkout', post({ plan: 'monthly' }), e);
+    expect(lastMidtransBody?.callbacks).toEqual({ finish: 'https://web.example/paid' });
+  });
+
+  it('dua webhook bersamaan hanya menambah masa aktif sekali', async () => {
+    const { orderId } = await checkout('monthly');
+    const send = () => notify(orderId, PLANS.monthly.amount);
+    const all = await Promise.all([send(), send(), send()]);
+    expect(all.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect((await getEntitlement(db, 'u1', clock)).until).toBe(clock + 30 * DAY);
+  });
+
+  it('gagal mengaktifkan paket: kiriman ulang Midtrans tetap memprosesnya', async () => {
+    const { orderId } = await checkout('monthly');
+    await db.prepare('ALTER TABLE subscriptions RENAME TO subs_x').run();
+    expect((await notify(orderId, PLANS.monthly.amount)).status).toBe(500);
+    await db.prepare('ALTER TABLE subs_x RENAME TO subscriptions').run();
+    expect((await notify(orderId, PLANS.monthly.amount)).status).toBe(200);
+    expect((await getEntitlement(db, 'u1', clock)).reason).toBe('subscription');
+  });
 
   it('alur penuh: checkout -> webhook settlement -> sync terbuka', async () => {
     const { res, orderId } = await checkout('monthly');

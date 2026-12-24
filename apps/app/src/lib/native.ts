@@ -55,6 +55,16 @@ export async function startNativeLogin(): Promise<void> {
   await Browser.open({ url: nativeLoginUrl(attempt.challenge) });
 }
 
+/** Buka halaman luar (pembayaran): Android di Custom Tab, web di tab yang sama. */
+export async function openExternal(url: string): Promise<void> {
+  if (!isNative()) {
+    window.location.href = url;
+    return;
+  }
+  const { Browser } = await import('@capacitor/browser');
+  await Browser.open({ url });
+}
+
 /** Mengambil verifier yang tersimpan (sekali pakai) bila belum kedaluwarsa. */
 function takeVerifier(now = Date.now()): string | null {
   const raw = localStorage.getItem(ATTEMPT_KEY);

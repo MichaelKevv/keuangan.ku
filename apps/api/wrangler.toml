@@ -25,6 +25,9 @@ PUBLIC_API_URL = "https://api-keuanganku.project-kevin.my.id"
 # Halaman yang boleh menerima hasil login (cocok persis skema+host+path), dipisah koma:
 AUTH_RETURN_ALLOWLIST = "https://keuanganku.project-kevin.my.id/auth/callback,http://localhost:5173/auth/callback,id.trilinedlabs.keuangan://auth"
 
+# Setelah membayar di Midtrans, pengguna diarahkan ke "<PUBLIC_WEB_URL>/paid".
+PUBLIC_WEB_URL = "https://keuanganku.project-kevin.my.id"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "keuangan"
