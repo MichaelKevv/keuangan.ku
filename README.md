@@ -1,44 +1,130 @@
-# Secukupnya - Pencatat Keuangan
+<p align="center">
+  <img src="apps/app/static/icon-192.png" width="88" alt="Logo Secukupnya">
+</p>
 
-Pencatat keuangan pribadi untuk **web (PWA) dan Android**, offline-first dengan sinkronisasi opsional.
-Milik TrilinedLabs. Panduan lengkap untuk pengembang dan Claude Code ada di [CLAUDE.md](CLAUDE.md).
+<h1 align="center">Secukupnya</h1>
 
-## Struktur
+<p align="center">
+  Pencatat keuangan yang memberi tahu berapa yang <b>masih boleh dibelanjakan hari ini</b>.<br>
+  Untuk web dan Android, bisa dipakai tanpa internet dan tanpa akun.
+</p>
+
+<p align="center">
+  <a href="https://keuanganku.project-kevin.my.id"><b>Buka di browser</b></a> ·
+  <a href="https://github.com/MichaelKevv/secukupnya/releases/latest"><b>Unduh APK Android</b></a> ·
+  <a href="https://keuanganku.project-kevin.my.id/privacy">Kebijakan privasi</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/hari-ini.png" width="24%" alt="Hari ini: masih boleh belanja Rp 71.214, tagihan terdekat, dan transaksi hari ini">
+  <img src="docs/screenshots/catat.png" width="24%" alt="Lembar Catat: mengetik Rp 25.000 langsung menunjukkan sisa jatah turun ke Rp 46.214">
+  <img src="docs/screenshots/riwayat.png" width="24%" alt="Riwayat: kalender pengeluaran per hari">
+  <img src="docs/screenshots/ringkasan.png" width="24%" alt="Ringkasan: perbandingan dengan bulan lalu dan komposisi per kategori">
+</p>
+
+<p align="center"><sub>Semua angka pada gambar adalah data contoh.</sub></p>
+
+## Kenapa Secukupnya
+
+Kebanyakan pencatat keuangan menunjukkan uang yang sudah habis. Secukupnya menjawab pertanyaan sebelum
+belanja: _hari ini masih boleh keluar berapa?_
+
+- **Satu angka jatah harian.** Tagihan yang belum dibayar disisihkan dulu, sisa anggaran dibagi ke sisa
+  hari. Boros hari ini, jatah besok menyesuaikan.
+- **Akibatnya terlihat sebelum disimpan.** Selagi nominal diketik, sisa jatah hari ini ikut berubah.
+- **Catat seperti mengirim pesan.** Ketik `bensin 20rb bca`, `gaji 5jt`, atau `tf 100rb bca ke tunai`;
+  jenis, nominal, kategori, dan dompet terisi sendiri. Teksnya diproses di perangkat.
+- **Tetap jalan tanpa internet.** Data utama ada di perangkat. Akun hanya diperlukan untuk
+  menyinkronkan HP dan web.
+- **Tanpa iklan dan pelacak.** Ukuran APK sekitar 1,3 MB.
+- **Mengikuti kebiasaan di Indonesia.** Bulan bisa dimulai dari tanggal gajian, utang piutang dicatat per
+  orang, dan tagihan makan bersama bisa dibagi.
+- **Data mudah dibawa.** Impor dari Money Manager, Money Lover, mutasi bank, atau spreadsheet; ekspor ke
+  CSV, Excel, PDF, atau cadangan lengkap.
+
+<p align="center">
+  <img src="docs/screenshots/web.png" width="90%" alt="Tampilan web: jatah harian, tagihan terdekat, dan formulir catat di satu layar">
+</p>
+
+## Fitur
+
+| Kelompok  | Isi                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------- |
+| Mencatat  | Keypad kalkulator, catat lewat teks, transfer antar dompet, dompet mata uang asing          |
+| Rencana   | Anggaran total dan per kategori, tagihan, transaksi berulang, tujuan tabungan               |
+| Melihat   | Daftar dan kalender, perbandingan dengan bulan lalu, komposisi per kategori                 |
+| Orang lain | Utang piutang per orang, bagi tagihan rata atau berbobot                                   |
+| Akun      | Masuk dengan Google, sinkronisasi otomatis HP dan web, hapus akun beserta datanya di server |
+| Lainnya   | Kunci PIN, mode gelap, bahasa Indonesia dan Inggris                                         |
+
+**Gratis:** mencatat tanpa batas dan semua fitur di atas, dengan batas 3 dompet aktif, 3 anggaran kategori
+per bulan, 3 tagihan atau jadwal, 2 tujuan tabungan, dan 10 catat lewat teks per hari. Sinkronisasi
+gratis untuk saat ini. Paket Premium yang membuka batas tersebut belum dijual.
+
+## Yang belum ada
+
+- Notifikasi pengingat tagihan, widget layar utama, dan kunci sidik jari.
+- Catat lewat suara dan pindai struk.
+- Aplikasi iPhone dan dompet bersama keluarga.
+- Pencatatan otomatis dari notifikasi bank dan e-wallet sudah ada di Android, tetapi masih percobaan:
+  belum diuji dengan notifikasi asli dari tiap aplikasi.
+- Data di server belum dienkripsi dari ujung ke ujung. Rinciannya di
+  [kebijakan privasi](https://keuanganku.project-kevin.my.id/privacy).
+
+## Memasang
+
+**Web:** buka [keuanganku.project-kevin.my.id](https://keuanganku.project-kevin.my.id), lalu pilih _Instal
+aplikasi_ atau _Tambahkan ke layar utama_ di menu browser bila ingin dibuka seperti aplikasi.
+
+**Android (8 ke atas):** unduh berkas `.apk` dari [rilis terbaru](https://github.com/MichaelKevv/secukupnya/releases/latest)
+dan izinkan pemasangan dari browser saat diminta. Belum ada di Play Store, jadi versi baru dipasang dengan
+mengunduh APK berikutnya; data lama tetap ada.
+
+---
+
+## Untuk pengembang
+
+Satu basis kode UI untuk web dan Android: SvelteKit yang dibungkus Capacitor, data lokal di IndexedDB,
+server sinkronisasi di Cloudflare Workers.
 
 ```
-apps/app        SvelteKit (SPA statis) = web PWA + sumber build Android (Capacitor)
-apps/api        Hono di Cloudflare Workers + D1 (sync server)
-packages/core   logika murni: uang, saldo, anggaran, LWW, UUIDv7
-packages/shared skema Zod + kontrak sync + identitas produk (brand.ts)
+apps/app         antarmuka (SvelteKit, Dexie, Tailwind) dan proyek Android (Capacitor)
+apps/api         server sinkronisasi, login, dan pembayaran (Hono, Cloudflare Workers, D1)
+packages/core    logika murni: uang, jatah harian, anggaran, parser teks, resolusi konflik
+packages/shared  skema Zod, kontrak sinkronisasi, identitas produk
 ```
-
-## Mulai
 
 Butuh Node 22+ dan pnpm 10 (`corepack enable`).
 
 ```bash
 pnpm install
-pnpm dev            # web di http://localhost:5173
-pnpm test           # semua tes (core, api, app)
-pnpm check          # typecheck semua paket
-pnpm build          # build web statis -> apps/app/build
+pnpm dev                          # web di http://localhost:5173
+pnpm test                         # tes unit semua paket
+pnpm check                        # pemeriksaan tipe
+pnpm build                        # web statis ke apps/app/build
+pnpm --filter @tl/app e2e         # tes browser (Playwright), setelah pnpm build
 ```
 
-### API lokal
+**Server lokal.** Tanpa konfigurasi Google, `/auth/*` menjawab 503 dan `/v1/*` menjawab 401. Contoh isian
+ada di [.dev.vars.example](apps/api/.dev.vars.example).
+
 ```bash
-pnpm --filter @tl/api db:migrate:local   # buat DB D1 lokal
-pnpm dev:api                             # http://localhost:8787
+pnpm --filter @tl/api db:migrate:local
+pnpm dev:api                      # http://localhost:8787
 ```
-Login memakai Google. Tanpa konfigurasi, `/auth/*` menjawab 503 dan `/v1/*` 401 (fail-closed); `/health`
-terbuka. Cara mengaktifkan: lihat "Setup login Google" di CLAUDE.md dan `apps/api/.dev.vars.example`.
 
-### Android
-Butuh JDK 17+ dan Android Studio (SDK).
+**Android.** Butuh JDK 21, Node 24, dan Android SDK.
+
 ```bash
-pnpm android:sync   # build web + salin ke proyek Android
-pnpm android:open   # buka di Android Studio
+pnpm android:sync                 # build web lalu salin ke proyek Android
+pnpm android:open                 # buka di Android Studio
 ```
 
-## Deploy (rencana)
-Web: Cloudflare Pages. API: `wrangler deploy` (buat D1 dulu: `wrangler d1 create keuangan`, isi `database_id`
-di `apps/api/wrangler.toml`). Android: AAB bertanda tangan lewat Play Console. Detail di CLAUDE.md.
+**Rilis.** Push ke `main-prod` menjalankan tes lalu memperbarui web dan server. Tag `vX.Y.Z` membuat APK
+bertanda tangan di GitHub Releases.
+
+Keputusan produk, aturan data, dan status tiap fitur ada di [CLAUDE.md](CLAUDE.md).
+
+## Hak cipta
+
+© 2026 TrilinedLabs. Kode ini bisa dibaca publik, tetapi belum memakai lisensi sumber terbuka.
