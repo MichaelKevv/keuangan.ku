@@ -93,6 +93,26 @@ describe('parseQuickEntry', () => {
     expect(parse('thr 1jt')).toMatchObject({ kind: 'income', categoryId: 'c-bonus' });
   });
 
+  it('uang saku/jajan/kiriman = pemasukan, kecuali jelas diberikan ke orang lain', () => {
+    const kind = (t: string, f?: 'income' | 'expense') =>
+      parseQuickEntry(t, wallets, categories, f)?.kind;
+    expect(kind('Uang saku 50k bca')).toBe('income');
+    expect(kind('uang jajan 20rb')).toBe('income');
+    expect(kind('kiriman ibu 500rb')).toBe('income');
+    expect(kind('dapat dari teman 50rb')).toBe('income');
+    expect(kind('jual hp 1,5jt')).toBe('income');
+    expect(kind('uang saku anak 50k')).toBe('expense');
+    expect(kind('kasih uang saku 50k')).toBe('expense');
+    expect(kind('jajan 20rb')).toBe('expense');
+  });
+
+  it('jenis yang dipilih pengguna mengalahkan tebakan, kategorinya ikut jenis itu', () => {
+    const e = parseQuickEntry('bensin 20rb bca', wallets, categories, 'income')!;
+    expect(e.kind).toBe('income');
+    expect(categories.find((c) => c.id === e.categoryId)?.kind ?? 'income').toBe('income');
+    expect(parseQuickEntry('gaji 5jt', wallets, categories, 'expense')?.kind).toBe('expense');
+  });
+
   it('kata penanda pemasukan tanpa kategori cocok tetap pemasukan', () => {
     expect(parse('cashback 10rb')).toMatchObject({ kind: 'income', categoryId: null });
   });

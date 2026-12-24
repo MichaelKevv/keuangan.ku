@@ -14,14 +14,10 @@
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
-  import {
-    addRecurring,
-    deleteRecurring,
-    runDueRecurring,
-    setBillPaid,
-    updateRecurring,
-  } from '#lib/recurring';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
+
+  // Penulis jadwal menyeret skema Zod (±24 KB): dimuat saat dipakai, bukan di JS awal halaman.
+  const lib = () => import('#lib/recurring');
 
   const items = live(() => db.recurrings.filter((r) => r.deletedAt === null).toArray(), []);
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
@@ -51,7 +47,7 @@
 
   async function toggle(item: Recurring, key: string, paid: boolean) {
     try {
-      await setBillPaid(item, key, paid);
+      await (await lib()).setBillPaid(item, key, paid);
       error = '';
     } catch (e) {
       fail(e);
@@ -163,6 +159,7 @@
           }),
     };
     try {
+      const { addRecurring, runDueRecurring, updateRecurring } = await lib();
       if (editingId) await updateRecurring(editingId, data);
       else await addRecurring(data);
       formOpen = false;
@@ -175,14 +172,14 @@
 
   async function toggleActive(r: Recurring) {
     try {
-      await updateRecurring(r.id, { archived: !r.archived });
+      await (await lib()).updateRecurring(r.id, { archived: !r.archived });
     } catch (e) {
       fail(e);
     }
   }
   async function remove(r: Recurring) {
     if (!confirm(_('Hapus jadwal "{0}"? Transaksi yang sudah tercatat tetap ada.', r.name))) return;
-    await deleteRecurring(r.id);
+    await (await lib()).deleteRecurring(r.id);
   }
 
   const weekday = new Intl.DateTimeFormat(dateLocale(), { weekday: 'long', timeZone: 'UTC' });

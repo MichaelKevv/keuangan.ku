@@ -67,7 +67,7 @@
       </svg>
       {BRAND.name}
     </a>
-    <p class="mt-0.5 text-xs text-white/60">{_('oleh {0}', BRAND.owner)}</p>
+    <p class="mt-0.5 text-xs text-white/60">{_('Pencatat Keuangan')}</p>
   </div>
   <div class="px-4">
     <button

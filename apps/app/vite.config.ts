@@ -23,7 +23,7 @@ export default defineConfig({
       {
         registerType: 'autoUpdate',
         manifest: {
-          name: BRAND.name,
+          name: BRAND.fullName,
           short_name: BRAND.name,
           description: 'Pencatat keuangan pribadi yang cepat dan bisa dipakai offline.',
           lang: 'id',

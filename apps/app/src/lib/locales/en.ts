@@ -403,7 +403,6 @@ const en: Record<string, string> = {
   'dompet baru: {0}': 'new wallets: {0}',
   'jadwal tagihan & berulang aktif': 'active bills & recurring schedules',
   'kategori baru: {0}': 'new categories: {0}',
-  'oleh {0}': 'by {0}',
   'tgl {0} (akhir bulan bila lebih pendek)': 'day {0} (last day if the month is shorter)',
   tujuan: 'goal',
   'tujuan tabungan': 'savings goals',
@@ -575,6 +574,8 @@ const en: Record<string, string> = {
   'Sinkronisasi bermasalah. Buka Profil.': 'Sync has a problem. Open Profile.',
   'Tersinkron otomatis dengan akun Anda.': 'Synced automatically with your account.',
   'Profil: sinkronisasi bermasalah': 'Profile: sync has a problem',
+  '{0}. Ketuk untuk mengubah ke {1}': '{0}. Tap to change to {1}',
+  'Pencatat Keuangan': 'Money Tracker',
 };
 
 export default en;

@@ -4,6 +4,8 @@
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import AllowanceEffect from './AllowanceEffect.svelte';
+  import Icon from './Icon.svelte';
+  import * as icons from '#lib/icons';
   import { countQuickText, quickTextLeft } from '#lib/plan';
 
   /** Catat dari teks bebas ("bensin 20rb bca"); dibaca di perangkat, dengan pratinjau sebelum simpan. */
@@ -37,11 +39,13 @@
   const uid = $props.id();
   let text = $state('');
   let error = $state('');
+  /** Jenis yang dipilih sendiri lewat pratinjau; null = ikut tebakan. Berlaku untuk satu catatan. */
+  let forced = $state<'income' | 'expense' | null>(null);
   /** Sisa kuota catat cepat hari ini (paket gratis); null = tanpa batas. */
   let left = $state(quickTextLeft());
 
   const quick = $derived.by(() => {
-    const p = parseQuickEntry(text, wallets.current, categories.current);
+    const p = parseQuickEntry(text, wallets.current, categories.current, forced ?? undefined);
     if (!p) return null;
     const fallback =
       p.kind === 'transfer'
@@ -62,6 +66,7 @@
   );
   const hasInfo = $derived(!compact || !!quick || (left !== null && left <= 3));
   let input: HTMLInputElement;
+  const OTHER = { expense: 'income', income: 'expense' } as const;
   const KIND_LABEL = {
     expense: _('Pengeluaran'),
     income: _('Pemasukan'),
@@ -109,6 +114,7 @@
       countQuickText();
       left = quickTextLeft();
       text = '';
+      forced = null;
       error = '';
       // Tutup keyboard HP agar jatah dan daftar yang baru langsung terlihat.
       if (compact) input.blur();
@@ -134,20 +140,37 @@
       enterkeyhint="done"
       {autofocus}
       bind:value={text}
+      oninput={() => {
+        if (!text.trim()) forced = null;
+      }}
     />
     <button class={['btn btn-primary', { 'min-h-12': compact }]}>{_('Catat')}</button>
   </div>
   <p class={['text-xs text-muted', hasInfo ? 'min-h-5' : '-mt-2']} aria-live="polite">
     {#if quick}
-      <span
-        class="font-semibold {quick.kind === 'income'
-          ? 'text-income'
-          : quick.kind === 'expense'
-            ? 'text-expense'
-            : 'text-fg'}"
-      >
-        {KIND_LABEL[quick.kind]} <span class="num">{formatRupiah(quick.amount)}</span>
-      </span>
+      {#if quick.kind === 'transfer'}
+        <span class="font-semibold text-fg">{KIND_LABEL.transfer}</span>
+      {:else}
+        <!-- pointerdown dicegah agar keyboard HP tidak tertutup saat jenisnya diganti. -->
+        <button
+          type="button"
+          class="-my-3 inline-flex min-h-11 items-center gap-1 font-semibold underline decoration-dotted underline-offset-4 {quick.kind ===
+          'income'
+            ? 'text-income'
+            : 'text-expense'}"
+          aria-label={_(
+            '{0}. Ketuk untuk mengubah ke {1}',
+            KIND_LABEL[quick.kind],
+            KIND_LABEL[OTHER[quick.kind]],
+          )}
+          onpointerdown={(e) => e.preventDefault()}
+          onclick={() => (forced = quick.kind === 'income' ? 'expense' : 'income')}
+        >
+          {KIND_LABEL[quick.kind]}
+          <Icon svg={icons.repeat} size={13} />
+        </button>
+      {/if}
+      <span class="num font-semibold text-fg">{formatRupiah(quick.amount)}</span>
       {#if quick.kind === 'transfer'}
         · {walletName.get(quick.walletId)} → {walletName.get(quick.toWalletId ?? '')}
       {:else}

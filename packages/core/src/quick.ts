@@ -50,6 +50,49 @@ const INCOME_WORDS = new Set([
   'received',
   'refund',
   'dividend',
+  'dapat',
+  'dapet',
+  'dikasih',
+  'komisi',
+  'honor',
+  'upah',
+  'freelance',
+  'jual',
+  'terjual',
+  'commission',
+  'wage',
+  'wages',
+  'sold',
+  'earned',
+]);
+/** Biasanya diterima, tetapi bisa juga diberikan ("uang saku anak"): kalah dari GIVING_WORDS. */
+const INCOME_PHRASES = [
+  'uang saku',
+  'uang jajan',
+  'uang bulanan',
+  'uang masuk',
+  'uang kembali',
+  'kiriman',
+  'pocket money',
+  'allowance',
+].map((p) => p.split(' '));
+const GIVING_WORDS = new Set([
+  'anak',
+  'adik',
+  'adek',
+  'keponakan',
+  'untuk',
+  'buat',
+  'kasih',
+  'ngasih',
+  'beri',
+  'bayar',
+  'beli',
+  'for',
+  'give',
+  'gave',
+  'pay',
+  'kids',
 ]);
 const TRANSFER_WORDS = new Set(['transfer', 'tf', 'pindah', 'pindahkan', 'move']);
 const FROM_WORDS = new Set(['dari', 'from']);
@@ -234,6 +277,8 @@ export function parseQuickEntry(
   text: string,
   wallets: readonly QuickWallet[],
   categories: readonly QuickCategory[],
+  /** Jenis yang dipilih pengguna sendiri: mengalahkan tebakan dari kata. */
+  forced?: 'income' | 'expense',
 ): QuickEntry | null {
   const raw = text.trim().split(/\s+/);
   const tokens = raw.map(norm);
@@ -260,7 +305,7 @@ export function parseQuickEntry(
   }
   found.sort((a, b) => a.at - b.at);
 
-  const isTransfer = tokens.some((t) => TRANSFER_WORDS.has(t)) && found.length >= 2;
+  const isTransfer = !forced && tokens.some((t) => TRANSFER_WORDS.has(t)) && found.length >= 2;
   let walletId: string | null = null;
   let toWalletId: string | null = null;
   const consume = (f: { at: number; len: number }) => {
@@ -290,10 +335,19 @@ export function parseQuickEntry(
   if (isTransfer) {
     kind = 'transfer';
   } else {
-    const incomeWord = tokens.some((t) => INCOME_WORDS.has(t));
-    const order: ('income' | 'expense')[] = incomeWord
-      ? ['income', 'expense']
-      : ['expense', 'income'];
+    const incomePhrase =
+      INCOME_PHRASES.some((p) => findSeq(tokens, used, p) >= 0) &&
+      !tokens.some((t) => GIVING_WORDS.has(t));
+    const incomeWord =
+      forced === 'income' || (!forced && (incomePhrase || tokens.some((t) => INCOME_WORDS.has(t))));
+    // "uang jajan" memuat kata kunci Makan & Minum: frasa pemasukan tidak boleh jatuh ke pengeluaran.
+    const order: ('income' | 'expense')[] = forced
+      ? [forced]
+      : incomePhrase
+        ? ['income']
+        : incomeWord
+          ? ['income', 'expense']
+          : ['expense', 'income'];
     outer: for (const k of order) {
       const pool = categories.filter((c) => c.kind === k);
       // 1) nama kategori persis (milik pengguna, termasuk yang dibuat sendiri)

@@ -117,7 +117,7 @@
 </script>
 
 <svelte:head>
-  <title>{BRAND.name}</title>
+  <title>{BRAND.fullName}</title>
 </svelte:head>
 
 <main class="page">

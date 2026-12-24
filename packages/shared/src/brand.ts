@@ -4,7 +4,10 @@
  * Pemilik bisnis: TrilinedLabs.
  */
 export const BRAND = {
+  /** Nama aplikasi: di bawah ikon HP, sidebar, dan layar pembuka. */
   name: 'Secukupnya',
+  /** Nama + penjelasan, di tempat orang belum mengenal aplikasinya (judul tab, tautan, rilis). */
+  fullName: 'Secukupnya - Pencatat Keuangan',
   tagline: 'Catat uang, tanpa ribet.',
   owner: 'TrilinedLabs',
   /**

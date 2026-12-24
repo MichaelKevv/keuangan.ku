@@ -80,6 +80,19 @@ test('riwayat: transaksi hari ini tampil dan bisa disaring per jenis', async ({ 
   await expect(row).toHaveCount(1);
 });
 
+test('catat cepat: jenis bisa diganti dari pratinjau sebelum disimpan', async ({ page }) => {
+  await page.goto('/');
+  const field = page.getByPlaceholder('bensin 20rb bca').first();
+  await field.fill('uang saku 50k');
+  await expect(page.getByRole('button', { name: /^Pemasukan\. Ketuk/ })).toBeVisible();
+  await field.fill('titipan 50k');
+  await page.getByRole('button', { name: /^Pengeluaran\. Ketuk/ }).click();
+  await expect(page.getByRole('button', { name: /^Pemasukan\. Ketuk/ })).toBeVisible();
+  await expect(field).toBeFocused();
+  await field.press('Enter');
+  await expect(page.getByText('+Rp 50.000').filter({ visible: true }).first()).toBeVisible();
+});
+
 test('data bertahan setelah muat ulang (IndexedDB)', async ({ page }) => {
   await quickAdd(page, 'kopi 15rb');
   await expect(page.getByText('Rp 15.000').first()).toBeVisible();
