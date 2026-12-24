@@ -10,6 +10,7 @@
   import AccountBar from '#lib/components/AccountBar.svelte';
   import { onMount, type Component } from 'svelte';
   import { downloadText } from '#lib/download';
+  import { filePicker } from '#lib/pickfile';
   // Cadangan/impor (menyeret semua skema Zod) dimuat saat tombol ditekan saja.
   const backupLib = () => import('#lib/backup');
 
@@ -65,12 +66,12 @@
   async function exportExcel() {
     try {
       const m = await import('#lib/exporters');
-      const n = m.exportXlsx({
+      const n = await m.exportXlsx({
         txs: txs.current,
         wallets: wallets.current,
         categories: categories.current,
       });
-      ok(_('{0} transaksi diekspor ke Excel.', n));
+      if (n !== null) ok(_('{0} transaksi diekspor ke Excel.', n));
     } catch (e) {
       fail(e);
     }
@@ -88,18 +89,24 @@
     }
   }
 
-  function exportCsv() {
-    const csv = transactionsToCsv(txs.current, wallets.current, categories.current);
-    downloadText(`transaksi-${today()}.csv`, csv, 'text/csv;charset=utf-8');
-    ok(_('{0} transaksi diekspor.', txs.current.length));
+  async function exportCsv() {
+    try {
+      const csv = transactionsToCsv(txs.current, wallets.current, categories.current);
+      const n = txs.current.length;
+      if (await downloadText(`transaksi-${today()}.csv`, csv, 'text/csv;charset=utf-8'))
+        ok(_('{0} transaksi diekspor.', n));
+    } catch (e) {
+      fail(e);
+    }
   }
   async function backup() {
     try {
-      downloadText(
+      const saved = await downloadText(
         `cadangan-${today()}.json`,
         await (await backupLib()).exportBackup(),
         'application/json',
       );
+      if (!saved) return;
       ok(
         _(
           'Cadangan diunduh. Simpan di tempat yang aman: berkas ini berisi seluruh data keuangan Anda.',
@@ -109,11 +116,7 @@
       fail(e);
     }
   }
-  async function restore(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  async function restore(file: File) {
     try {
       const r = await (await backupLib()).importBackup(await file.text());
       ok(
@@ -128,6 +131,7 @@
       fail(err);
     }
   }
+  const restorePicker = filePicker(['application/json'], restore, fail);
   async function wipe() {
     if (!confirm(_('Hapus SEMUA transaksi di perangkat ini? Dompet dan kategori tetap ada.')))
       return;
@@ -253,7 +257,13 @@
             <Icon svg={icons.archive} size={18} class="text-muted" />{_(
               'Pulihkan dari cadangan (JSON)',
             )}
-            <input type="file" accept=".json,application/json" class="sr-only" onchange={restore} />
+            <input
+              type="file"
+              accept=".json,application/json"
+              class="sr-only"
+              onclick={restorePicker.onclick}
+              onchange={restorePicker.onchange}
+            />
           </label>
           <a href="/import" class="btn btn-secondary justify-start">
             <Icon svg={icons.archive} size={18} class="text-muted" />{_(

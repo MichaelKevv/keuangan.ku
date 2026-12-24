@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         // Plugin lokal harus didaftarkan sebelum super.onCreate (bridge dibuat di sana).
         registerPlugin(SecureTokenPlugin.class);
         registerPlugin(NotificationCapturePlugin.class);
+        registerPlugin(SaveFilePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

@@ -13,6 +13,16 @@
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
   import { readTableFile } from '#lib/fileimport';
+  import { filePicker } from '#lib/pickfile';
+
+  // Penyedia berkas Android memberi label CSV berbeda-beda, jadi daftarnya sengaja longgar.
+  const TABLE_TYPES = [
+    'text/*',
+    'application/csv',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/octet-stream',
+  ];
 
   const wallets = live(
     // Impor bebas kolom membaca nominal sebagai Rupiah: hanya dompet Rupiah sebagai tujuan.
@@ -54,11 +64,11 @@
   ];
   const KIND_LABEL = { income: _('Pemasukan'), expense: _('Pengeluaran'), transfer: _('Transfer') };
 
-  async function pick(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (!file) return;
+  const pickFailed = (err: unknown) => {
+    table = null;
+    error = err instanceof Error ? err.message : _('Berkas tidak bisa dibaca');
+  };
+  async function pick(file: File) {
     error = '';
     done = '';
     try {
@@ -68,10 +78,11 @@
       fileName = file.name;
       map = guessMapping(t[0]!);
     } catch (err) {
-      table = null;
-      error = err instanceof Error ? err.message : _('Berkas tidak bisa dibaca');
+      pickFailed(err);
     }
   }
+
+  const picker = filePicker(TABLE_TYPES, pick, pickFailed);
 
   function setColumn(key: keyof ColumnMap, value: string) {
     map = { ...map, [key]: value === '' ? null : Number(value) };
@@ -127,7 +138,8 @@
         type="file"
         accept=".csv,.txt,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         class="sr-only"
-        onchange={pick}
+        onclick={picker.onclick}
+        onchange={picker.onchange}
       />
     </label>
     {#if table}

@@ -49,6 +49,7 @@ export interface BackupResult {
  */
 export async function importBackup(json: string): Promise<BackupResult> {
   if (json.length > MAX_BACKUP_CHARS) throw new Error(_('Berkas cadangan terlalu besar'));
+  if (json.trim() === '') throw new Error(_('Berkas cadangan kosong atau tidak terbaca'));
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);

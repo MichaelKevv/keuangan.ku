@@ -39,14 +39,16 @@
   };
   const colorOf = (id: string | null) => catOf(id)?.color ?? '#94a3b8';
 
-  function exportCsv() {
+  let exportError = $state('');
+  async function exportCsv() {
     const csv = transactionsToCsv(txs.current, wallets.current, categories.current);
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `transaksi-${monthOf(Date.now())}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      const { downloadText } = await import('#lib/download');
+      await downloadText(`transaksi-${monthOf(Date.now())}.csv`, csv, 'text/csv;charset=utf-8');
+      exportError = '';
+    } catch (e) {
+      exportError = e instanceof Error ? e.message : _('Terjadi kesalahan');
+    }
   }
 </script>
 
@@ -64,6 +66,7 @@
       </button>
     </div>
   </header>
+  {#if exportError}<p class="notice notice-error" role="alert">{exportError}</p>{/if}
   <div class="lg:hidden"><MonthPicker bind:month startDay={sd} /></div>
 
   <dl

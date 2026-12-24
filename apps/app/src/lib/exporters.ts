@@ -19,14 +19,18 @@ type Data = { txs: Transaction[]; wallets: Wallet[]; categories: Category[] };
 
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-export function exportXlsx({ txs, wallets, categories }: Data, now = Date.now()): number {
+/** Jumlah transaksi yang diekspor; null = pengguna membatalkan penyimpanan. */
+export async function exportXlsx(
+  { txs, wallets, categories }: Data,
+  now = Date.now(),
+): Promise<number | null> {
   const rows = transactionRows(txs, wallets, categories);
-  downloadBytes(
+  const saved = await downloadBytes(
     `transaksi-${dayKey(now)}.xlsx`,
     buildXlsx([{ name: _('Transaksi'), rows }]),
     XLSX_TYPE,
   );
-  return rows.length - 1;
+  return saved ? rows.length - 1 : null;
 }
 
 /** HTML laporan satu periode keuangan (dipakai cetak/PDF). Dipisah agar bisa diuji. */

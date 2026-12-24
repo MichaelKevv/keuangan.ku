@@ -52,6 +52,7 @@ const en: Record<string, string> = {
   'Berkas Excel rusak': 'The Excel file is damaged',
   'Berkas Excel terlalu besar': 'The Excel file is too large',
   'Berkas bukan cadangan aplikasi ini': 'This file is not a backup from this app',
+  'Berkas cadangan kosong atau tidak terbaca': 'The backup file is empty or could not be read',
   'Berkas bukan cadangan yang valid': 'This file is not a valid backup',
   'Berkas cadangan terlalu besar': 'The backup file is too large',
   'Berkas kosong atau hanya berisi judul kolom.': 'The file is empty or only has column headers.',
@@ -382,6 +383,7 @@ const en: Record<string, string> = {
   'bensin 20rb bca': 'fuel 20k bca',
   'Penarikan melebihi dana yang terkumpul': 'Withdrawal exceeds the amount saved',
   saya: 'me',
+  'Berkas gagal disimpan. Coba lokasi lain.': 'Could not save the file. Try another location.',
   // Nama dompet/kategori bawaan (nameOf di core): hanya tampilan, data tersimpan tetap Indonesia.
   'seed|Tunai': 'Cash',
   'seed|Makan & Minum': 'Food & Drinks',

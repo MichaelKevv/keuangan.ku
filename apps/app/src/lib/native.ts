@@ -161,3 +161,23 @@ export async function runAutoCapture(): Promise<import('./autocatat').AutoRecord
   const { processNotifications } = await import('./autocatat');
   return processNotifications(items);
 }
+
+interface SaveFilePlugin {
+  save(opts: { name: string; type: string; data: string }): Promise<{ saved: boolean }>;
+  open(opts: { types: string[] }): Promise<{ cancelled?: boolean; name?: string; data?: string }>;
+}
+
+/** Dialog "Simpan ke…" Android (SaveFilePlugin.java). `data` = base64; false = dibatalkan pengguna. */
+export async function saveNativeFile(name: string, data: string, type: string): Promise<boolean> {
+  const { registerPlugin } = await import('@capacitor/core');
+  return (await registerPlugin<SaveFilePlugin>('SaveFile').save({ name, type, data })).saved;
+}
+
+/** Dialog "Pilih berkas" Android; isi dibaca native, dikembalikan sebagai base64. null = dibatalkan. */
+export async function openNativeFile(
+  types: string[],
+): Promise<{ name: string; data: string } | null> {
+  const { registerPlugin } = await import('@capacitor/core');
+  const r = await registerPlugin<SaveFilePlugin>('SaveFile').open({ types });
+  return r.cancelled || r.data === undefined ? null : { name: r.name ?? '', data: r.data };
+}
