@@ -119,6 +119,7 @@
   async function restore(file: File) {
     try {
       const r = await (await backupLib()).importBackup(await file.text());
+      await (await import('#lib/prefs')).applyStartDay();
       ok(
         _(
           'Dipulihkan: {0} baru, {1} diperbarui, {2} sudah terbaru',
@@ -212,7 +213,10 @@
           <select
             class="field px-2"
             value={settings.startDay}
-            onchange={(e) => settings.setStartDay(Number(e.currentTarget.value))}
+            onchange={async (e) => {
+              const day = Number(e.currentTarget.value);
+              await (await import('#lib/prefs')).saveStartDay(day);
+            }}
           >
             {#each DAYS as d (d)}
               <option value={d}>
@@ -222,7 +226,7 @@
           </select>
           <span class="text-xs font-normal">
             {_(
-              'Berlaku untuk Hari ini, Riwayat, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut tersinkron.',
+              'Berlaku untuk Hari ini, Riwayat, Anggaran, dan Ringkasan, di semua perangkat dengan akun Anda.',
             )}
           </span>
         </label>

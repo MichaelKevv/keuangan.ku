@@ -1,7 +1,7 @@
 import { t as _ } from '@tl/core';
-import { goalProgress, uuidv7 } from '@tl/core';
+import { goalProgress, nextStamp, uuidv7 } from '@tl/core';
 import { goalDepositSchema, goalSchema, type Goal, type GoalDeposit } from '@tl/shared';
-import { db } from './db';
+import { db, tombstone } from './db';
 import { assertWithinLimit } from './plan';
 
 export async function addGoal(input: Pick<Goal, 'name' | 'targetAmount'> & { icon?: string }) {
@@ -28,7 +28,7 @@ export async function updateGoal(
   const next = goalSchema.parse({
     ...existing,
     ...patch,
-    updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+    updatedAt: nextStamp(existing.updatedAt),
   });
   await db.goals.put(next);
   return next;
@@ -65,18 +65,16 @@ export async function addGoalDeposit(
 }
 
 export async function deleteGoalDeposit(id: string): Promise<void> {
-  const now = Date.now();
-  await db.goalDeposits.update(id, { deletedAt: now, updatedAt: now });
+  await db.goalDeposits.where('id').equals(id).modify(tombstone);
 }
 
 export async function deleteGoal(id: string): Promise<void> {
-  const now = Date.now();
   await db.transaction('rw', db.goals, db.goalDeposits, async () => {
-    await db.goals.update(id, { deletedAt: now, updatedAt: now });
+    await db.goals.where('id').equals(id).modify(tombstone);
     await db.goalDeposits
       .where('goalId')
       .equals(id)
       .filter((d) => d.deletedAt === null)
-      .modify({ deletedAt: now, updatedAt: now });
+      .modify(tombstone);
   });
 }

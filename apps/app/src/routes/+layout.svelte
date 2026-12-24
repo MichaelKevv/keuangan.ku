@@ -105,6 +105,10 @@
       else if (hiddenAt && Date.now() - hiddenAt > 30_000 && hasLock()) locked = true;
     };
     document.addEventListener('visibilitychange', onVisibility);
+    // Sinkronisasi otomatis; tanpa login hanya membaca sesi lalu diam.
+    if (import.meta.env.VITE_API_URL) {
+      void import('#lib/autosync.svelte').then((m) => m.startSync());
+    }
     // Hanya di produksi: dev server tidak memakai service worker.
     if (import.meta.env.PROD) {
       const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;

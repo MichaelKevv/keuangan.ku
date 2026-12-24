@@ -39,8 +39,8 @@
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
   const now = Date.now();
-  const sd = settings.startDay;
-  let month = $state(periodOf(now, sd));
+  const sd = $derived(settings.startDay);
+  let month = $state(periodOf(now, settings.startDay));
   let filter = $state<FeedFilter>('all');
 
   const FILTERS: { value: FeedFilter; label: string }[] = [

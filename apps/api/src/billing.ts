@@ -56,9 +56,15 @@ export async function getEntitlement(
   return { premium: false, reason: 'none', until: null, plan: null };
 }
 
-/** Middleware: sync hanya untuk premium/uji coba. 402 agar klien bisa menampilkan paywall. */
+const syncFree = (env: AppEnv['Bindings']) => env.SYNC_FREE === 'true';
+
+/**
+ * Middleware: sync hanya untuk premium/uji coba, kecuali sedang digratiskan (SYNC_FREE). 402 agar
+ * klien bisa menampilkan paywall.
+ */
 export function requirePremium(now: () => number) {
   return async (c: import('hono').Context<AppEnv>, next: () => Promise<void>) => {
+    if (syncFree(c.env)) return next();
     const e = await getEntitlement(c.env.DB, c.get('userId'), now());
     if (!e.premium) return c.json({ error: 'premium_required' }, 402);
     await next();
@@ -114,6 +120,7 @@ export function billingRoutes({ auth, fetchImpl = fetch, now = Date.now }: Billi
       ...e,
       plans: Object.entries(PLANS).map(([id, p]) => ({ id, label: p.label, amount: p.amount })),
       checkoutAvailable: Boolean(c.env.MIDTRANS_SERVER_KEY),
+      syncFree: syncFree(c.env),
     });
   });
 

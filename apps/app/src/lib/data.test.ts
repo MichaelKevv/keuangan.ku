@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { walletBalance } from '@tl/core';
 import { createApp } from '../../../api/src/app';
 import type { AuthProvider } from '../../../api/src/auth';
 import { createTestD1 } from '../../../api/test/d1-shim';
 import { db } from './db';
-import { addTransaction, ensureSeed, setMonthlyBudget, softDelete } from './repo';
-import { claimSyncUser, syncOnce } from './sync';
+import { addTransaction, ensureSeed, setBudget, setMonthlyBudget, softDelete } from './repo';
+import { claimSyncUser, hasUnsyncedChanges, syncOnce } from './sync';
 
 async function resetLocal() {
   await Promise.all([
@@ -13,8 +13,11 @@ async function resetLocal() {
     db.categories.clear(),
     db.transactions.clear(),
     db.budgets.clear(),
+    db.recurrings.clear(),
+    db.settings.clear(),
     db.meta.clear(),
   ]);
+  await Promise.all([db.outbox.clear()]);
 }
 
 beforeEach(resetLocal);
@@ -167,7 +170,7 @@ describe('sync klien <-> API (end-to-end, SQLite asli)', () => {
     expect(await db.transactions.count()).toBe(2);
   });
 
-  it('sync kedua tanpa perubahan tidak mengirim apa-apa (watermark bekerja)', async () => {
+  it('sync kedua tanpa perubahan tidak mengirim apa-apa (outbox kosong)', async () => {
     await ensureSeed();
     await syncOnce(makeOpts('user-1'));
     const again = await syncOnce(makeOpts('user-1'));
@@ -192,7 +195,7 @@ describe('sync klien <-> API (end-to-end, SQLite asli)', () => {
     // Tanpa reset, sync ke akun lain tidak mengirim apa pun (bug yang dicegah claimSyncUser).
     expect((await syncOnce(makeOpts('user-2'))).pushed).toBe(0);
 
-    await claimSyncUser('user-2'); // akun berganti -> reset cursor & watermark
+    await claimSyncUser('user-2'); // akun berganti -> mulai dari nol
     expect((await syncOnce(makeOpts('user-2'))).pushed).toBe(first.pushed);
 
     await claimSyncUser('user-2'); // akun yang sama -> tidak mereset
@@ -208,5 +211,169 @@ describe('sync klien <-> API (end-to-end, SQLite asli)', () => {
     };
     await expect(syncOnce(makeOpts('x', closed))).rejects.toThrow('Push gagal: 401');
     expect(await db.wallets.count()).toBe(1);
+  });
+
+  /** Kosongkan penyimpanan lokal lalu isi dengan salinan: berpindah "perangkat" dalam satu proses. */
+  async function device() {
+    const dump = await Promise.all(
+      db.tables.map(async (t) => [t.name, await t.toArray()] as const),
+    );
+    return async () => {
+      await Promise.all(db.tables.filter((t) => t.name !== 'outbox').map((t) => t.clear()));
+      for (const [name, rows] of dump) if (name !== 'outbox') await db.table(name).bulkPut(rows);
+      await db.outbox.clear();
+      await db.outbox.bulkPut(dump.find(([n]) => n === 'outbox')![1]);
+    };
+  }
+
+  it('baris lama (dipulihkan dari cadangan) tetap terkirim walau sudah pernah sync', async () => {
+    await ensureSeed();
+    const wallet = (await db.wallets.toArray())[0]!;
+    const tx = await addTransaction({ kind: 'expense', amount: 1_000, walletId: wallet.id });
+    await syncOnce(makeOpts('user-1'));
+    const old = { ...tx, id: crypto.randomUUID(), updatedAt: tx.updatedAt - 86_400_000 };
+    await db.transactions.put(old);
+    expect(await hasUnsyncedChanges()).toBe(true);
+    expect((await syncOnce(makeOpts('user-1'))).pushed).toBe(1);
+  });
+
+  it('jam perangkat lain lebih maju: catatan dan suntingan di perangkat ini tidak hilang', async () => {
+    await ensureSeed();
+    const wallet = (await db.wallets.toArray())[0]!;
+    const tx = await addTransaction({ kind: 'expense', amount: 1_000, walletId: wallet.id });
+    // Ditulis perangkat yang jamnya 1 jam lebih cepat, sudah ada di server dan di sini.
+    await db.transactions.put({ ...tx, amount: 2_000, updatedAt: tx.updatedAt + 3_600_000 });
+    await syncOnce(makeOpts('user-1'));
+
+    const fresh = await addTransaction({ kind: 'expense', amount: 3_000, walletId: wallet.id });
+    await softDelete('transaction', tx.id);
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    await syncOnce(makeOpts('user-1'));
+    expect(await db.transactions.get(fresh.id)).toBeDefined();
+    expect((await db.transactions.get(tx.id))?.deletedAt).not.toBeNull();
+  });
+
+  it('baris yang ditarik tidak dikirim balik', async () => {
+    await ensureSeed();
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    const b = await syncOnce(makeOpts('user-1'));
+    expect(b.pulled).toBeGreaterThan(0);
+    expect(b.pushed).toBe(0);
+    expect(await hasUnsyncedChanges()).toBe(false);
+  });
+
+  it('yang dicatat saat pengiriman berjalan tetap terkirim', async () => {
+    await ensureSeed();
+    const wallet = (await db.wallets.toArray())[0]!;
+    const tx = await addTransaction({ kind: 'expense', amount: 1_000, walletId: wallet.id });
+    const base = makeOpts('user-1');
+    let edited = false;
+    await syncOnce({
+      ...base,
+      fetchImpl: (async (url: string, init?: RequestInit) => {
+        if (!edited && url.includes('push')) {
+          edited = true; // isi permintaan sudah disusun; suntingan ini datang belakangan
+          await db.transactions.update(tx.id, { amount: 9_000, updatedAt: tx.updatedAt + 1 });
+        }
+        return base.fetchImpl(url, init);
+      }) as typeof fetch,
+    });
+    await resetLocal();
+    await syncOnce(makeOpts('user-1'));
+    expect((await db.transactions.get(tx.id))?.amount).toBe(9_000);
+  });
+
+  it('jadwal berulang: yang dihapus pengguna di HP tidak hidup lagi karena dibuat perangkat lain', async () => {
+    const { addRecurring, runDueRecurring } = await import('./recurring');
+    await ensureSeed();
+    const wallet = (await db.wallets.toArray())[0]!;
+    await addRecurring({
+      name: 'Kos',
+      kind: 'expense',
+      amount: 1_000_000,
+      walletId: wallet.id,
+      categoryId: null,
+      note: '',
+      dayOfMonth: 5,
+      startMonth: '2026-12',
+      autoPost: true,
+    });
+    await syncOnce(makeOpts('user-1'));
+    const web = await device(); // web sudah punya jadwalnya, belum membuat transaksinya
+    await runDueRecurring(Date.parse('2026-12-06T08:00:00+07:00'));
+    const id = (await db.transactions.toArray())[0]!.id;
+    await softDelete('transaction', id);
+    await syncOnce(makeOpts('user-1'));
+
+    await web();
+    await runDueRecurring(Date.now() + 60_000); // dibuka belakangan
+    expect((await db.transactions.get(id))?.deletedAt).toBeNull();
+    await syncOnce(makeOpts('user-1'));
+    expect((await db.transactions.get(id))?.deletedAt).not.toBeNull();
+  });
+
+  it('anggaran bulan yang sama dari dua perangkat menjadi satu', async () => {
+    await ensureSeed();
+    const food = (await db.categories.toArray())[0]!;
+    await setBudget('2026-12', food.id, 100_000);
+    await setMonthlyBudget('2026-12', 2_000_000);
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    await setMonthlyBudget('2026-12', 3_000_000); // HP, belum pernah sinkron
+    await syncOnce(makeOpts('user-1'));
+    const live = (await db.budgets.toArray()).filter((b) => b.deletedAt === null);
+    expect(live).toHaveLength(2);
+    expect(live.find((b) => b.categoryId === null)?.limit).toBe(3_000_000);
+  });
+
+  it('anggaran dobel dari versi lama (id acak) digabung, yang terbaru dipakai', async () => {
+    const row = { categoryId: null, month: '2026-12', deletedAt: null };
+    await db.budgets.put({ ...row, id: crypto.randomUUID(), limit: 1, updatedAt: 10 });
+    await db.budgets.put({ ...row, id: crypto.randomUUID(), limit: 2, updatedAt: 20 });
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    await syncOnce(makeOpts('user-1'));
+    const live = (await db.budgets.toArray()).filter((b) => b.deletedAt === null);
+    expect(live.map((b) => b.limit)).toEqual([2]);
+  });
+
+  it('lebih dari satu kiriman (200) terkirim semua', async () => {
+    await ensureSeed();
+    const wallet = (await db.wallets.toArray())[0]!;
+    const tx = await addTransaction({ kind: 'expense', amount: 1_000, walletId: wallet.id });
+    await db.transactions.bulkPut(
+      Array.from({ length: 450 }, () => ({ ...tx, id: crypto.randomUUID() })),
+    );
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    await syncOnce(makeOpts('user-1'));
+    expect(await db.transactions.count()).toBe(451);
+  });
+
+  it('tanggal gajian ikut akun; pilihan pengguna menang atas bawaan perangkat baru', async () => {
+    vi.stubGlobal('$state', <T>(v: T) => v); // vitest di sini tanpa compiler Svelte
+    const { adoptStartDay, applyStartDay, saveStartDay } = await import('./prefs');
+    const { settings } = await import('./settings.svelte');
+    settings.setStartDay(25); // dipilih di versi lama: belum ada barisnya
+    await adoptStartDay();
+    await syncOnce(makeOpts('user-1'));
+
+    await resetLocal();
+    settings.setStartDay(1); // perangkat baru
+    await adoptStartDay();
+    await syncOnce(makeOpts('user-1'));
+    await applyStartDay();
+    expect(settings.startDay).toBe(25);
+
+    await saveStartDay(1);
+    await syncOnce(makeOpts('user-1'));
+    await resetLocal();
+    settings.setStartDay(25);
+    await adoptStartDay(); // kalah dari pilihan yang sudah ada di akun
+    await syncOnce(makeOpts('user-1'));
+    await applyStartDay();
+    expect(settings.startDay).toBe(1);
   });
 });

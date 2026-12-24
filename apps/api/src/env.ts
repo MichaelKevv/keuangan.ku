@@ -21,6 +21,9 @@ export interface Env {
    */
   AUTH_RETURN_ALLOWLIST?: string;
 
+  /** "true" = sync terbuka untuk semua akun (sementara, selama pembayaran belum aktif). */
+  SYNC_FREE?: string;
+
   // --- Pembayaran web (Midtrans). Kosong = checkout dinonaktifkan (503) ---
   /** RAHASIA: `wrangler secret put MIDTRANS_SERVER_KEY`. */
   MIDTRANS_SERVER_KEY?: string;

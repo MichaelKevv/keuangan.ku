@@ -11,7 +11,7 @@
   let { amount, class: cls = 'rounded-none' }: { amount: number | null; class?: string } = $props();
 
   const now = Date.now();
-  const sd = settings.startDay;
+  const sd = $derived(settings.startDay);
   const data = live(async () => {
     const month = periodOf(now, sd);
     const [budget, txs, recurrings, wallets] = await Promise.all([

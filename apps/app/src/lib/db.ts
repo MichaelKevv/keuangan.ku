@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import { nextStamp } from '@tl/core';
 import type {
   Budget,
   Category,
@@ -8,6 +9,7 @@ import type {
   Goal,
   GoalDeposit,
   Recurring,
+  Setting,
   Transaction,
   Wallet,
 } from '@tl/shared';
@@ -15,6 +17,13 @@ import type {
 export interface Meta {
   key: string;
   value: unknown;
+}
+
+/** Baris yang belum terkirim ke server. `key` = "<tabel>:<id>". */
+export interface OutboxEntry {
+  key: string;
+  /** Berubah setiap baris ditulis: penanda "terkirim" hanya dihapus bila barisnya tidak berubah lagi. */
+  rev: number;
 }
 
 /**
@@ -32,7 +41,9 @@ export class AppDB extends Dexie {
   debtPayments!: EntityTable<DebtPayment, 'id'>;
   goals!: EntityTable<Goal, 'id'>;
   goalDeposits!: EntityTable<GoalDeposit, 'id'>;
+  settings!: EntityTable<Setting, 'id'>;
   meta!: EntityTable<Meta, 'key'>;
+  outbox!: EntityTable<OutboxEntry, 'key'>;
 
   constructor() {
     super('keuangan');
@@ -51,10 +62,57 @@ export class AppDB extends Dexie {
       goals: 'id, updatedAt',
       goalDeposits: 'id, goalId, updatedAt',
     });
+    this.version(4).stores({ settings: 'id', outbox: 'key' });
+    this.trackChanges();
+  }
+
+  /**
+   * Setiap baris entitas yang ditulis, dari mana pun, masuk outbox dalam transaksi yang SAMA. Dipasang
+   * di lapisan penyimpanan agar tidak ada penulis yang bisa lupa. (Dulu memakai "updatedAt terbesar
+   * yang sudah terkirim", yang melewatkan baris lama dari cadangan dan bila jam perangkat berbeda.)
+   */
+  private trackChanges() {
+    const synced = new Set<string>(Object.values(TABLE_OF));
+    this.use({
+      stack: 'dbcore',
+      name: 'outbox',
+      create: (core) => ({
+        ...core,
+        transaction: (tables, mode, options) =>
+          core.transaction(
+            mode === 'readwrite' && tables.some((t) => synced.has(t))
+              ? [...new Set([...tables, 'outbox'])]
+              : tables,
+            mode,
+            options,
+          ),
+        table: (name) => {
+          const table = core.table(name);
+          if (!synced.has(name)) return table;
+          return {
+            ...table,
+            mutate: (req) =>
+              table.mutate(req).then((res) =>
+                req.type === 'add' || req.type === 'put'
+                  ? core
+                      .table('outbox')
+                      .mutate({
+                        type: 'put',
+                        trans: req.trans,
+                        values: req.values.map((v: { id: string }) => ({
+                          key: `${name}:${v.id}`,
+                          rev: Math.random(),
+                        })),
+                      })
+                      .then(() => res)
+                  : res,
+              ),
+          };
+        },
+      }),
+    });
   }
 }
-
-export const db = new AppDB();
 
 /** Pemetaan nama entitas protokol sync -> tabel lokal. */
 export const TABLE_OF: Record<
@@ -68,6 +126,7 @@ export const TABLE_OF: Record<
   | 'debtPayments'
   | 'goals'
   | 'goalDeposits'
+  | 'settings'
 > = {
   wallet: 'wallets',
   category: 'categories',
@@ -78,4 +137,12 @@ export const TABLE_OF: Record<
   debtPayment: 'debtPayments',
   goal: 'goals',
   goalDeposit: 'goalDeposits',
+  setting: 'settings',
 };
+
+export const db = new AppDB();
+
+/** Soft delete untuk `.modify()`: baris tetap ada agar penghapusannya ikut tersinkron. */
+export function tombstone(row: { updatedAt: number; deletedAt: number | null }): void {
+  row.deletedAt = row.updatedAt = nextStamp(row.updatedAt);
+}

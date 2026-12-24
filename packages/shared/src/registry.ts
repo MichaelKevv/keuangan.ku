@@ -5,6 +5,7 @@ import {
   goalDepositSchema,
   goalSchema,
   recurringSchema,
+  settingSchema,
 } from './schemas-extra';
 
 /** Registry entitas yang disinkronkan: tambah entitas baru di sini, sync ikut otomatis. */
@@ -18,6 +19,7 @@ export const entitySchemas = {
   debtPayment: debtPaymentSchema,
   goal: goalSchema,
   goalDeposit: goalDepositSchema,
+  setting: settingSchema,
 } as const;
 export type EntityName = keyof typeof entitySchemas;
 export const ENTITY_NAMES = Object.keys(entitySchemas) as EntityName[];

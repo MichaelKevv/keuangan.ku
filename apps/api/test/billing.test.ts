@@ -78,6 +78,18 @@ describe('gerbang premium (server)', () => {
     expect(push.status).toBe(402);
   });
 
+  it('SYNC_FREE membuka sync setelah uji coba habis; status akun tidak ikut jadi premium', async () => {
+    await addUser('u1', clock);
+    clock += TRIAL_DAYS * DAY + 1;
+    const free = { ...env(), SYNC_FREE: 'true' };
+    expect((await as('u1', '/v1/sync/pull?cursor=0', {}, free)).status).toBe(200);
+    expect(await (await as('u1', '/v1/billing', {}, free)).json()).toMatchObject({
+      premium: false,
+      syncFree: true,
+    });
+    expect((await as('u1', '/v1/sync/pull?cursor=0')).status).toBe(402);
+  });
+
   it('pengguna tanpa baris users tidak punya hak akses (fail-closed)', async () => {
     expect((await as('hantu', '/v1/sync/pull?cursor=0')).status).toBe(402);
   });

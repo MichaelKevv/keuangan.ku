@@ -1,7 +1,7 @@
 import { t as _ } from '@tl/core';
-import { autoOccurrences, occurrenceId, uuidv7 } from '@tl/core';
+import { autoOccurrences, nextStamp, occurrenceId, uuidv7 } from '@tl/core';
 import { recurringSchema, transactionSchema, type Recurring } from '@tl/shared';
-import { db } from './db';
+import { db, tombstone } from './db';
 import { assertWithinLimit } from './plan';
 
 const activeScheduleCount = () =>
@@ -68,7 +68,7 @@ export async function updateRecurring(
   const next = recurringSchema.parse({
     ...existing,
     ...patch,
-    updatedAt: Math.max(Date.now(), existing.updatedAt + 1),
+    updatedAt: nextStamp(existing.updatedAt),
   });
   await validateRefs(next);
   await db.recurrings.put(next);
@@ -77,8 +77,7 @@ export async function updateRecurring(
 
 /** Soft delete jadwal. Transaksi yang sudah terbentuk tetap ada. */
 export async function deleteRecurring(id: string): Promise<void> {
-  const now = Date.now();
-  await db.recurrings.update(id, { deletedAt: now, updatedAt: now });
+  await db.recurrings.where('id').equals(id).modify(tombstone);
 }
 
 /** Kategori hanya berlaku bila masih ada dan jenisnya sama; transfer tidak punya kategori. */
@@ -130,7 +129,9 @@ export async function runDueRecurring(now = Date.now()): Promise<number> {
               categoryId,
               note: noteOf(item),
               occurredAt: occ.at,
-              updatedAt: now,
+              // Cap = saat jatuh tempo, bukan sekarang: bila di perangkat lain transaksi ini sudah
+              // diubah atau dihapus pengguna, versi pengguna itu selalu lebih baru dan menang.
+              updatedAt: occ.at,
               deletedAt: null,
             }),
           );
@@ -155,7 +156,7 @@ export async function setBillPaid(
   const id = occurrenceId(item.id, key);
   await db.transaction('rw', db.transactions, db.wallets, db.categories, async () => {
     const existing = await db.transactions.get(id);
-    const updatedAt = Math.max(now, (existing?.updatedAt ?? 0) + 1);
+    const updatedAt = nextStamp(existing?.updatedAt ?? 0, now);
     if (!paid) {
       if (existing && existing.deletedAt === null) {
         await db.transactions.update(id, { deletedAt: updatedAt, updatedAt });

@@ -21,7 +21,7 @@
   const deposits = live(() => db.goalDeposits.filter((d) => d.deletedAt === null).toArray(), []);
 
   const now = Date.now();
-  const sd = settings.startDay;
+  const sd = $derived(settings.startDay);
   const total = $derived(budgetProgress(budgets.current, txs.current, periodOf(now, sd), sd).total);
   const bills = $derived(upcomingBills(recurrings.current, txs.current, now, sd));
   const saved = $derived(

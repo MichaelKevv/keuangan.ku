@@ -10,7 +10,7 @@ import {
   type Category,
   type Wallet,
 } from '@tl/shared';
-import { db, TABLE_OF } from './db';
+import { db, TABLE_OF, tombstone } from './db';
 
 /** Cadangan & impor/ekspor data. Semuanya lokal: berkas dibuat dan dibaca di perangkat. */
 
@@ -246,8 +246,7 @@ export async function importRows(
 
 /** Hapus SEMUA transaksi (soft delete agar ikut tersinkron). Dompet dan kategori tetap. */
 export async function deleteAllTransactions(): Promise<number> {
-  const now = Date.now();
   return db.transaction('rw', db.transactions, () =>
-    db.transactions.filter((t) => t.deletedAt === null).modify({ deletedAt: now, updatedAt: now }),
+    db.transactions.filter((t) => t.deletedAt === null).modify(tombstone),
   );
 }

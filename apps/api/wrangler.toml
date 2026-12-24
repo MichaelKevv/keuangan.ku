@@ -11,12 +11,16 @@ routes = [{ pattern = "api-keuanganku.project-kevin.my.id", custom_domain = true
 [vars]
 ALLOWED_ORIGINS = "http://localhost:5173,http://localhost:4173,https://localhost,https://keuanganku.project-kevin.my.id"
 
+# Sync gratis untuk semua akun selama pembayaran belum aktif (keputusan pemilik, 24 Des 2026).
+# Hapus baris ini untuk mengembalikan gerbang premium (uji coba 14 hari lalu berlangganan).
+SYNC_FREE = "true"
+
 # --- Login Google (aktif hanya bila semua terisi; kosong = /auth menjawab 503) ---
 # Buat OAuth client (tipe "Web application") di Google Cloud Console, lalu daftarkan
 # Authorized redirect URI = "<PUBLIC_API_URL>/auth/google/callback".
 # GOOGLE_CLIENT_SECRET RAHASIA: `pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET` (produksi)
 # atau di apps/api/.dev.vars (lokal, tidak di-commit). Jangan taruh di file ini.
-# GOOGLE_CLIENT_ID = "xxxxxxxx.apps.googleusercontent.com"
+GOOGLE_CLIENT_ID = "1060684956062-dhqucs8ci3hrumc3cm7slt06j4forkr1.apps.googleusercontent.com"
 PUBLIC_API_URL = "https://api-keuanganku.project-kevin.my.id"
 # Halaman yang boleh menerima hasil login (cocok persis skema+host+path), dipisah koma:
 AUTH_RETURN_ALLOWLIST = "https://keuanganku.project-kevin.my.id/auth/callback,http://localhost:5173/auth/callback,id.trilinedlabs.keuangan://auth"

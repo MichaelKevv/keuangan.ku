@@ -54,8 +54,6 @@ const en: Record<string, string> = {
   'Berkas cadangan terlalu besar': 'The backup file is too large',
   'Berkas kosong atau hanya berisi judul kolom.': 'The file is empty or only has column headers.',
   'Berkas tidak bisa dibaca': 'The file could not be read',
-  'Berlaku untuk Hari ini, Riwayat, Anggaran, dan Ringkasan. Disimpan per perangkat, tidak ikut tersinkron.':
-    'Applies to Today, History, Budget and Summary. Saved per device, not synced.',
   Berulang: 'Recurring',
   'Bila HP ini dipakai orang lain, hapus datanya agar tidak terlihat atau ikut masuk ke akun mereka.':
     'If someone else uses this phone, delete the data so it is not visible or added to their account.',
@@ -566,6 +564,17 @@ const en: Record<string, string> = {
   'Lewat {0}': '{0} over',
   'Jatah besok jadi': 'Tomorrow becomes',
   menjadi: 'becomes',
+  'Berlaku untuk Hari ini, Riwayat, Anggaran, dan Ringkasan, di semua perangkat dengan akun Anda.':
+    'Applies to Today, History, Budget, and Summary, on every device signed in to your account.',
+  'Tidak ada koneksi. Perubahan dikirim otomatis saat tersambung lagi.':
+    'No connection. Changes are sent automatically once you are back online.',
+  'Data belum tersimpan di server, jadi TIDAK dihapus dari HP ini.':
+    'Your data is not saved on the server yet, so it was NOT removed from this phone.',
+  'Sinkronisasi gratis untuk saat ini.': 'Sync is free for now.',
+  'Paket gratis': 'Free plan',
+  'Sinkronisasi bermasalah. Buka Profil.': 'Sync has a problem. Open Profile.',
+  'Tersinkron otomatis dengan akun Anda.': 'Synced automatically with your account.',
+  'Profil: sinkronisasi bermasalah': 'Profile: sync has a problem',
 };
 
 export default en;

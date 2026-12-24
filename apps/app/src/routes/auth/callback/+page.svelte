@@ -22,7 +22,7 @@
     }
     try {
       const session = await exchangeCode(code);
-      await (await import('#lib/sync')).claimSyncUser(session.user.id);
+      (await import('#lib/autosync.svelte')).signedIn(session);
       await goto('/', { replaceState: true });
     } catch (e) {
       failed = true;

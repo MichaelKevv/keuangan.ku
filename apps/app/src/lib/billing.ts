@@ -28,6 +28,8 @@ export interface BillingStatus {
   plan: string | null;
   plans: { id: string; label: string; amount: number }[];
   checkoutAvailable: boolean;
+  /** Sync sedang digratiskan server untuk semua akun (tidak ada dari server lama). */
+  syncFree?: boolean;
 }
 
 interface Opts {
@@ -74,5 +76,5 @@ export function billingLabel(b: BillingStatus, now = Date.now()): string {
     const days = Math.max(1, Math.ceil((b.until - now) / 86_400_000));
     return _('Uji coba premium, sisa {0} hari', days);
   }
-  return _('Sinkronisasi butuh Premium');
+  return b.syncFree ? _('Paket gratis') : _('Sinkronisasi butuh Premium');
 }

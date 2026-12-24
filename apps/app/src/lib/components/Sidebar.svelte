@@ -2,6 +2,7 @@
   import { t as _ } from '@tl/core';
   import { BRAND } from '@tl/shared/brand';
   import { page } from '$app/state';
+  import { account, needsAttention } from '#lib/account.svelte';
   import { entry } from '#lib/entry.svelte';
   import Icon from './Icon.svelte';
   import * as icons from '#lib/icons';
@@ -112,6 +113,14 @@
     {/each}
   </nav>
   <p class="border-t border-white/10 px-6 py-4 text-xs text-white/55">
-    {_('Data tersimpan di perangkat ini, tetap jalan tanpa internet.')}
+    {#if needsAttention()}
+      <a href="/profile" class="font-semibold text-white underline">
+        {_('Sinkronisasi bermasalah. Buka Profil.')}
+      </a>
+    {:else if account.session}
+      {account.busy ? _('Menyinkronkan…') : _('Tersinkron otomatis dengan akun Anda.')}
+    {:else}
+      {_('Data tersimpan di perangkat ini, tetap jalan tanpa internet.')}
+    {/if}
   </p>
 </aside>

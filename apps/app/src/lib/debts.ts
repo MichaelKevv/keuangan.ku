@@ -1,7 +1,7 @@
 import { t as _ } from '@tl/core';
 import { allocatePayment, debtBalance, personKey, uuidv7 } from '@tl/core';
 import { debtPaymentSchema, debtSchema, type Debt, type DebtPayment } from '@tl/shared';
-import { db } from './db';
+import { db, tombstone } from './db';
 
 type DebtInput = Pick<Debt, 'person' | 'direction' | 'amount'> &
   Partial<Pick<Debt, 'note' | 'occurredAt'>>;
@@ -97,19 +97,17 @@ export async function addPersonPayment(
 }
 
 export async function deleteDebtPayment(id: string): Promise<void> {
-  const now = Date.now();
-  await db.debtPayments.update(id, { deletedAt: now, updatedAt: now });
+  await db.debtPayments.where('id').equals(id).modify(tombstone);
 }
 
 /** Hapus catatan utang beserta seluruh pembayarannya (soft delete agar ikut tersinkron). */
 export async function deleteDebt(id: string): Promise<void> {
-  const now = Date.now();
   await db.transaction('rw', db.debts, db.debtPayments, async () => {
-    await db.debts.update(id, { deletedAt: now, updatedAt: now });
+    await db.debts.where('id').equals(id).modify(tombstone);
     await db.debtPayments
       .where('debtId')
       .equals(id)
       .filter((p) => p.deletedAt === null)
-      .modify({ deletedAt: now, updatedAt: now });
+      .modify(tombstone);
   });
 }

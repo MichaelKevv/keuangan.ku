@@ -99,6 +99,16 @@ export const debtPaymentSchema = z.object({
 });
 export type DebtPayment = z.infer<typeof debtPaymentSchema>;
 
+/**
+ * Pengaturan yang ikut akun (satu baris, id tetap). Hanya yang memengaruhi hitungan: tanggal gajian
+ * harus sama di semua perangkat supaya jatah hariannya sama. Tema, bahasa, dan PIN tetap per perangkat.
+ */
+export const settingSchema = z.object({
+  ...syncFields,
+  startDay: z.number().int().min(1).max(28),
+});
+export type Setting = z.infer<typeof settingSchema>;
+
 /** Tujuan tabungan; terkumpul = jumlah setoran (lihat goalDeposit), tidak disimpan. */
 export const goalSchema = z.object({
   ...syncFields,

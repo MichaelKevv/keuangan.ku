@@ -16,8 +16,8 @@
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
 
-  const sd = settings.startDay;
-  let month = $state(periodOf(Date.now(), sd));
+  const sd = $derived(settings.startDay);
+  let month = $state(periodOf(Date.now(), settings.startDay));
 
   const categories = live(
     () => db.categories.filter((c) => c.deletedAt === null && c.kind === 'expense').toArray(),

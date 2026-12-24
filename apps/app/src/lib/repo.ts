@@ -1,5 +1,6 @@
+import type { Table } from 'dexie';
 import { t as _ } from '@tl/core';
-import { SEED_ID_PREFIX, uuidv7 } from '@tl/core';
+import { budgetId, nextStamp, SEED_ID_PREFIX, uuidv7 } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
   budgetSchema,
@@ -8,7 +9,7 @@ import {
   type Transaction,
   type Wallet,
 } from '@tl/shared';
-import { db, TABLE_OF } from './db';
+import { db, TABLE_OF, tombstone } from './db';
 import { assertWithinLimit } from './plan';
 
 export interface TransactionDraft {
@@ -74,7 +75,7 @@ export async function updateTransaction(id: string, draft: TransactionDraft): Pr
     categoryId: draft.kind === 'transfer' ? null : (draft.categoryId ?? null),
     note: (draft.note ?? '').trim(),
     occurredAt: draft.occurredAt ?? existing.occurredAt,
-    updatedAt: Math.max(Date.now(), existing.updatedAt + 1), // LWW: harus lebih baru dari versi lama
+    updatedAt: nextStamp(existing.updatedAt),
   });
   await db.transactions.put(tx);
   return tx;
@@ -82,8 +83,8 @@ export async function updateTransaction(id: string, draft: TransactionDraft): Pr
 
 /** Soft delete: baris tetap ada (dengan deletedAt) agar penghapusan ikut tersinkron. */
 export async function softDelete(entity: keyof typeof TABLE_OF, id: string): Promise<void> {
-  const now = Date.now();
-  await db[TABLE_OF[entity]].update(id, { deletedAt: now, updatedAt: now });
+  const table = db[TABLE_OF[entity]] as Table<{ updatedAt: number; deletedAt: number | null }>;
+  await table.where('id').equals(id).modify(tombstone);
 }
 
 /** Atur anggaran sebulan: `categoryId` null = anggaran total. Satu per (bulan, kategori); set ulang memperbarui. */
@@ -92,7 +93,6 @@ export async function setBudget(
   categoryId: string | null,
   limit: number,
 ): Promise<void> {
-  const now = Date.now();
   await db.transaction('rw', db.budgets, async () => {
     const existing = await db.budgets
       .where('month')
@@ -102,7 +102,7 @@ export async function setBudget(
     if (existing) {
       await db.budgets.update(
         existing.id,
-        budgetSchema.parse({ ...existing, limit, updatedAt: now }),
+        budgetSchema.parse({ ...existing, limit, updatedAt: nextStamp(existing.updatedAt) }),
       );
     } else {
       if (categoryId !== null) {
@@ -113,13 +113,15 @@ export async function setBudget(
           .count();
         assertWithinLimit('budgets', perCategory);
       }
-      await db.budgets.add(
+      const id = budgetId(month, categoryId);
+      const removed = await db.budgets.get(id); // pernah ada lalu dihapus: hidupkan lagi
+      await db.budgets.put(
         budgetSchema.parse({
-          id: uuidv7(now),
+          id,
           categoryId,
           month,
           limit,
-          updatedAt: now,
+          updatedAt: nextStamp(removed?.updatedAt ?? 0),
           deletedAt: null,
         }),
       );

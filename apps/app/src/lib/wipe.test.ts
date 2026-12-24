@@ -30,9 +30,9 @@ describe('data awal dengan id tetap', () => {
 });
 
 describe('perubahan belum tersinkron', () => {
-  it('true bila ada baris di atas watermark push', async () => {
+  it('true bila ada baris yang belum terkirim', async () => {
     expect(await hasUnsyncedChanges()).toBe(true); // data awal belum pernah terkirim
-    await db.meta.put({ key: 'lastPushedUpdatedAt', value: 1 });
+    await db.outbox.clear(); // semua sudah terkirim
     expect(await hasUnsyncedChanges()).toBe(false);
     await addTransaction({ kind: 'expense', amount: 10_000, walletId: seedId(0, 0) });
     expect(await hasUnsyncedChanges()).toBe(true);

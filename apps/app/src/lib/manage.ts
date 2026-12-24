@@ -1,5 +1,5 @@
 import { t as _ } from '@tl/core';
-import { uuidv7 } from '@tl/core';
+import { nextStamp, uuidv7 } from '@tl/core';
 import {
   DEFAULT_CURRENCY,
   categorySchema,
@@ -7,7 +7,7 @@ import {
   type Category,
   type Wallet,
 } from '@tl/shared';
-import { db } from './db';
+import { db, tombstone } from './db';
 import { assertWithinLimit } from './plan';
 
 /** Dipakai UI untuk menampilkan alasan penolakan yang bisa dipahami pengguna. */
@@ -56,7 +56,9 @@ export async function updateWallet(
   if (patch.archived === false && cur.archived) {
     assertWithinLimit('wallets', await activeWalletCount());
   }
-  await db.wallets.put(walletSchema.parse({ ...cur, ...patch, updatedAt: Date.now() }));
+  await db.wallets.put(
+    walletSchema.parse({ ...cur, ...patch, updatedAt: nextStamp(cur.updatedAt) }),
+  );
 }
 
 /** Hapus dompet hanya bila belum dipakai transaksi (selain itu: arsipkan, agar riwayat tetap utuh). */
@@ -70,8 +72,7 @@ export async function deleteWallet(id: string): Promise<void> {
   if (!cur.archived && (await activeWalletCount()) <= 1) {
     throw new InUseError(_('Harus ada minimal satu dompet aktif'));
   }
-  const now = Date.now();
-  await db.wallets.update(id, { deletedAt: now, updatedAt: now });
+  await db.wallets.where('id').equals(id).modify(tombstone);
 }
 
 export async function addCategory(input: CategoryInput): Promise<Category> {
@@ -94,7 +95,9 @@ export async function updateCategory(
 ): Promise<void> {
   const cur = await db.categories.get(id);
   if (!cur || cur.deletedAt !== null) throw new Error(_('Kategori tidak ditemukan'));
-  await db.categories.put(categorySchema.parse({ ...cur, ...patch, updatedAt: Date.now() }));
+  await db.categories.put(
+    categorySchema.parse({ ...cur, ...patch, updatedAt: nextStamp(cur.updatedAt) }),
+  );
 }
 
 /** Hapus kategori hanya bila belum dipakai (selain itu: arsipkan). Anggaran kategori ikut dihapus. */
@@ -103,11 +106,8 @@ export async function deleteCategory(id: string): Promise<void> {
     .filter((t) => t.deletedAt === null && t.categoryId === id)
     .count();
   if (used > 0) throw new InUseError(_('Kategori ini dipakai transaksi. Arsipkan saja.'));
-  const now = Date.now();
   await db.transaction('rw', db.categories, db.budgets, async () => {
-    await db.categories.update(id, { deletedAt: now, updatedAt: now });
-    await db.budgets
-      .filter((b) => b.categoryId === id && b.deletedAt === null)
-      .modify({ deletedAt: now, updatedAt: now });
+    await db.categories.where('id').equals(id).modify(tombstone);
+    await db.budgets.filter((b) => b.categoryId === id && b.deletedAt === null).modify(tombstone);
   });
 }

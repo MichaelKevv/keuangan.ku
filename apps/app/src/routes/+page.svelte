@@ -12,6 +12,7 @@
     t as _,
     upcomingBills,
   } from '@tl/core';
+  import { needsAttention } from '#lib/account.svelte';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
@@ -42,7 +43,7 @@
   const recurrings = live<Recurring[] | null>(() => db.recurrings.toArray(), null);
 
   let now = $state(Date.now());
-  const sd = settings.startDay;
+  const sd = $derived(settings.startDay);
   const month = $derived(periodOf(now, sd));
 
   const todayText = $derived(
@@ -124,10 +125,16 @@
     <h1 class="first-letter:uppercase">{todayText}</h1>
     <a
       href="/profile"
-      class="flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted lg:hidden"
-      aria-label={_('Profil')}
+      class="relative flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted lg:hidden"
+      aria-label={needsAttention() ? _('Profil: sinkronisasi bermasalah') : _('Profil')}
     >
       <Icon svg={icons.user} />
+      {#if needsAttention()}
+        <span
+          class="absolute top-0 right-0 size-3 rounded-full border-2 border-canvas bg-expense"
+          aria-hidden="true"
+        ></span>
+      {/if}
     </a>
   </header>
 
