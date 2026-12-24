@@ -152,6 +152,15 @@
     .page {
       padding-top: max(1rem, env(safe-area-inset-top));
     }
+    /* Tirai di belakang jam/ikon sistem, agar isi yang digulir tidak menembus status bar. */
+    #isi::before {
+      content: '';
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 10;
+      height: env(safe-area-inset-top);
+      background: var(--color-canvas);
+    }
     /* Halaman turunan: judul sudah di app bar (h1 tetap untuk pembaca layar), tanpa tab bawah. */
     .sub .page {
       padding-top: 1rem;

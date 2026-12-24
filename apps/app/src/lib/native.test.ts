@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NATIVE_RETURN_TO, createLoginAttempt, nativeLoginUrl, parseNativeCallback } from './auth';
+import { autoCaptureEnabled, runAutoCapture } from './native';
 
 describe('login native: PKCE tahap tukar-kode', () => {
   it('verifier & challenge: S256 base64url 43 karakter, acak tiap percobaan', async () => {
@@ -111,5 +112,36 @@ describe('handleLoginUrl', () => {
     expect((await handleLoginUrl(`${NATIVE_RETURN_TO}?error=access_denied`)).status).toBe(
       'cancelled',
     );
+  });
+});
+
+describe('plugin auto-catat', () => {
+  it('proxy plugin Capacitor tidak pernah di-await langsung (then() diteruskan ke native)', async () => {
+    // Tiruan perilaku Capacitor: properti apa pun, termasuk `then`, menjadi panggilan native.
+    const methods: Record<string, () => Promise<unknown>> = {
+      isEnabled: async () => ({ enabled: true }),
+      drain: async () => ({ items: [] }),
+    };
+    const proxy = new Proxy(
+      {},
+      {
+        get: (_t, name) =>
+          methods[String(name)] ??
+          (() => Promise.reject(new Error(`"${String(name)}()" is not implemented`))),
+      },
+    );
+    vi.doMock('@capacitor/core', () => ({ registerPlugin: () => proxy }));
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true });
+    try {
+      const outcome = Promise.race([
+        autoCaptureEnabled(),
+        new Promise((r) => setTimeout(() => r('macet'), 500)),
+      ]);
+      expect(await outcome).toBe(true);
+      expect(await runAutoCapture()).toBeNull();
+    } finally {
+      vi.doUnmock('@capacitor/core');
+      vi.unstubAllGlobals();
+    }
   });
 });

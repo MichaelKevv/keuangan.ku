@@ -103,11 +103,10 @@
       else if (hiddenAt && Date.now() - hiddenAt > 30_000 && hasLock()) locked = true;
     };
     document.addEventListener('visibilitychange', onVisibility);
-    // Service worker hanya di produksi (PWA offline). Dev server tidak memakainya.
-    if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        /* PWA opsional: aplikasi tetap jalan tanpa SW */
-      });
+    // Hanya di produksi: dev server tidak memakai service worker.
+    if (import.meta.env.PROD) {
+      const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+      void import('#lib/sw').then((m) => m.setupServiceWorker(cap?.isNativePlatform?.() === true));
     }
   });
 </script>

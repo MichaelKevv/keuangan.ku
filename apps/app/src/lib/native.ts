@@ -132,25 +132,29 @@ interface NotificationCapturePlugin {
   drain(): Promise<{ items: import('./autocatat').RawNotification[] }>;
 }
 
+/**
+ * Plugin dibungkus objek: proxy Capacitor meneruskan properti apa pun ke native, termasuk `then`,
+ * sehingga mengembalikannya langsung dari fungsi async membuat `await` memanggil "then()" dan gagal.
+ */
 async function capturePlugin() {
   const { registerPlugin } = await import('@capacitor/core');
-  return registerPlugin<NotificationCapturePlugin>('NotificationCapture');
+  return { plugin: registerPlugin<NotificationCapturePlugin>('NotificationCapture') };
 }
 
 /** Auto-catat notifikasi hanya ada di APK Android; di web selalu false. */
 export async function autoCaptureEnabled(): Promise<boolean> {
   if (!isNative()) return false;
-  return (await (await capturePlugin()).isEnabled()).enabled;
+  return (await (await capturePlugin()).plugin.isEnabled()).enabled;
 }
 
 export async function openNotificationAccessSettings(): Promise<void> {
-  if (isNative()) await (await capturePlugin()).openSettings();
+  if (isNative()) await (await capturePlugin()).plugin.openSettings();
 }
 
 /** Mengambil antrean notifikasi dari native lalu mencatatnya. Dipanggil saat aplikasi dibuka. */
 export async function runAutoCapture(): Promise<import('./autocatat').AutoRecordResult | null> {
   if (!isNative()) return null;
-  const plugin = await capturePlugin();
+  const { plugin } = await capturePlugin();
   if (!(await plugin.isEnabled()).enabled) return null;
   const { items } = await plugin.drain();
   if (items.length === 0) return null;
