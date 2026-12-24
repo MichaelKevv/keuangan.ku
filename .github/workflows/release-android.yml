@@ -1,0 +1,119 @@
+name: Rilis Android
+
+# Push tag vX.Y.Z (commit harus sudah ada di main-prod) -> APK bertanda tangan di GitHub Releases.
+# "Run workflow" manual = uji coba: APK hanya jadi artifact, tidak ada Release yang dibuat.
+# Secret repo: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Sidik jari SHA-256 sertifikat rilis (bukan rahasia). Kunci yang salah = pengguna tak bisa memperbarui.
+  CERT_SHA256: 5f7050d4e4c8eb627a798228e3e36b64b18cf0980ca5b073bde20639cbac307b
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      apk: ${{ steps.version.outputs.apk }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # v1.2.3 -> versionCode 10203: selalu naik selama minor dan patch < 100.
+      - name: Tentukan versi
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main-prod || { echo "Commit tag belum ada di main-prod"; exit 1; }
+            name="${GITHUB_REF_NAME#v}"
+          else
+            name=0.0.1
+          fi
+          IFS=. read -r major minor patch <<< "$name"
+          [ "$minor" -lt 100 ] && [ "$patch" -lt 100 ] || { echo "minor/patch harus < 100"; exit 1; }
+          {
+            echo "ANDROID_VERSION_NAME=$name"
+            echo "ANDROID_VERSION_CODE=$((10#$major * 10000 + 10#$minor * 100 + 10#$patch))"
+          } >> "$GITHUB_ENV"
+          echo "apk=keuangan-$name.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+
+      - name: Build web
+        run: pnpm --filter @tl/app build
+        env:
+          VITE_API_URL: https://api-keuanganku.project-kevin.my.id
+      - run: pnpm --filter @tl/app exec cap sync android
+      - name: Pasang platform Android
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"'
+
+      - name: Build APK bertanda tangan
+        working-directory: apps/app/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Secret ANDROID_KEYSTORE_BASE64 belum diisi"; exit 1; }
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          base64 -d <<< "$ANDROID_KEYSTORE_BASE64" > "$ANDROID_KEYSTORE_PATH"
+          bash ./gradlew assembleRelease --no-daemon --console=plain
+
+      - name: Periksa tanda tangan, versi, dan ukuran (batas 10 MB)
+        env:
+          APK: ${{ steps.version.outputs.apk }}
+        run: |
+          cp apps/app/android/app/build/outputs/apk/release/app-release.apk "$APK"
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          "$bt/apksigner" verify --print-certs "$APK" | tee certs.txt
+          grep -q "$CERT_SHA256" certs.txt
+          "$bt/aapt2" dump badging "$APK" | grep "versionCode='$ANDROID_VERSION_CODE' versionName='$ANDROID_VERSION_NAME'"
+          test "$(stat -c %s "$APK")" -le 10485760
+          sha256sum "$APK" | tee "$APK.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: keuangan-*.apk*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Buat GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release create "$GITHUB_REF_NAME" keuangan-*.apk* --verify-tag --generate-notes --title "Keuangan $GITHUB_REF_NAME"

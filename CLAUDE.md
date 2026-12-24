@@ -223,7 +223,8 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 
 - Web: Cloudflare Pages, otomatis dari GitHub.
 - API: `wrangler deploy` dari GitHub Actions; migrasi D1 dijalankan sebelum deploy; secret lewat `wrangler secret`.
-- Android: AAB bertanda tangan (Play App Signing; keystore dicadangkan), jalur uji internal → tertutup → produksi bertahap.
+- Android (sekarang): push tag `vX.Y.Z` pada commit yang sudah ada di `main-prod` menjalankan `.github/workflows/release-android.yml` → APK bertanda tangan di GitHub Releases (repo publik, jadi siapa pun bisa mengunduh). `versionCode` dihitung dari tag (1.2.3 → 10203). "Run workflow" manual hanya menghasilkan artifact uji. Keystore rilis ada di `~/.keuangan-keystore` mesin dev dan di secret `ANDROID_KEYSTORE_BASE64`/`ANDROID_KEYSTORE_PASSWORD`; kalau hilang, pengguna APK tidak bisa memperbarui tanpa pasang ulang. APK debug dan rilis beda kunci, jadi tidak bisa saling menimpa.
+- Android (nanti, Play Store): AAB bertanda tangan (Play App Signing), jalur uji internal → tertutup → produksi bertahap.
 - Dua lingkungan: `staging` dan `production`, database terpisah.
 - CI: lint + typecheck + vitest → build → deploy. Cek ukuran bundle/APK di CI.
 
@@ -247,7 +248,7 @@ Freemium, tanpa iklan. Sync web ↔ aplikasi termasuk dalam paket premium.
 
 1. Awal: rilis sebagai **PWA** (gratis, tanpa toko, tanpa potongan Google; bayar via Midtrans/Xendit). Catatan: auto-catat notifikasi butuh APK native, tidak bisa di PWA.
 2. Setelah ada pendapatan yang menutup biaya: daftar Google Play Console (USD 25 sekali bayar) untuk reach, kepercayaan, dan auto-update.
-3. Distribusi APK langsung / toko alternatif hanya pelengkap. Android developer verification berlaku untuk sideload di Indonesia mulai 30 Sep 2026; cek aturan terbaru Google sebelum merencanakan jalur APK langsung.
+3. Distribusi APK langsung / toko alternatif hanya pelengkap. Android developer verification di Indonesia sejak 30 Sep 2026 baru berlaku untuk toko aplikasi yang ikut serta, belum untuk APK yang diunduh langsung (dicek 24 Des 2026 dari sumber sekunder); perluasan global direncanakan 2027, cek lagi sebelum itu.
 
 ## Pertanyaan terbuka (putuskan lalu hapus dari sini)
 
