@@ -85,6 +85,7 @@ export async function updateTransaction(id: string, draft: TransactionDraft): Pr
 export async function softDelete(entity: keyof typeof TABLE_OF, id: string): Promise<void> {
   const table = db[TABLE_OF[entity]] as Table<{ updatedAt: number; deletedAt: number | null }>;
   await table.where('id').equals(id).modify(tombstone);
+  if (entity === 'transaction') await db.photos.delete(id);
 }
 
 /** Atur anggaran sebulan: `categoryId` null = anggaran total. Satu per (bulan, kategori); set ulang memperbarui. */
@@ -209,6 +210,7 @@ export async function ensureSeed(): Promise<void> {
       color,
       archived: false,
       sortOrder: i,
+      parentId: null,
       updatedAt: now,
       deletedAt: null,
     }));

@@ -8,13 +8,17 @@
     hasOperator,
     minorDigits,
     moveToDay,
+    parseQuickEntry,
     pressDigits,
+    type ReceiptGuess,
   } from '@tl/core';
   import { db } from '#lib/db';
+  import { recentEntries } from '#lib/history';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
   import AllowanceEffect from './AllowanceEffect.svelte';
   import Icon from './Icon.svelte';
+  import PhotoField from './PhotoField.svelte';
   import { moneyInput } from '#lib/moneyinput';
   import * as icons from '#lib/icons';
 
@@ -60,6 +64,7 @@
   let walletId = $state(last.wallet ?? '');
   let toWalletId = $state('');
   let note = $state('');
+  let photo = $state<Blob | null>(null);
   const today = dayKey(Date.now());
   let day = $state(today);
   let error = $state('');
@@ -103,6 +108,20 @@
     } else if (expr.length < 32) expr = decimals ? expr + key : pressDigits(expr, key);
   }
 
+  /** Isi dari struk; yang sudah diketik pengguna tidak ditimpa. */
+  async function fillFrom(g: ReceiptGuess) {
+    if (expr === '' && g.total !== null && currency === BASE_CURRENCY) {
+      expr = pressDigits('', String(g.total));
+    }
+    if (!note) note = g.merchant;
+    if (g.date && g.date <= today && day === today) day = g.date;
+    if (kind !== 'expense' || !g.merchant || categoryId) return;
+    const past = await recentEntries();
+    categoryId =
+      parseQuickEntry(`${g.merchant} 1000`, [], categories.current, 'expense', past)?.categoryId ??
+      null;
+  }
+
   function setKind(k: Kind) {
     kind = k;
     categoryId = null;
@@ -135,7 +154,7 @@
     }
     saving = true;
     try {
-      await addTransaction({
+      const tx = await addTransaction({
         kind,
         amount,
         walletId: activeWallet.id,
@@ -144,8 +163,10 @@
         note,
         occurredAt: day === today ? Date.now() : moveToDay(Date.now(), day),
       });
+      if (photo) await (await import('#lib/photos')).savePhoto(tx.id, photo);
       remember();
       expr = '';
+      photo = null;
       note = '';
       onsaved?.();
     } catch (err) {
@@ -297,6 +318,8 @@
       onchange={(e) => (day = e.currentTarget.value || today)}
     />
   </div>
+
+  {#if kind !== 'transfer'}<PhotoField bind:photo onguess={fillFrom} />{/if}
 
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
 

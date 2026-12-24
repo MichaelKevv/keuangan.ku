@@ -297,3 +297,29 @@ describe('catat cepat -> repo', () => {
     expect(tr).toMatchObject({ kind: 'transfer', walletId: tunai.id, toWalletId: bca.id });
   });
 });
+
+describe('subkategori', () => {
+  const kopi = { name: 'Kopi', kind: 'expense', icon: '☕', color: '#64748b' } as const;
+
+  it('satu tingkat, jenis sama, dan induknya tidak bisa dihapus', async () => {
+    const makan = await catNamed('Makan & Minum', 'expense');
+    const gaji = (await db.categories.filter((c) => c.kind === 'income').first())!;
+    const sub = await addCategory({ ...kopi, parentId: makan.id });
+    expect(sub.parentId).toBe(makan.id);
+    await expect(addCategory({ ...kopi, parentId: sub.id })).rejects.toThrow(/Subkategori/);
+    await expect(addCategory({ ...kopi, parentId: gaji.id })).rejects.toThrow(/induk/);
+    await expect(updateCategory(makan.id, { parentId: makan.id })).rejects.toThrow(/induk/);
+    const lain = await addCategory({ ...kopi, name: 'Lain' });
+    await expect(updateCategory(makan.id, { parentId: lain.id })).rejects.toThrow(InUseError);
+    await expect(deleteCategory(makan.id)).rejects.toThrow(InUseError);
+    await updateCategory(sub.id, { parentId: null });
+    await deleteCategory(makan.id);
+  });
+
+  it('mengubah nama tidak melepas induknya', async () => {
+    const makan = await catNamed('Makan & Minum', 'expense');
+    const sub = await addCategory({ ...kopi, parentId: makan.id });
+    await updateCategory(sub.id, { name: 'Ngopi' });
+    expect(await db.categories.get(sub.id)).toMatchObject({ name: 'Ngopi', parentId: makan.id });
+  });
+});

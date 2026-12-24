@@ -5,9 +5,11 @@
   import {
     formatRupiah,
     groupByDay,
+    isBaseCurrency,
     monthFeed,
     monthSummary,
     periodOf,
+    rollup,
     walletBalance,
     type FeedFilter,
   } from '@tl/core';
@@ -54,16 +56,36 @@
   const totalBalance = $derived(
     wallets.current.reduce((sum, w) => sum + walletBalance(w, txs.current), 0),
   );
+  /** Pencarian mencakup semua bulan; tanpa kata kunci hanya bulan yang dipilih. */
+  const q = $derived(query.trim().toLowerCase());
+  const found = $derived.by(() => {
+    if (!q) return [];
+    const up = rollup(categories.current);
+    return txs.current
+      .filter(
+        (t) =>
+          (filter === 'all' || t.kind === filter) &&
+          [
+            t.note,
+            catName(t.categoryId),
+            catName(up(t.categoryId)),
+            walletName.get(t.walletId),
+            t.toWalletId ? walletName.get(t.toWalletId) : '',
+          ].some((s) => s?.toLowerCase().includes(q)),
+      )
+      .sort((a, b) => b.occurredAt - a.occurredAt);
+  });
+  const PAGE = 100;
+  let limit = $state(PAGE);
+  $effect(() => {
+    void [q, filter];
+    limit = PAGE;
+  });
+  const foundTotal = (kind: 'expense' | 'income') =>
+    found.reduce((sum, t) => sum + (t.kind === kind && isBaseCurrency(t) ? t.amount : 0), 0);
   const groups = $derived.by(() => {
-    const q = query.trim().toLowerCase();
-    const feed = monthFeed(txs.current, month, filter, sd).filter(
-      (t) =>
-        !q ||
-        t.note.toLowerCase().includes(q) ||
-        (catName(t.categoryId)?.toLowerCase().includes(q) ?? false) ||
-        (walletName.get(t.walletId)?.toLowerCase().includes(q) ?? false),
-    );
-    const all = groupByDay(feed);
+    if (q) return groupByDay(found.slice(0, limit));
+    const all = groupByDay(monthFeed(txs.current, month, filter, sd));
     return selectedDay ? all.filter((g) => g.day === selectedDay) : all;
   });
   // Ganti bulan = lepas saringan tanggal.
@@ -168,7 +190,7 @@
         <input
           class="field pl-9"
           type="search"
-          placeholder={_('Cari catatan, kategori…')}
+          placeholder={_('Cari di semua bulan…')}
           bind:value={query}
         />
       </label>
@@ -209,7 +231,15 @@
       </div>
     </div>
 
-    {#if view === 'calendar' && MonthCalendar}
+    {#if q && found.length}
+      <p class="num text-sm text-muted" role="status">
+        {_('{0} transaksi di semua bulan', found.length)}
+        {#if foundTotal('expense')}· {_('keluar {0}', formatRupiah(foundTotal('expense')))}{/if}
+        {#if foundTotal('income')}· {_('masuk {0}', formatRupiah(foundTotal('income')))}{/if}
+      </p>
+    {/if}
+
+    {#if view === 'calendar' && MonthCalendar && !q}
       <MonthCalendar txs={txs.current} {month} startDay={sd} bind:selected={selectedDay} />
       {#if selectedDay}
         <p class="-mb-1 text-xs text-muted">
@@ -236,10 +266,15 @@
           categories={categories.current}
           {now}
         />
+        {#if q && found.length > limit}
+          <button class="btn btn-secondary" onclick={() => (limit += PAGE)}>
+            {_('Tampilkan lebih banyak')}
+          </button>
+        {/if}
       </div>
     {:else}
       <p class="empty">
-        {query.trim()
+        {q
           ? _('Tidak ada transaksi yang cocok dengan pencarian.')
           : selectedDay
             ? _('Tidak ada transaksi di tanggal ini.')

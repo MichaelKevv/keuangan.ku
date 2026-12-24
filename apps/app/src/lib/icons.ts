@@ -46,6 +46,11 @@ export const pencil = p(
 export const transfer = p('M8 3 4 7l4 4') + p('M4 7h16') + p('m16 21 4-4-4-4') + p('M20 17H4');
 export const download =
   p('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4') + p('m7 10 5 5 5-5') + p('M12 15V3');
+export const camera =
+  p('M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z') +
+  circle(12, 13, 3);
+export const mic =
+  '<rect x="9" y="2" width="6" height="13" rx="3"/>' + p('M19 10v2a7 7 0 0 1-14 0v-2M12 19v3');
 export const archive =
   '<rect x="2" y="3" width="20" height="5" rx="1"/>' +
   p('M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8') +

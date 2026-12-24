@@ -6,6 +6,10 @@
   import { softDelete, updateTransaction } from '#lib/repo';
   import Icon from './Icon.svelte';
   import * as icons from '#lib/icons';
+  import { onMount } from 'svelte';
+  import { deletePhoto, getPhoto, savePhoto } from '#lib/photos';
+  import CategoryOptions from './CategoryOptions.svelte';
+  import PhotoField from './PhotoField.svelte';
 
   let {
     tx,
@@ -33,6 +37,11 @@
   // svelte-ignore state_referenced_locally
   let day = $state(dayKey(tx.occurredAt));
   let error = $state('');
+  let photo = $state<Blob | null>(null);
+  let savedPhoto: Blob | null = null;
+  onMount(async () => {
+    photo = savedPhoto = await getPhoto(tx.id);
+  });
 
   /** Pindah dompet hanya ke dompet bermata uang sama (nominal tersimpan dalam satuan mata uangnya). */
   const sameCurrency = $derived(
@@ -63,6 +72,8 @@
         note,
         occurredAt,
       });
+      if (photo && photo !== savedPhoto) await savePhoto(tx.id, photo);
+      else if (!photo && savedPhoto) await deletePhoto(tx.id);
       onclose();
     } catch (err) {
       error = err instanceof Error ? err.message : _('Terjadi kesalahan');
@@ -111,7 +122,7 @@
         {_('Kategori')}
         <select class="field px-2" bind:value={categoryId}>
           <option value="">{_('Tanpa kategori')}</option>
-          {#each options as c (c.id)}<option value={c.id}>{c.icon} {nameOf(c)}</option>{/each}
+          <CategoryOptions categories={options} />
         </select>
       </label>
       <label class="field-label">
@@ -132,6 +143,7 @@
       <input class="field" maxlength="500" bind:value={note} />
     </label>
   </div>
+  <PhotoField bind:photo />
   {#if error}<p class="text-sm text-expense" role="alert">{error}</p>{/if}
   <div class="flex gap-2">
     <button

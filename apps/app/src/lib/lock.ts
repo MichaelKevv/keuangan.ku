@@ -99,6 +99,16 @@ export async function setPin(
 
 export function clearPin(store: Store | null = defaultStore()): void {
   store?.removeItem(KEY);
+  setBiometric(false, store);
+}
+
+/** Buka dengan sidik jari/wajah sebagai pengganti PIN; hanya berlaku selama PIN aktif. */
+const BIO_KEY = 'lock.bio';
+export const biometricOn = (store: Store | null = defaultStore()) =>
+  store?.getItem(BIO_KEY) === '1';
+export function setBiometric(on: boolean, store: Store | null = defaultStore()): void {
+  if (on) store?.setItem(BIO_KEY, '1');
+  else store?.removeItem(BIO_KEY);
 }
 
 /** Jeda setelah percobaan salah ke-n: 0 untuk 4 pertama, lalu 30 dtk, 1, 2, 5, 15 menit (maks). */

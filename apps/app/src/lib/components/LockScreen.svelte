@@ -1,11 +1,26 @@
 <script lang="ts">
   import { t as _ } from '@tl/core';
-  import { verifyPin } from '#lib/lock';
+  import { onMount } from 'svelte';
+  import { biometricOn, verifyPin } from '#lib/lock';
 
   let { onunlock }: { onunlock: () => void } = $props();
   let pin = $state('');
   let message = $state('');
   let busy = $state(false);
+
+  // Ditawarkan langsung; bila dibatalkan atau gagal, PIN tetap bisa dipakai.
+  const biometric = biometricOn();
+  async function scan() {
+    try {
+      const { biometricVerify } = await import('#lib/device');
+      if (await biometricVerify(_('Buka Secukupnya'), _('Pakai PIN'))) onunlock();
+    } catch {
+      message = _('Sidik jari tidak tersedia. Pakai PIN.');
+    }
+  }
+  onMount(() => {
+    if (biometric) void scan();
+  });
 
   async function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -43,5 +58,10 @@
     />
     {#if message}<p class="notice notice-error" role="alert">{message}</p>{/if}
     <button class="btn btn-primary" disabled={busy || pin.length < 4}>{_('Buka')}</button>
+    {#if biometric}
+      <button type="button" class="btn btn-ghost" onclick={scan}>
+        {_('Buka dengan sidik jari')}
+      </button>
+    {/if}
   </form>
 </main>

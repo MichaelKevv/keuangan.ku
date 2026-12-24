@@ -9,9 +9,12 @@
     editableAmount,
   } from '@tl/core';
   import type { Recurring } from '@tl/shared';
+  import { onMount, type Component } from 'svelte';
+  import { isNative } from '#lib/native';
   import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import CategoryOptions from '#lib/components/CategoryOptions.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
@@ -73,6 +76,14 @@
   let mode = $state<'bill' | 'auto'>('bill');
   let note = $state('');
   let startMonth = $state(monthOf(now));
+
+  /** Pengingat hanya ada di APK. */
+  let Reminders = $state<Component | null>(null);
+  onMount(() => {
+    if (isNative()) {
+      void import('#lib/components/RemindersToggle.svelte').then((m) => (Reminders = m.default));
+    }
+  });
 
   const kindCategories = $derived(categories.current.filter((c) => c.kind === kind));
   const activeToId = $derived(
@@ -215,6 +226,8 @@
     </button>
   </header>
 
+  {#if Reminders}<div class="card px-4 py-2"><Reminders /></div>{/if}
+
   {#if error}
     <p class="notice notice-error" role="alert">{error}</p>
   {/if}
@@ -291,10 +304,7 @@
               onchange={(e) => (categoryId = e.currentTarget.value)}
             >
               <option value="">{_('Tanpa kategori')}</option>
-              {#each kindCategories as c (c.id)}<option value={c.id}>
-                  {c.icon}
-                  {nameOf(c)}
-                </option>{/each}
+              <CategoryOptions categories={kindCategories} />
             </select>
           </label>
         {/if}

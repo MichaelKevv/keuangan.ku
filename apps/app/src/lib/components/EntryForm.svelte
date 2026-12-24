@@ -5,6 +5,7 @@
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import { addTransaction } from '#lib/repo';
+  import CategoryOptions from './CategoryOptions.svelte';
 
   /** Formulir rinci: jenis, nominal, kategori, dompet, catatan. */
   let { onsaved }: { onsaved?: () => void } = $props();
@@ -106,9 +107,7 @@
         value={activeCategoryId}
         onchange={(e) => (categoryId = e.currentTarget.value)}
       >
-        {#each kindCategories as c (c.id)}
-          <option value={c.id}>{c.icon} {nameOf(c)}</option>
-        {/each}
+        <CategoryOptions categories={kindCategories} />
       </select>
     </label>
     <label class="field-label">

@@ -27,6 +27,8 @@
   const wide = matchMedia('(min-width: 64rem)').matches;
   let QuickEntry = $state<Component<{ compact?: boolean; effect?: boolean }> | null>(null);
   let EntryForm = $state<Component | null>(null);
+  /** APK: rilis baru. iPhone di browser: cara memasang. */
+  let Notice = $state<Component | null>(null);
 
   const wallets = live(() => db.wallets.filter((w) => w.deletedAt === null).toArray(), []);
   const categories = live(() => db.categories.filter((c) => c.deletedAt === null).toArray(), []);
@@ -99,13 +101,17 @@
       .then((m) => m.runDueRecurring());
     // Status premium untuk batas paket gratis (lazy: tidak menambah JS awal).
     void import('#lib/billing').then((m) => m.refreshPlan());
-    // Android: catat notifikasi bank/e-wallet yang menumpuk saat aplikasi tertutup.
-    if (
+    const native =
       (
         globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }
-      ).Capacitor?.isNativePlatform?.()
+      ).Capacitor?.isNativePlatform?.() === true;
+    if (native && import.meta.env.VITE_STORE !== 'play') {
+      void import('#lib/components/UpdateNotice.svelte').then((m) => (Notice = m.default));
+    } else if (
+      /iPhone|iPad/.test(navigator.userAgent) &&
+      !matchMedia('(display-mode: standalone)').matches
     ) {
-      void import('#lib/native').then((m) => m.runAutoCapture());
+      void import('#lib/components/InstallHint.svelte').then((m) => (Notice = m.default));
     }
     // Aplikasi yang dibuka lagi keesokan harinya harus menghitung jatah hari yang baru.
     const refresh = () => {
@@ -137,6 +143,8 @@
       {/if}
     </a>
   </header>
+
+  {#if Notice}<Notice />{/if}
 
   <div
     class="grid grid-cols-1 gap-4.5 lg:grid-cols-[minmax(0,1fr)_23rem] lg:items-start lg:gap-x-8"

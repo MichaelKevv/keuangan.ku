@@ -51,6 +51,7 @@
   // Bagian keamanan (PIN) dan penulis XLSX/PDF dimuat lazy: tidak menambah JS awal.
   let Security = $state<Component | null>(null);
   let AutoCapture = $state<Component | null>(null);
+  let Phone = $state<Component | null>(null);
   onMount(() => {
     void import('#lib/components/SecuritySection.svelte').then((m) => (Security = m.default));
     if (
@@ -61,6 +62,7 @@
       void import('#lib/components/AutoCaptureSection.svelte').then(
         (m) => (AutoCapture = m.default),
       );
+      void import('#lib/components/PhoneSection.svelte').then((m) => (Phone = m.default));
     }
   });
   async function exportExcel() {
@@ -234,6 +236,7 @@
     </div>
 
     <div class="flex flex-col gap-4 lg:gap-6">
+      {#if Phone}<Phone />{/if}
       {#if AutoCapture}<AutoCapture />{/if}
       {#if Security}<Security />{/if}
       <section class="card flex flex-col gap-3 p-4 lg:p-5" aria-labelledby="data-title">

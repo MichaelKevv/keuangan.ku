@@ -5,6 +5,7 @@
     formatRupiah,
     periodOf,
     parseAmount,
+    rollup,
     type BudgetProgress,
   } from '@tl/core';
   import { moneyInput } from '#lib/moneyinput';
@@ -13,6 +14,7 @@
   import { settings } from '#lib/settings.svelte';
   import { setBudget, softDelete } from '#lib/repo';
   import MonthPicker from '#lib/components/MonthPicker.svelte';
+  import CategoryOptions from '#lib/components/CategoryOptions.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
 
@@ -26,7 +28,9 @@
   const budgets = live(() => db.budgets.filter((b) => b.deletedAt === null).toArray(), []);
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
-  const progress = $derived(budgetProgress(budgets.current, txs.current, month, sd));
+  const progress = $derived(
+    budgetProgress(budgets.current, txs.current, month, sd, rollup(categories.current)),
+  );
   const catOf = (id: string | null) => categories.current.find((c) => c.id === id);
   const label = (id: string | null) => {
     const c = catOf(id);
@@ -182,10 +186,7 @@
               value={newCategoryId}
               onchange={(e) => (newCategory = e.currentTarget.value)}
             >
-              {#each unbudgeted as c (c.id)}<option value={c.id}>
-                  {c.icon}
-                  {nameOf(c)}
-                </option>{/each}
+              <CategoryOptions categories={unbudgeted} />
             </select>
           </label>
           <label class="field-label lg:w-40">

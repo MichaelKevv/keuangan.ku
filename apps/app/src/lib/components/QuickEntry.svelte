@@ -2,9 +2,11 @@
   import { nameOf, t as _ } from '@tl/core';
   import { formatRupiah, isBaseCurrency, limitMessage, parseQuickEntry } from '@tl/core';
   import { db } from '#lib/db';
+  import { recentEntries } from '#lib/history';
   import { live } from '#lib/live.svelte';
   import AllowanceEffect from './AllowanceEffect.svelte';
   import Icon from './Icon.svelte';
+  import VoiceButton from './VoiceButton.svelte';
   import * as icons from '#lib/icons';
   import { countQuickText, quickTextLeft } from '#lib/plan';
 
@@ -31,6 +33,8 @@
     () => db.categories.filter((c) => c.deletedAt === null && !c.archived).toArray(),
     [],
   );
+  /** Pilihan pengguna sebelumnya: koreksinya dipakai untuk tebakan berikutnya. */
+  const past = live(recentEntries, []);
   const walletName = $derived(new Map(wallets.current.map((w) => [w.id, nameOf(w)])));
   const catName = $derived(
     new Map(categories.current.map((c) => [c.id, `${c.icon} ${nameOf(c)}`])),
@@ -45,7 +49,13 @@
   let left = $state(quickTextLeft());
 
   const quick = $derived.by(() => {
-    const p = parseQuickEntry(text, wallets.current, categories.current, forced ?? undefined);
+    const p = parseQuickEntry(
+      text,
+      wallets.current,
+      categories.current,
+      forced ?? undefined,
+      past.current,
+    );
     if (!p) return null;
     const fallback =
       p.kind === 'transfer'
@@ -130,20 +140,23 @@
     {_('Catat cepat')}
   </label>
   <div class="flex gap-2">
-    <!-- svelte-ignore a11y_autofocus -->
-    <input
-      bind:this={input}
-      id="{uid}-q"
-      class={['field', { 'min-h-12': compact }]}
-      placeholder={_('bensin 20rb bca')}
-      autocomplete="off"
-      enterkeyhint="done"
-      {autofocus}
-      bind:value={text}
-      oninput={() => {
-        if (!text.trim()) forced = null;
-      }}
-    />
+    <div class="relative min-w-0 flex-1">
+      <!-- svelte-ignore a11y_autofocus -->
+      <input
+        bind:this={input}
+        id="{uid}-q"
+        class={['field pr-12', { 'min-h-12': compact }]}
+        placeholder={_('bensin 20rb bca')}
+        autocomplete="off"
+        enterkeyhint="done"
+        {autofocus}
+        bind:value={text}
+        oninput={() => {
+          if (!text.trim()) forced = null;
+        }}
+      />
+      <VoiceButton ontext={(t) => (text = t)} onerror={(m) => (error = m)} />
+    </div>
     <button class={['btn btn-primary', { 'min-h-12': compact }]}>{_('Catat')}</button>
   </div>
   <p class={['text-xs text-muted', hasInfo ? 'min-h-5' : '-mt-2']} aria-live="polite">

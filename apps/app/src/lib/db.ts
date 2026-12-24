@@ -26,6 +26,12 @@ export interface OutboxEntry {
   rev: number;
 }
 
+/** Foto struk; hanya di perangkat ini (lihat photos.ts). */
+export interface Photo {
+  txId: string;
+  blob: Blob;
+}
+
 /**
  * Penyimpanan lokal (IndexedDB). Sumber kebenaran utama di perangkat; server hanya replika sync.
  * Nama tabel jamak karena `db.transaction` bentrok dengan method Dexie.
@@ -44,6 +50,7 @@ export class AppDB extends Dexie {
   settings!: EntityTable<Setting, 'id'>;
   meta!: EntityTable<Meta, 'key'>;
   outbox!: EntityTable<OutboxEntry, 'key'>;
+  photos!: EntityTable<Photo, 'txId'>;
 
   constructor() {
     super('keuangan');
@@ -63,6 +70,7 @@ export class AppDB extends Dexie {
       goalDeposits: 'id, goalId, updatedAt',
     });
     this.version(4).stores({ settings: 'id', outbox: 'key' });
+    this.version(5).stores({ photos: 'txId' });
     this.trackChanges();
   }
 

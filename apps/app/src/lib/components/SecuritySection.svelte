@@ -1,6 +1,15 @@
 <script lang="ts">
   import { t as _ } from '@tl/core';
-  import { clearPin, isValidPin, lockEnabled, setPin, verifyPin } from '#lib/lock';
+  import { onMount } from 'svelte';
+  import {
+    biometricOn,
+    clearPin,
+    isValidPin,
+    lockEnabled,
+    setBiometric,
+    setPin,
+    verifyPin,
+  } from '#lib/lock';
 
   let enabled = $state(lockEnabled());
   let mode = $state<'idle' | 'set' | 'off'>('idle');
@@ -9,6 +18,26 @@
   let error = $state('');
   let message = $state('');
   let busy = $state(false);
+
+  let bioAvailable = $state(false);
+  let bio = $state(biometricOn());
+  onMount(async () => {
+    bioAvailable = await (await import('#lib/device')).biometricAvailable();
+  });
+  async function toggleBio(e: Event & { currentTarget: HTMLInputElement }) {
+    const want = e.currentTarget.checked;
+    error = message = '';
+    if (want) {
+      const { biometricVerify } = await import('#lib/device');
+      const ok = await biometricVerify(_('Aktifkan sidik jari'), _('Batal')).catch(() => false);
+      if (!ok) {
+        bio = false;
+        return;
+      }
+    }
+    setBiometric(want);
+    bio = want;
+  }
 
   function open(m: 'set' | 'off') {
     mode = m;
@@ -36,7 +65,7 @@
         const r = await verifyPin(pin);
         if (r.ok) {
           clearPin();
-          enabled = false;
+          enabled = bio = false;
           mode = 'idle';
           message = _('Kunci PIN dimatikan.');
         } else {
@@ -57,12 +86,23 @@
   <h2 id="sec-title" class="section-title">{_('Keamanan')}</h2>
   <p class="text-sm text-muted">
     {_(
-      'Kunci PIN menutup layar aplikasi dari orang lain yang memegang HP Anda. Data di perangkat tidak dienkripsi; kunci biometrik dan enkripsi menyusul.',
+      'Kunci PIN menutup layar aplikasi dari orang lain yang memegang HP Anda. Data di perangkat tidak dienkripsi.',
     )}
   </p>
   {#if message}<p class="notice notice-ok" role="status">{message}</p>{/if}
   {#if mode === 'idle'}
     {#if enabled}
+      {#if bioAvailable}
+        <label class="flex min-h-11 cursor-pointer items-center gap-3">
+          <span class="flex-1 text-sm font-semibold">{_('Buka dengan sidik jari')}</span>
+          <input
+            type="checkbox"
+            class="size-5 accent-accent"
+            bind:checked={bio}
+            onchange={toggleBio}
+          />
+        </label>
+      {/if}
       <button class="btn btn-danger justify-start" onclick={() => open('off')}>
         {_('Matikan kunci PIN')}
       </button>

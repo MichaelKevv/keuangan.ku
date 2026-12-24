@@ -246,7 +246,8 @@ export async function importRows(
 
 /** Hapus SEMUA transaksi (soft delete agar ikut tersinkron). Dompet dan kategori tetap. */
 export async function deleteAllTransactions(): Promise<number> {
-  return db.transaction('rw', db.transactions, () =>
-    db.transactions.filter((t) => t.deletedAt === null).modify(tombstone),
-  );
+  return db.transaction('rw', db.transactions, db.photos, async () => {
+    await db.photos.clear();
+    return db.transactions.filter((t) => t.deletedAt === null).modify(tombstone);
+  });
 }

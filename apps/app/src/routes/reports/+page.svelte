@@ -3,10 +3,12 @@
   import {
     categoryBreakdown,
     formatRupiah,
+    groupShares,
     monthCompare,
     monthOf,
     monthSummary,
     periodOf,
+    rollup,
     transactionsToCsv,
   } from '@tl/core';
   import { db } from '#lib/db';
@@ -27,7 +29,9 @@
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
   const summary = $derived(monthSummary(txs.current, month, sd));
-  const rows = $derived(categoryBreakdown(txs.current, month, tab, sd));
+  const rows = $derived(
+    groupShares(categoryBreakdown(txs.current, month, tab, sd), rollup(categories.current)),
+  );
   const now = Date.now();
   const cmp = $derived(monthCompare(txs.current, month, tab, now, sd));
   const total = $derived(rows.reduce((sum, r) => sum + r.total, 0));
@@ -179,6 +183,18 @@
             <p class="num hidden text-right text-xs text-muted lg:block">
               {Math.round(r.share * 100)}%
             </p>
+            {#if r.children.length}
+              <ul class="order-last col-span-full flex flex-col gap-1 pl-4.5 text-xs text-muted">
+                {#each r.children as c (c.categoryId)}
+                  <li class="flex justify-between gap-3">
+                    <span class="truncate">
+                      {c.categoryId === r.categoryId ? _('Lainnya') : catLabel(c.categoryId)}
+                    </span>
+                    <span class="num">{formatRupiah(c.total)}</span>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
           </li>
         {/each}
       </ul>

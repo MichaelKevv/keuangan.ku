@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { nameOf, storedName, t as _ } from '@tl/core';
+  import { categoryTree, nameOf, storedName, t as _ } from '@tl/core';
   import type { Category } from '@tl/shared';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
@@ -25,6 +25,11 @@
 
   let tab = $state<'expense' | 'income'>('expense');
   const shown = $derived(categories.current.filter((c) => c.kind === tab));
+  const tree = $derived(categoryTree(shown));
+  const nameById = (id: string | null) => {
+    const c = shown.find((x) => x.id === id);
+    return c ? nameOf(c) : '';
+  };
 
   let error = $state('');
   let formOpen = $state(false);
@@ -32,12 +37,22 @@
   let name = $state('');
   let icon = $state('🏷️');
   let color = $state(COLORS[4]!);
+  let parentId = $state('');
+  // Satu tingkat saja: kategori yang sudah punya subkategori tidak bisa dijadikan subkategori.
+  const parents = $derived(
+    shown.some((c) => c.parentId === editingId && editingId !== null)
+      ? []
+      : tree
+          .filter((n) => !n.sub && !n.item.archived && n.item.id !== editingId)
+          .map((n) => n.item),
+  );
 
   function startAdd() {
     editingId = null;
     name = '';
     icon = '🏷️';
     color = COLORS[4]!;
+    parentId = '';
     formOpen = true;
     error = '';
   }
@@ -46,6 +61,7 @@
     name = nameOf(c);
     icon = c.icon;
     color = c.color;
+    parentId = tree.some((n) => n.item.id === c.id && n.sub) ? c.parentId! : '';
     formOpen = true;
     error = '';
   }
@@ -56,8 +72,13 @@
     try {
       if (editingId) {
         const cur = categories.current.find((c) => c.id === editingId);
-        await updateCategory(editingId, { name: cur ? storedName(cur, name) : name, icon, color });
-      } else await addCategory({ name, kind: tab, icon, color });
+        await updateCategory(editingId, {
+          name: cur ? storedName(cur, name) : name,
+          icon,
+          color,
+          parentId: parentId || null,
+        });
+      } else await addCategory({ name, kind: tab, icon, color, parentId: parentId || null });
       formOpen = false;
       error = '';
     } catch (err) {
@@ -138,6 +159,15 @@
             <input class="field" maxlength="60" required bind:value={name} />
           </label>
         </div>
+        {#if parents.length}
+          <label class="field-label">
+            {_('Bagian dari')}
+            <select class="field" bind:value={parentId}>
+              <option value="">{_('Kategori utama')}</option>
+              {#each parents as p (p.id)}<option value={p.id}>{p.icon} {nameOf(p)}</option>{/each}
+            </select>
+          </label>
+        {/if}
         <fieldset class="flex flex-wrap gap-2">
           <legend class="mb-1.5 text-[0.8125rem] font-semibold text-muted">{_('Warna')}</legend>
           {#each COLORS as c (c)}
@@ -165,11 +195,15 @@
     <section aria-label={_('Daftar kategori')}>
       {#if shown.length}
         <ul
-          class="card divide-y divide-line lg:grid lg:grid-cols-2 lg:gap-3 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none xl:grid-cols-3"
+          class="card divide-y divide-line lg:grid lg:gap-3 lg:divide-y-0 lg:border-0 lg:bg-transparent lg:shadow-none {formOpen
+            ? '2xl:grid-cols-2'
+            : 'lg:grid-cols-2 xl:grid-cols-3'}"
         >
-          {#each shown as c (c.id)}
+          {#each tree as { item: c, sub } (c.id)}
             <li
-              class="flex items-center gap-3 p-3 lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:shadow-[var(--shadow)] {c.archived
+              class="flex items-center gap-3 p-3 {sub
+                ? 'pl-9 lg:pl-3'
+                : ''} lg:rounded-xl lg:border lg:border-line lg:bg-surface lg:shadow-[var(--shadow)] {c.archived
                 ? 'opacity-60'
                 : ''}"
             >
@@ -181,7 +215,11 @@
                 {c.icon}
               </span>
               <p class="min-w-0 flex-1 truncate font-semibold">
-                {nameOf(c)}{#if c.archived}<span class="ml-2 text-xs font-normal text-muted">
+                {#if sub}<span class="block truncate text-xs font-normal text-muted">
+                    {nameById(c.parentId)}
+                  </span>{/if}{nameOf(c)}{#if c.archived}<span
+                    class="ml-2 text-xs font-normal text-muted"
+                  >
                     {_('(arsip)')}
                   </span>{/if}
               </p>

@@ -4,6 +4,7 @@
   import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
+  import CategoryOptions from '#lib/components/CategoryOptions.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
   import { saveSplit } from '#lib/split';
@@ -141,10 +142,7 @@
         {_('Kategori')}
         <select class="field px-2" bind:value={categoryId}>
           <option value="">{_('Tanpa kategori')}</option>
-          {#each categories.current as c (c.id)}<option value={c.id}>
-              {c.icon}
-              {nameOf(c)}
-            </option>{/each}
+          <CategoryOptions categories={categories.current} />
         </select>
       </label>
     </div>

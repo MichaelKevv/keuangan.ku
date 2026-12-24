@@ -9,8 +9,8 @@ const en: Record<string, string> = {
   '(arsip)': '(archived)',
   '(dihentikan)': '(stopped)',
   ', {0} dilewati karena tidak valid.': ', {0} skipped as invalid.',
-  '. Buat dompet bernama {0} agar notifikasinya bisa dicatat.':
-    '. Create a wallet named {0} so its notifications can be recorded.',
+  'Buat dompet bernama {0} agar notifikasinya bisa dicatat.':
+    'Create a wallet named {0} so its notifications can be recorded.',
   '250rb': '250k',
   '500rb': '500k',
   '5jt': '5000000',
@@ -194,8 +194,6 @@ const en: Record<string, string> = {
   'Kunci PIN aktif. Aplikasi terkunci lagi setelah 30 detik di latar belakang.':
     'PIN lock is on. The app locks again after 30 seconds in the background.',
   'Kunci PIN dimatikan.': 'PIN lock turned off.',
-  'Kunci PIN menutup layar aplikasi dari orang lain yang memegang HP Anda. Data di perangkat tidak dienkripsi; kunci biometrik dan enkripsi menyusul.':
-    'The PIN lock hides the app from other people holding your phone. Data on the device is not encrypted; biometric lock and encryption are coming.',
   'Kurang {0}': '{0} to go',
   Lainnya: 'Other',
   'Laporan periode ini (PDF)': 'Report for this period (PDF)',
@@ -490,7 +488,6 @@ const en: Record<string, string> = {
   'Rp 0': 'Rp 0',
   'Atur anggaran': 'Set budget',
   'Cari transaksi': 'Search transactions',
-  'Cari catatan, kategori…': 'Search notes, categories…',
   'Filter jenis transaksi': 'Filter by transaction type',
   Daftar: 'List',
   Kalender: 'Calendar',
@@ -593,6 +590,74 @@ const en: Record<string, string> = {
   'Buka Profil': 'Open Profile',
   'Hubungi kami': 'Contact us',
   'Berlaku sejak {0}': 'Effective {0}',
+  'Bagian dari': 'Part of',
+  'Kategori utama': 'Main category',
+  'Cari di semua bulan…': 'Search all months…',
+  '{0} transaksi di semua bulan': '{0} transactions across all months',
+  'keluar {0}': '{0} out',
+  'masuk {0}': '{0} in',
+  'Tampilkan lebih banyak': 'Show more',
+  'Lewat jatah hari ini': "Over today's allowance",
+  'Buka untuk memperbarui jatah': 'Open to refresh your allowance',
+  'Atur batas belanja dulu': 'Set a spending limit first',
+  'Kategori induk tidak ditemukan': 'Parent category not found',
+  'Subkategori tidak bisa punya subkategori lagi':
+    'A subcategory cannot have its own subcategories',
+  'Kategori ini punya subkategori. Pindahkan dulu subkategorinya.':
+    'This category has subcategories. Move them first.',
+  'Tekan lama layar utama HP, pilih Widget, lalu cari Secukupnya.':
+    'Long-press your home screen, choose Widgets, then look for Secukupnya.',
+  'Widget & pengingat': 'Widget & reminders',
+  'Widget menampilkan jatah hari ini di layar utama HP, dengan tombol Catat. Angkanya terlihat tanpa membuka kunci PIN aplikasi.':
+    "The widget shows today's allowance on your home screen, with an Add button. The amount is visible without unlocking the app PIN.",
+  'Pasang widget jatah harian': 'Add the daily allowance widget',
+  'Versi aplikasi {0}': 'App version {0}',
+  'Buka Secukupnya': 'Unlock Secukupnya',
+  'Pakai PIN': 'Use PIN',
+  'Sidik jari tidak tersedia. Pakai PIN.': 'Fingerprint is unavailable. Use your PIN.',
+  'Buka dengan sidik jari': 'Unlock with fingerprint',
+  'Contoh: bensin dua puluh ribu BCA': 'Example: lunch 20,000 cash',
+  'Izinkan mikrofon untuk mencatat lewat suara.': 'Allow the microphone to add entries by voice.',
+  'Catat lewat suara tidak tersedia di perangkat ini.':
+    'Voice entry is not available on this device.',
+  'Mendengarkan…': 'Listening…',
+  'Catat lewat suara': 'Add by voice',
+  'Uji teks notifikasi': 'Test a notification text',
+  'Tempel teks notifikasi untuk melihat cara membacanya. Tidak ada yang dicatat.':
+    'Paste a notification to see how it is read. Nothing is recorded.',
+  'Dari aplikasi': 'From app',
+  'Teks notifikasi': 'Notification text',
+  'Tidak dikenali sebagai transaksi, jadi tidak akan dicatat.':
+    'Not recognized as a transaction, so it would not be recorded.',
+  'Aktifkan sidik jari': 'Turn on fingerprint',
+  'Kunci PIN menutup layar aplikasi dari orang lain yang memegang HP Anda. Data di perangkat tidak dienkripsi.':
+    'The PIN lock hides the app from others holding your phone. Data on the device is not encrypted.',
+  'Foto tidak bisa dibuka.': 'The photo could not be opened.',
+  'Foto struk': 'Receipt photo',
+  'Terisi dari struk. Periksa lagi sebelum disimpan.':
+    'Filled in from the receipt. Check it before saving.',
+  'Pembaca struk belum siap di HP ini. Isi nominalnya sendiri, atau coba lagi nanti.':
+    'The receipt reader is not ready on this phone. Enter the amount yourself, or try again later.',
+  'Total tidak terbaca. Isi nominalnya sendiri.':
+    'The total could not be read. Enter the amount yourself.',
+  'Lihat foto struk': 'View receipt photo',
+  'Foto hanya tersimpan di perangkat ini.': 'The photo is stored only on this device.',
+  'Hapus foto': 'Remove photo',
+  'Membaca struk…': 'Reading receipt…',
+  'Izinkan notifikasi untuk Secukupnya di pengaturan HP, lalu coba lagi.':
+    'Allow notifications for Secukupnya in your phone settings, then try again.',
+  'Pengingat belum bisa diatur. Coba lagi.': 'Reminders could not be changed. Try again.',
+  'Ingatkan tagihan': 'Bill reminders',
+  'Sehari sebelum dan pada hari jatuh tempo, sekitar jam 9 pagi.':
+    'The day before and on the due date, around 9 am.',
+  'Pasang di layar utama iPhone': 'Add to your iPhone home screen',
+  'Di Safari, ketuk Bagikan lalu Tambah ke Layar Utama. Tanpa dipasang, Safari bisa menghapus catatan yang lama tidak dibuka.':
+    'In Safari, tap Share, then Add to Home Screen. Otherwise Safari may delete records you have not opened for a while.',
+  'Versi {0} tersedia': 'Version {0} is available',
+  Unduh: 'Download',
+  'Tagihan jatuh tempo hari ini': 'Bill due today',
+  'Tagihan jatuh tempo besok': 'Bill due tomorrow',
+  'Pengingat tagihan': 'Bill reminders',
 };
 
 export default en;

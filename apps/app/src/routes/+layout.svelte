@@ -111,10 +111,14 @@
     if (import.meta.env.VITE_API_URL) {
       void import('#lib/autosync.svelte').then((m) => m.startSync());
     }
+    const native =
+      (
+        globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }
+      ).Capacitor?.isNativePlatform?.() === true;
+    if (native) void import('#lib/android').then((m) => m.startAndroid());
     // Hanya di produksi: dev server tidak memakai service worker.
     if (import.meta.env.PROD) {
-      const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-      void import('#lib/sw').then((m) => m.setupServiceWorker(cap?.isNativePlatform?.() === true));
+      void import('#lib/sw').then((m) => m.setupServiceWorker(native));
     }
   });
 </script>

@@ -15,7 +15,8 @@ export class InUseError extends Error {}
 
 type WalletInput = Pick<Wallet, 'name' | 'kind' | 'openingBalance'> &
   Partial<Pick<Wallet, 'currency'>>;
-type CategoryInput = Pick<Category, 'name' | 'kind' | 'icon' | 'color'>;
+type CategoryInput = Pick<Category, 'name' | 'kind' | 'icon' | 'color'> &
+  Partial<Pick<Category, 'parentId'>>;
 
 const activeWalletCount = () =>
   db.wallets.filter((w) => w.deletedAt === null && !w.archived).count();
@@ -75,7 +76,27 @@ export async function deleteWallet(id: string): Promise<void> {
   await db.wallets.where('id').equals(id).modify(tombstone);
 }
 
+/** Subkategori hanya satu tingkat: induknya kategori utama sejenis, dan ia sendiri belum punya anak. */
+async function checkParent(
+  parentId: string | null | undefined,
+  kind: Category['kind'],
+  id?: string,
+): Promise<void> {
+  if (!parentId) return;
+  const parent = await db.categories.get(parentId);
+  if (!parent || parent.deletedAt !== null || parent.kind !== kind || parentId === id) {
+    throw new Error(_('Kategori induk tidak ditemukan'));
+  }
+  if (parent.parentId) throw new Error(_('Subkategori tidak bisa punya subkategori lagi'));
+  if (id && (await childCount(id)) > 0) {
+    throw new InUseError(_('Kategori ini punya subkategori. Pindahkan dulu subkategorinya.'));
+  }
+}
+const childCount = (id: string) =>
+  db.categories.filter((c) => c.deletedAt === null && c.parentId === id).count();
+
 export async function addCategory(input: CategoryInput): Promise<Category> {
+  await checkParent(input.parentId, input.kind);
   const now = Date.now();
   const category = categorySchema.parse({
     id: uuidv7(now),
@@ -91,10 +112,11 @@ export async function addCategory(input: CategoryInput): Promise<Category> {
 
 export async function updateCategory(
   id: string,
-  patch: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'archived'>>,
+  patch: Partial<Pick<Category, 'name' | 'icon' | 'color' | 'archived' | 'parentId'>>,
 ): Promise<void> {
   const cur = await db.categories.get(id);
   if (!cur || cur.deletedAt !== null) throw new Error(_('Kategori tidak ditemukan'));
+  await checkParent(patch.parentId, cur.kind, id);
   await db.categories.put(
     categorySchema.parse({ ...cur, ...patch, updatedAt: nextStamp(cur.updatedAt) }),
   );
@@ -106,6 +128,9 @@ export async function deleteCategory(id: string): Promise<void> {
     .filter((t) => t.deletedAt === null && t.categoryId === id)
     .count();
   if (used > 0) throw new InUseError(_('Kategori ini dipakai transaksi. Arsipkan saja.'));
+  if ((await childCount(id)) > 0) {
+    throw new InUseError(_('Kategori ini punya subkategori. Pindahkan dulu subkategorinya.'));
+  }
   await db.transaction('rw', db.categories, db.budgets, async () => {
     await db.categories.where('id').equals(id).modify(tombstone);
     await db.budgets.filter((b) => b.categoryId === id && b.deletedAt === null).modify(tombstone);

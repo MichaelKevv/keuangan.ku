@@ -232,3 +232,50 @@ test('kunci PIN: terkunci setelah muat ulang, PIN salah ditolak, PIN benar membu
   await page.getByRole('button', { name: 'Buka' }).click();
   await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible(slow);
 });
+
+test('Riwayat: pencarian mencakup semua bulan', async ({ page }) => {
+  await quickAdd(page, 'bensin 20rb');
+  await page.goto('/history');
+  await page.getByRole('button', { name: 'Bulan sebelumnya' }).locator('visible=true').click();
+  await expect(page.getByText('Belum ada transaksi di bulan ini.', { exact: false })).toBeVisible();
+  await page.getByRole('searchbox').fill('BENSIN');
+  await expect(page.getByText('1 transaksi di semua bulan')).toBeVisible();
+  await expect(page.getByRole('button', { name: /bensin/ })).toBeVisible();
+});
+
+test('subkategori: dibuat di bawah kategori utama dan bisa dipilih', async ({ page }) => {
+  await quickAdd(page, 'bensin 20rb'); // kategori awal sudah dibuat
+  await page.goto('/categories');
+  await page.getByRole('button', { name: 'Tambah kategori' }).click();
+  await page.getByLabel('Nama').fill('Ngopi');
+  await page.getByLabel('Bagian dari').selectOption({ label: '🍜 Makan & Minum' });
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Ngopi' }).getByText('Makan & Minum'),
+  ).toBeVisible();
+  // Tampil tepat setelah induknya.
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Makan & Minum' }).nth(1),
+  ).toContainText('Ngopi');
+});
+
+test('foto struk: dilampirkan saat mencatat, terlihat lagi saat diubah', async ({ page }) => {
+  const wide = await page.evaluate(() => matchMedia('(min-width: 64rem)').matches);
+  await (
+    wide
+      ? page.getByRole('button', { name: 'Catat transaksi' })
+      : page.getByRole('navigation').getByRole('button', { name: 'Catat' })
+  ).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('textbox', { name: /Nominal/ }).pressSequentially('45000');
+  await sheet.locator('input[type=file]').setInputFiles('static/icon-192.png');
+  await expect(sheet.getByText('Foto hanya tersimpan di perangkat ini.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Simpan' }).click();
+  await page.goto('/history');
+  await page
+    .getByRole('button', { name: /45\.000/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Lihat foto struk' }).click();
+  await expect(page.getByRole('img', { name: 'Foto struk' })).toBeVisible();
+});
