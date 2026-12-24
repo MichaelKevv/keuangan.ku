@@ -139,13 +139,17 @@ export function budgetProgress(
   txs: readonly Tx[],
   month: string,
   startDay = 1,
+  /** Induk sebuah kategori (lihat rollup): belanja subkategori ikut memakai anggaran induknya. */
+  up: (id: string | null) => string | null = (id) => id,
 ): { total: BudgetProgress | null; byCategory: BudgetProgress[] } {
   const { start, end } = periodRange(month, startDay);
   const spentBy = new Map<string | null, number>();
   let spentAll = 0;
   for (const t of txs) {
     if (t.kind !== 'expense' || !inMonth(t, start, end)) continue;
-    spentBy.set(t.categoryId, (spentBy.get(t.categoryId) ?? 0) + t.amount);
+    for (const id of new Set([t.categoryId, up(t.categoryId)])) {
+      spentBy.set(id, (spentBy.get(id) ?? 0) + t.amount);
+    }
     spentAll += t.amount;
   }
 

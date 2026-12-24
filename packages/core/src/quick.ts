@@ -1,4 +1,5 @@
 import { nameOf } from './i18n';
+import { learnCategory, type PastEntry } from './learn';
 import { parseAmount } from './money';
 
 /**
@@ -279,6 +280,8 @@ export function parseQuickEntry(
   categories: readonly QuickCategory[],
   /** Jenis yang dipilih pengguna sendiri: mengalahkan tebakan dari kata. */
   forced?: 'income' | 'expense',
+  /** Riwayat pengguna (terbaru dulu): pilihannya sendiri mengalahkan kamus kata kunci. */
+  past: readonly PastEntry[] = [],
 ): QuickEntry | null {
   const raw = text.trim().split(/\s+/);
   const tokens = raw.map(norm);
@@ -332,6 +335,8 @@ export function parseQuickEntry(
 
   let kind: QuickEntry['kind'] = 'expense';
   let categoryId: string | null = null;
+  /** Nama kategorinya ditulis sendiri oleh pengguna. */
+  let named = false;
   if (isTransfer) {
     kind = 'transfer';
   } else {
@@ -355,6 +360,7 @@ export function parseQuickEntry(
         if (aliases(c).some((seq) => findSeq(tokens, used, seq) >= 0)) {
           kind = k;
           categoryId = c.id;
+          named = true;
           break outer;
         }
       }
@@ -375,5 +381,14 @@ export function parseQuickEntry(
     .filter((_, i) => !used[i])
     .join(' ')
     .trim();
+  if (!isTransfer && !named && past.length) {
+    const kindOf = new Map(categories.map((c) => [c.id, c.kind]));
+    const hit = learnCategory(note, past, (id) => kindOf.has(id));
+    // Satu kata yang mirip tidak boleh mengubah pengeluaran jadi pemasukan; catatan yang sama boleh.
+    if (hit && (forced ? hit.kind === forced : hit.exact || hit.kind === kind)) {
+      kind = hit.kind;
+      categoryId = hit.categoryId;
+    }
+  }
   return { amount: amt.value, kind, walletId, toWalletId, categoryId, note };
 }

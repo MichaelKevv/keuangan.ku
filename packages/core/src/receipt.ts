@@ -3,8 +3,6 @@
  * dijalankan di perangkat (ML Kit di Android); modul ini hanya menafsirkan teksnya. Hasilnya SARAN
  * yang harus dikonfirmasi pengguna, bukan data final.
  */
-import { extractAmount } from './notifparse';
-
 export interface ReceiptGuess {
   merchant: string;
   /** Integer rupiah, null bila tidak yakin. */
@@ -60,6 +58,44 @@ export function extractDate(text: string): string | null {
 const TOTAL_LINE = /\b(grand\s*total|total\s*(?:bayar|belanja|tagihan)?|jumlah|tagihan)\b/i;
 const NOT_TOTAL = /\b(sub\s*-?\s*total|kembali|kembalian|tunai|cash|ppn|pajak|diskon)\b/i;
 
+/** Satu baris teks hasil OCR beserta letaknya di foto (piksel). */
+export interface OcrLine {
+  text: string;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** Kemiringan tulisan dalam derajat, searah jarum jam. */
+  angle?: number;
+}
+
+/**
+ * OCR membaca per blok, jadi "TOTAL" dan "45.000" di kolom kanan terpisah. Satukan kembali yang
+ * sejajar menjadi satu baris, dari kiri ke kanan. Foto yang miring diluruskan dulu: di struk selebar
+ * layar, miring 1,5 derajat saja sudah menggeser harga ke baris sebelahnya.
+ */
+export function receiptText(lines: readonly OcrLine[]): string {
+  const rows: OcrLine[][] = [];
+  const angles = lines.map((l) => l.angle ?? 0).sort((a, b) => a - b);
+  const slope = Math.tan(((angles[angles.length >> 1] ?? 0) * Math.PI) / 180);
+  const middle = (l: OcrLine) => (l.top + l.bottom) / 2 - ((l.left + l.right) / 2) * slope;
+  for (const l of [...lines].sort((a, b) => middle(a) - middle(b))) {
+    const row = rows.at(-1);
+    const ref = row?.[0];
+    const height = ref ? Math.min(ref.bottom - ref.top, l.bottom - l.top) : 0;
+    if (row && ref && Math.abs(middle(l) - middle(ref)) < height / 2) row.push(l);
+    else rows.push([l]);
+  }
+  return rows
+    .map((r) =>
+      r
+        .sort((a, b) => a.left - b.left)
+        .map((l) => l.text)
+        .join(' '),
+    )
+    .join('\n');
+}
+
 export function parseReceipt(raw: string): ReceiptGuess {
   const lines = raw
     .split(/\r?\n/)
@@ -69,22 +105,28 @@ export function parseReceipt(raw: string): ReceiptGuess {
 
   let total: number | null = null;
   for (const l of lines) {
-    if (TOTAL_LINE.test(l) && !NOT_TOTAL.test(l)) {
-      const a = extractAmount(l) ?? bareAmount(l);
-      if (a !== null) total = a; // struk biasanya menaruh total terakhir di bagian bawah
-    }
+    // Struk biasanya menaruh total terakhir di bagian bawah.
+    if (TOTAL_LINE.test(l) && !NOT_TOTAL.test(l)) total = lineAmount(l) ?? total;
   }
   if (total === null) {
-    const all = lines.map((l) => extractAmount(l)).filter((a): a is number => a !== null);
+    const all = lines
+      .filter((l) => !NOT_TOTAL.test(l) && /\b(rp|idr)/i.test(l))
+      .map(lineAmount)
+      .filter((a): a is number => a !== null);
     if (all.length) total = Math.max(...all);
   }
   return { merchant: merchant.slice(0, 60), total, date: extractDate(raw) };
 }
 
-/** Angka tanpa "Rp" di baris total (struk sering menulis "TOTAL   45.000"). */
-function bareAmount(line: string): number | null {
-  const m = /(\d{1,3}(?:\.\d{3})+|\d{4,})(?:,\d{1,2})?\s*$/.exec(line);
+/**
+ * Nominal di ujung baris: "Rp 45.000", "TOTAL 45.000,00", dan "45,000" (banyak kasir minimarket
+ * memakai koma sebagai pemisah ribuan).
+ */
+function lineAmount(line: string): number | null {
+  // Huruf yang mirip angka di ujung nominal: "27.50O" -> "27.500".
+  line = line.replace(/\d[\dOoIl.,]*$/, (s) => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1'));
+  const m = /(\d{1,3}(?:[.,]\s?\d{3})+|\d{4,})(?:[.,]\d{1,2})?[\s,.-]*$/.exec(line);
   if (!m) return null;
-  const n = Number(m[1]!.replaceAll('.', ''));
+  const n = Number(m[1]!.replace(/\D/g, ''));
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }

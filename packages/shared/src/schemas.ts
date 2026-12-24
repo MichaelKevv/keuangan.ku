@@ -40,6 +40,8 @@ export const categorySchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   archived: z.boolean(),
   sortOrder: z.number().int(),
+  /** Subkategori: id kategori induk (satu tingkat, jenis sama). null = kategori utama. */
+  parentId: z.string().uuid().nullable().default(null),
 });
 export type Category = z.infer<typeof categorySchema>;
 

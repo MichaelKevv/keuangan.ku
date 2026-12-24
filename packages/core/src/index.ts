@@ -24,3 +24,7 @@ export * from './i18n';
 export * from './calc';
 export * from './amountinput';
 export * from './calendar';
+export * from './categories';
+export * from './glance';
+export * from './learn';
+export * from './spoken';

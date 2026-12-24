@@ -103,5 +103,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', '
 export function dayLabel(key: string, nowMs: number): string {
   if (key === dayKey(nowMs)) return t('Hari ini');
   if (key === dayKey(nowMs - MS_DAY)) return t('Kemarin');
-  return `${Number(key.slice(8, 10))} ${t(MONTHS[Number(key.slice(5, 7)) - 1]!)}`;
+  const label = `${Number(key.slice(8, 10))} ${t(MONTHS[Number(key.slice(5, 7)) - 1]!)}`;
+  // Hasil pencarian bisa dari tahun lalu.
+  return key.slice(0, 4) === dayKey(nowMs).slice(0, 4) ? label : `${label} ${key.slice(0, 4)}`;
 }

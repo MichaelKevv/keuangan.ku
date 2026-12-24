@@ -59,3 +59,84 @@ describe('parseNotification', () => {
     expect(a?.fingerprint).toBe(b?.fingerprint);
   });
 });
+
+/**
+ * Contoh asli yang dibagikan publik (README moneytoring/moneytoring dan Tests.gs
+ * ajamstilllearning/GOPAY-expense-tracker di GitHub), dengan nama dan nomor disamarkan.
+ */
+describe('contoh notifikasi asli', () => {
+  const cases: [string, string, Record<string, unknown> | null][] = [
+    [
+      'ovo.id',
+      'Top up sebesar Rp100.000 melalui BANK BRI, telah berhasil',
+      { kind: 'income', amount: 100_000, topUp: true, counterparty: 'BANK BRI' },
+    ],
+    [
+      'ovo.id',
+      'Top up Rp 10.000 dari BSI - TOP UP telah berhasil',
+      { kind: 'income', amount: 10_000, topUp: true },
+    ],
+    [
+      'ovo.id',
+      'BUDI mengirimkan dana sebesar Rp 10.000 melalui aplikasi OVO',
+      { kind: 'income', amount: 10_000, topUp: false },
+    ],
+    [
+      'ovo.id',
+      'Transfer Rp100.000.00 ke BUDI berhasil. Kamu dikenakan biaya transaksi Rp5.000',
+      { kind: 'expense', amount: 100_000, topUp: false },
+    ],
+    [
+      'ovo.id',
+      'Rp1.000 telah dipotong dari OVO Cash untuk biaya top up dari BANK BRI',
+      { kind: 'expense', amount: 1_000, topUp: false, counterparty: '' },
+    ],
+    [
+      'id.co.bri.brimo',
+      '08/12/2022 11:23:48 - Transaksi Top Up OVO 0899 sebesar Rp20.000,00 BERHASIL. Info lebih lanjut hubungi Call Center BRI 14017',
+      { kind: 'expense', amount: 20_000, topUp: true, counterparty: 'OVO' },
+    ],
+    [
+      'id.dana',
+      'Berhasil top up saldo Rp20.000 dari BRI BANK RAKYAT INDONESIA. Lihat detailnya di sini!',
+      { kind: 'income', amount: 20_000, topUp: true, counterparty: 'BRI BANK RAKYAT INDONESIA' },
+    ],
+    [
+      'com.gojek.app',
+      'Top up saldo sebesar Rp10.000 via ATM Bersama Permata berhasil.',
+      { kind: 'income', amount: 10_000, topUp: true },
+    ],
+    [
+      'com.shopee.id',
+      'ABC sebesar Rp10.000 telah ditambahkan ke ShopeePay-mu. Saldo saat ini Rp140.329',
+      { kind: 'income', amount: 10_000, topUp: true },
+    ],
+    [
+      'com.gojek.app',
+      'Pembayaran Rp15.000 ke Warung Bu Sri berhasil',
+      { kind: 'expense', amount: 15_000, counterparty: 'Warung Bu Sri' },
+    ],
+    [
+      'com.gojek.app',
+      'Kamu bayar Rp1.250.000 di Toko Maju Jaya.',
+      { kind: 'expense', amount: 1_250_000, counterparty: 'Toko Maju Jaya' },
+    ],
+    [
+      'com.gojek.app',
+      'Berhasil! Rp15.000 terkirim untuk Warung Bu Sri',
+      { kind: 'expense', amount: 15_000, counterparty: 'Warung Bu Sri' },
+    ],
+    ['com.shopee.id', 'pembayaran diterima Rp 12.500', { kind: 'income', amount: 12_500 }],
+    [
+      'id.dana',
+      'Kamu menerima uang Rp1000 dari Budi',
+      { kind: 'income', amount: 1_000, counterparty: 'Budi' },
+    ],
+    ['id.dana', 'Pembayaran Rp15.000 ke Warung gagal', null],
+  ];
+  it.each(cases)('%s: %s', (pkg, text, want) => {
+    const got = parseNotification(n(pkg, 'Info', text));
+    if (want) expect(got).toMatchObject(want);
+    else expect(got).toBeNull();
+  });
+});
