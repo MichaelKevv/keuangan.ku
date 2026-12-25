@@ -139,7 +139,10 @@ public class ReceiptPlugin extends Plugin {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(cr, uri), (d, info, s) -> {
                 d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                d.setTargetSampleSize(sample(info.getSize().getWidth(), info.getSize().getHeight()));
+                int w = info.getSize().getWidth();
+                int h = info.getSize().getHeight();
+                float k = scale(w, h);
+                d.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
             });
         }
         BitmapFactory.Options o = new BitmapFactory.Options();
@@ -148,21 +151,28 @@ public class ReceiptPlugin extends Plugin {
             BitmapFactory.decodeStream(in, null, o);
         }
         o.inJustDecodeBounds = false;
-        o.inSampleSize = sample(o.outWidth, o.outHeight);
+        // Pengecilan kelipatan dua dulu supaya hemat memori, sisanya lewat Matrix di bawah.
+        o.inSampleSize = Integer.highestOneBit((int) (1 / scale(o.outWidth, o.outHeight)));
         Bitmap b;
         try (InputStream in = cr.openInputStream(uri)) {
             b = BitmapFactory.decodeStream(in, null, o);
         }
         if (b == null) throw new IOException("Bukan gambar");
         int degrees = rotation(cr, uri);
-        if (degrees == 0) return b;
+        float k = scale(b.getWidth(), b.getHeight());
+        if (degrees == 0 && k == 1) return b;
         Matrix m = new Matrix();
+        m.postScale(k, k);
         m.postRotate(degrees);
         return Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), m, true);
     }
 
-    private static int sample(int w, int h) {
-        return Math.max(1, (int) Math.ceil(Math.max(w, h) / (double) MAX_SIDE));
+    /**
+     * Skala tepat, bukan kelipatan bulat: foto 4080 piksel yang dibagi 3 tinggal 1360, dan huruf struk
+     * jadi terlalu kecil untuk dibaca.
+     */
+    private static float scale(int w, int h) {
+        return Math.min(1f, MAX_SIDE / (float) Math.max(w, h));
     }
 
     private static int rotation(ContentResolver cr, Uri uri) throws IOException {

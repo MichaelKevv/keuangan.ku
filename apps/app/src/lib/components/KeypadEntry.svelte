@@ -108,12 +108,14 @@
     } else if (expr.length < 32) expr = decimals ? expr + key : pressDigits(expr, key);
   }
 
-  /** Isi dari struk; yang sudah diketik pengguna tidak ditimpa. */
+  /**
+   * Isi dari struk; yang sudah diketik pengguna tidak ditimpa. Catatan sengaja dibiarkan kosong: nama
+   * toko sering terbaca tidak jelas, jadi hanya dipakai menebak kategori.
+   */
   async function fillFrom(g: ReceiptGuess) {
     if (expr === '' && g.total !== null && currency === BASE_CURRENCY) {
       expr = pressDigits('', String(g.total));
     }
-    if (!note) note = g.merchant;
     if (g.date && g.date <= today && day === today) day = g.date;
     if (kind !== 'expense' || !g.merchant || categoryId) return;
     const past = await recentEntries();

@@ -1,3 +1,5 @@
+import { findTotal } from './receipttotal';
+
 /**
  * Membaca hasil OCR struk (teks mentah) menjadi total, tanggal, dan nama toko. OCR-nya sendiri
  * dijalankan di perangkat (ML Kit di Android); modul ini hanya menafsirkan teksnya. Hasilnya SARAN
@@ -55,9 +57,6 @@ export function extractDate(text: string): string | null {
   return null;
 }
 
-const TOTAL_LINE = /\b(grand\s*total|total\s*(?:bayar|belanja|tagihan)?|jumlah|tagihan)\b/i;
-const NOT_TOTAL = /\b(sub\s*-?\s*total|kembali|kembalian|tunai|cash|ppn|pajak|diskon)\b/i;
-
 /** Satu baris teks hasil OCR beserta letaknya di foto (piksel). */
 export interface OcrLine {
   text: string;
@@ -69,27 +68,102 @@ export interface OcrLine {
   angle?: number;
 }
 
+const medianOf = (list: readonly number[]): number =>
+  [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
+
+/**
+ * Arah tulisan di foto, dalam derajat. Diambil dari baris yang panjang: untuk potongan pendek ("5.000")
+ * ML Kit sering melapor 0 walaupun fotonya miring. Foto yang terputar 90 atau 180 derajat (HP dipegang
+ * datar di atas meja) dikenali dari arah terbanyak.
+ */
+function tiltOf(lines: readonly OcrLine[]): number {
+  const long = lines.filter((l) => l.angle && l.text.length > 4);
+  if (!long.length) return 0;
+  const quarter = (l: OcrLine) => (((Math.round(l.angle! / 90) % 4) + 4) % 4) * 90;
+  const votes = new Map<number, number>();
+  for (const l of lines) {
+    const q = l.angle === undefined ? 0 : quarter(l);
+    votes.set(q, (votes.get(q) ?? 0) + l.text.length);
+  }
+  const base = [...votes].sort((a, b) => b[1] - a[1])[0]![0];
+  const rest = long.filter((l) => quarter(l) === base);
+  return base + medianOf(rest.map((l) => ((l.angle! - base + 540) % 360) - 180));
+}
+
+interface Placed {
+  text: string;
+  x: number;
+  y: number;
+  height: number;
+}
+
+function rotate(lines: readonly OcrLine[], degrees: number): Placed[] {
+  const tilt = (degrees * Math.PI) / 180;
+  const [cos, sin] = [Math.cos(tilt), Math.sin(tilt)];
+  const sideways = Math.abs(sin) > Math.abs(cos);
+  return lines.map((l) => {
+    const [cx, cy] = [(l.left + l.right) / 2, (l.top + l.bottom) / 2];
+    return {
+      text: l.text,
+      x: cx * cos + cy * sin,
+      y: cy * cos - cx * sin,
+      height: sideways ? l.right - l.left : l.bottom - l.top,
+    };
+  });
+}
+
+/** Seberapa pas nominal di kanan sejajar dengan tulisan di kirinya. */
+function fit(placed: readonly Placed[]): number {
+  const words = placed.filter((l) => /[a-z]{3}/i.test(l.text));
+  let score = 0;
+  for (const n of placed) {
+    if (/[a-z]{3}/i.test(n.text) || !/\d{2}/.test(n.text)) continue;
+    let best = 0;
+    for (const w of words) {
+      if (w.x >= n.x) continue;
+      best = Math.max(best, 1 - Math.abs(w.y - n.y) / (Math.min(w.height, n.height) / 2));
+    }
+    score += best;
+  }
+  return score;
+}
+
+/**
+ * Foto diluruskan. Struk yang melengkung atau difoto serong miringnya tidak sama di setiap baris, jadi
+ * di sekitar arah tulisan dicari kemiringan yang paling mensejajarkan tulisan dengan nominalnya.
+ */
+function straighten(lines: readonly OcrLine[]): Placed[] {
+  const tilt = tiltOf(lines);
+  let best = rotate(lines, tilt);
+  let top = fit(best) * 1.05;
+  for (let step = 1; step <= 12; step++) {
+    for (const d of [step / 4, -step / 4]) {
+      const next = rotate(lines, tilt + d);
+      const score = fit(next);
+      if (score > top) [best, top] = [next, score];
+    }
+  }
+  return best;
+}
+
 /**
  * OCR membaca per blok, jadi "TOTAL" dan "45.000" di kolom kanan terpisah. Satukan kembali yang
  * sejajar menjadi satu baris, dari kiri ke kanan. Foto yang miring diluruskan dulu: di struk selebar
  * layar, miring 1,5 derajat saja sudah menggeser harga ke baris sebelahnya.
  */
 export function receiptText(lines: readonly OcrLine[]): string {
-  const rows: OcrLine[][] = [];
-  const angles = lines.map((l) => l.angle ?? 0).sort((a, b) => a - b);
-  const slope = Math.tan(((angles[angles.length >> 1] ?? 0) * Math.PI) / 180);
-  const middle = (l: OcrLine) => (l.top + l.bottom) / 2 - ((l.left + l.right) / 2) * slope;
-  for (const l of [...lines].sort((a, b) => middle(a) - middle(b))) {
+  const placed = straighten(lines);
+  const rows: Placed[][] = [];
+  for (const l of placed.sort((a, b) => a.y - b.y)) {
     const row = rows.at(-1);
     const ref = row?.[0];
-    const height = ref ? Math.min(ref.bottom - ref.top, l.bottom - l.top) : 0;
-    if (row && ref && Math.abs(middle(l) - middle(ref)) < height / 2) row.push(l);
+    if (row && ref && l.y - ref.y < Math.min(ref.height, l.height) / 2) row.push(l);
     else rows.push([l]);
   }
   return rows
     .map((r) =>
       r
-        .sort((a, b) => a.left - b.left)
+        .sort((a, b) => a.x - b.x)
         .map((l) => l.text)
         .join(' '),
     )
@@ -103,30 +177,5 @@ export function parseReceipt(raw: string): ReceiptGuess {
     .filter(Boolean);
   const merchant = lines.find((l) => /[A-Za-z]{3}/.test(l) && !/\d{2}[/.-]\d{2}/.test(l)) ?? '';
 
-  let total: number | null = null;
-  for (const l of lines) {
-    // Struk biasanya menaruh total terakhir di bagian bawah.
-    if (TOTAL_LINE.test(l) && !NOT_TOTAL.test(l)) total = lineAmount(l) ?? total;
-  }
-  if (total === null) {
-    const all = lines
-      .filter((l) => !NOT_TOTAL.test(l) && /\b(rp|idr)/i.test(l))
-      .map(lineAmount)
-      .filter((a): a is number => a !== null);
-    if (all.length) total = Math.max(...all);
-  }
-  return { merchant: merchant.slice(0, 60), total, date: extractDate(raw) };
-}
-
-/**
- * Nominal di ujung baris: "Rp 45.000", "TOTAL 45.000,00", dan "45,000" (banyak kasir minimarket
- * memakai koma sebagai pemisah ribuan).
- */
-function lineAmount(line: string): number | null {
-  // Huruf yang mirip angka di ujung nominal: "27.50O" -> "27.500".
-  line = line.replace(/\d[\dOoIl.,]*$/, (s) => s.replace(/[Oo]/g, '0').replace(/[Il]/g, '1'));
-  const m = /(\d{1,3}(?:[.,]\s?\d{3})+|\d{4,})(?:[.,]\d{1,2})?[\s,.-]*$/.exec(line);
-  if (!m) return null;
-  const n = Number(m[1]!.replace(/\D/g, ''));
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  return { merchant: merchant.slice(0, 60), total: findTotal(lines), date: extractDate(raw) };
 }
