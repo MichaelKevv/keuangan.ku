@@ -50,9 +50,12 @@ export const personKey = (name: string): string => name.trim().replace(/\s+/g, '
 
 type DebtRow = Pick<
   Debt,
-  'id' | 'person' | 'direction' | 'amount' | 'note' | 'occurredAt' | 'deletedAt'
+  'id' | 'person' | 'direction' | 'amount' | 'note' | 'occurredAt' | 'deletedAt' | 'walletId'
 >;
-type PaymentRow = Pick<DebtPayment, 'id' | 'debtId' | 'amount' | 'note' | 'paidAt' | 'deletedAt'>;
+type PaymentRow = Pick<
+  DebtPayment,
+  'id' | 'debtId' | 'amount' | 'note' | 'paidAt' | 'deletedAt' | 'walletId'
+>;
 
 export interface LedgerEvent {
   type: 'loan' | 'payment';
@@ -66,6 +69,8 @@ export interface LedgerEvent {
   at: number;
   amount: number;
   note: string;
+  /** null = tidak lewat dompet; undefined = catatan lama yang belum ditanya. */
+  walletId: string | null | undefined;
 }
 
 /** Semua catatan satu orang untuk satu arah (piutang/utang), digabung. */
@@ -116,11 +121,16 @@ export function groupDebts(
       at: d.occurredAt,
       amount: d.amount,
       note: d.note,
+      walletId: d.walletId,
     });
     for (const p of live) {
       if (p.debtId !== d.id) continue;
       const same = g.events.find(
-        (e) => e.type === 'payment' && e.at === p.paidAt && e.note === p.note,
+        (e) =>
+          e.type === 'payment' &&
+          e.at === p.paidAt &&
+          e.note === p.note &&
+          e.walletId === p.walletId,
       );
       if (same) {
         same.amount += p.amount;
@@ -135,6 +145,7 @@ export function groupDebts(
         at: p.paidAt,
         amount: p.amount,
         note: p.note,
+        walletId: p.walletId,
       });
     }
   }

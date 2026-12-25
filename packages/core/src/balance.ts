@@ -8,12 +8,14 @@ type Tx = Pick<
 > & { currency?: string };
 
 /**
- * Saldo dompet DIHITUNG dari saldo awal + transaksi (bukan disimpan).
+ * Saldo dompet DIHITUNG dari saldo awal + transaksi + uang pinjaman (`moves`, lihat debtmoves.ts).
+ * `moves` wajib diisi agar tidak ada layar yang lupa menghitung utang piutang.
  * Catatan: transfer antar mata uang berbeda belum didukung (kedua dompet harus satu mata uang).
  */
 export function walletBalance(
   wallet: Pick<Wallet, 'id' | 'openingBalance'>,
   txs: readonly Tx[],
+  moves: readonly { walletId: string; debt: { delta: number } }[],
 ): number {
   let balance = wallet.openingBalance;
   for (const t of txs) {
@@ -25,6 +27,7 @@ export function walletBalance(
       if (t.toWalletId === wallet.id) balance += t.amount;
     }
   }
+  for (const m of moves) if (m.walletId === wallet.id) balance += m.debt.delta;
   return balance;
 }
 

@@ -11,9 +11,11 @@
     periodOf,
     rollup,
     walletBalance,
+    type DebtMove,
     type FeedFilter,
   } from '@tl/core';
   import { db } from '#lib/db';
+  import { loadDebtMoves } from '#lib/debtmoves';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
   import Icon from '#lib/components/Icon.svelte';
@@ -40,6 +42,10 @@
   const categories = live(() => db.categories.filter((c) => c.deletedAt === null).toArray(), []);
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
+  /** Uang pinjaman: ikut saldo dan daftar, tidak ikut ringkasan keluar/masuk. */
+  const moves = live(loadDebtMoves, []);
+  const rows = $derived<(Transaction | DebtMove)[]>([...txs.current, ...moves.current]);
+
   const now = Date.now();
   const sd = $derived(settings.startDay);
   let month = $state(periodOf(now, settings.startDay));
@@ -54,19 +60,22 @@
 
   const summary = $derived(monthSummary(txs.current, month, sd));
   const totalBalance = $derived(
-    wallets.current.reduce((sum, w) => sum + walletBalance(w, txs.current), 0),
+    wallets.current
+      .filter(isBaseCurrency)
+      .reduce((sum, w) => sum + walletBalance(w, txs.current, moves.current), 0),
   );
   /** Pencarian mencakup semua bulan; tanpa kata kunci hanya bulan yang dipilih. */
   const q = $derived(query.trim().toLowerCase());
   const found = $derived.by(() => {
     if (!q) return [];
     const up = rollup(categories.current);
-    return txs.current
+    return rows
       .filter(
         (t) =>
           (filter === 'all' || t.kind === filter) &&
           [
             t.note,
+            'debt' in t ? t.debt.title : '',
             catName(t.categoryId),
             catName(up(t.categoryId)),
             walletName.get(t.walletId),
@@ -85,7 +94,7 @@
     found.reduce((sum, t) => sum + (t.kind === kind && isBaseCurrency(t) ? t.amount : 0), 0);
   const groups = $derived.by(() => {
     if (q) return groupByDay(found.slice(0, limit));
-    const all = groupByDay(monthFeed(txs.current, month, filter, sd));
+    const all = groupByDay(monthFeed(rows, month, filter, sd));
     return selectedDay ? all.filter((g) => g.day === selectedDay) : all;
   });
   // Ganti bulan = lepas saringan tanggal.

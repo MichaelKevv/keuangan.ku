@@ -13,11 +13,13 @@
   import type { Wallet } from '@tl/shared';
   import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
+  import { loadDebtMoves } from '#lib/debtmoves';
   import { live } from '#lib/live.svelte';
-  import { addTransaction } from '#lib/repo';
-  import { addWallet, deleteWallet, updateWallet } from '#lib/manage';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
+
+  /** Penulis data (menyeret Zod) dimuat saat dipakai: halaman ini mepet batas JS awal. */
+  const manage = () => import('#lib/manage');
 
   const wallets = live(
     () => db.wallets.filter((w) => w.deletedAt === null).sortBy('sortOrder'),
@@ -25,6 +27,7 @@
   );
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
+  const moves = live(loadDebtMoves, []);
   const recurrings = live(() => db.recurrings.filter((r) => r.deletedAt === null).toArray(), []);
   const unpaidBills = $derived(
     billsForMonth(recurrings.current, txs.current, monthOf(Date.now()), Date.now()).filter(
@@ -45,17 +48,18 @@
   const total = $derived(
     active
       .filter((w) => w.currency === BASE_CURRENCY)
-      .reduce((s, w) => s + walletBalance(w, txs.current), 0),
+      .reduce((s, w) => s + walletBalance(w, txs.current, moves.current), 0),
   );
   const foreignTotals = $derived.by(() => {
     const m = new Map<string, number>();
     for (const w of active) {
       if (w.currency === BASE_CURRENCY) continue;
-      m.set(w.currency, (m.get(w.currency) ?? 0) + walletBalance(w, txs.current));
+      m.set(w.currency, (m.get(w.currency) ?? 0) + walletBalance(w, txs.current, moves.current));
     }
     return [...m.entries()];
   });
-  const balanceOf = (w: Wallet) => formatMoney(walletBalance(w, txs.current), w.currency);
+  const balanceOf = (w: Wallet) =>
+    formatMoney(walletBalance(w, txs.current, moves.current), w.currency);
 
   let error = $state('');
   const fail = (e: unknown) => (error = e instanceof Error ? e.message : _('Terjadi kesalahan'));
@@ -96,6 +100,7 @@
       return;
     }
     try {
+      const { addWallet, updateWallet } = await manage();
       if (editingId) {
         const cur = wallets.current.find((w) => w.id === editingId);
         const stored = cur ? storedName(cur, name) : name;
@@ -109,7 +114,7 @@
   }
   async function archive(w: Wallet, value: boolean) {
     try {
-      await updateWallet(w.id, { archived: value });
+      await (await manage()).updateWallet(w.id, { archived: value });
       error = '';
     } catch (err) {
       fail(err);
@@ -118,7 +123,7 @@
   async function remove(w: Wallet) {
     if (!confirm(_('Hapus dompet "{0}"?', nameOf(w)))) return;
     try {
-      await deleteWallet(w.id);
+      await (await manage()).deleteWallet(w.id);
       error = '';
     } catch (err) {
       fail(err);
@@ -146,6 +151,7 @@
       return;
     }
     try {
+      const { addTransaction } = await import('#lib/repo');
       await addTransaction({
         kind: 'transfer',
         amount,

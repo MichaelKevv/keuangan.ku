@@ -1,28 +1,61 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { t as _ } from '@tl/core';
   import {
+    BASE_CURRENCY,
     dayKey,
     debtTotals,
     formatRupiah,
     groupDebts,
+    nameOf,
     parseAmount,
     type LedgerEvent,
     type PersonLedger,
   } from '@tl/core';
-  import type { Debt } from '@tl/shared';
+  import type { Debt, Wallet } from '@tl/shared';
   import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { live } from '#lib/live.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
-  import { addDebt, addPersonPayment, deleteDebt, deleteDebtPayment } from '#lib/debts';
+  import {
+    addDebt,
+    addPersonPayment,
+    deleteDebt,
+    deleteDebtPayment,
+    setDebtWallet,
+  } from '#lib/debts';
 
   const debts = live(() => db.debts.filter((d) => d.deletedAt === null).toArray(), []);
   const payments = live(() => db.debtPayments.filter((p) => p.deletedAt === null).toArray(), []);
 
+  // Halaman ini bisa dibuka sebelum Hari ini: tanpa dompet bawaan, pinjaman tersimpan tanpa dompet.
+  onMount(() => void import('#lib/repo').then((m) => m.ensureSeed()));
+  // Yang diarsipkan ikut dibaca untuk nama di riwayat, tetapi tidak bisa dipilih.
+  const allWallets = live<Wallet[] | null>(
+    () =>
+      db.wallets
+        .filter((w) => w.deletedAt === null && w.currency === BASE_CURRENCY)
+        .sortBy('sortOrder'),
+    null,
+  );
+  const wallets = $derived((allWallets.current ?? []).filter((w) => !w.archived));
+  const walletName = $derived(new Map((allWallets.current ?? []).map((w) => [w.id, nameOf(w)])));
+
   const totals = $derived(debtTotals(debts.current, payments.current));
   /** Satu kartu per orang + arah; catatan dengan nama sama digabung. */
   const people = $derived(groupDebts(debts.current, payments.current));
+  /** Dompet yang dipilih per kartu (atau formulir FORM); '' = tidak lewat dompet. */
+  const FORM = '';
+  let picked = $state<Record<string, string>>({});
+  const lastUsed = $derived(
+    people
+      .flatMap((g) => g.events)
+      .sort((a, b) => b.at - a.at)
+      .find((e) => wallets.some((w) => w.id === e.walletId))?.walletId,
+  );
+  const walletOf = (key: string) => picked[key] ?? lastUsed ?? wallets[0]?.id ?? '';
+
   const open = $derived(people.filter((g) => !g.settled));
   const settled = $derived(people.filter((g) => g.settled));
   const knownNames = $derived([...new Set(people.map((g) => g.person))]);
@@ -44,7 +77,13 @@
       return;
     }
     try {
-      await addDebt({ person: person.trim(), direction, amount, note });
+      await addDebt({
+        person: person.trim(),
+        direction,
+        amount,
+        note,
+        walletId: walletOf(FORM) || null,
+      });
       person = amountText = note = '';
       formOpen = false;
       error = '';
@@ -72,9 +111,28 @@
       return;
     }
     try {
-      await addPersonPayment(g.person, g.direction, amount);
+      await addPersonPayment(
+        g.person,
+        g.direction,
+        amount,
+        '',
+        Date.now(),
+        walletOf(g.key) || null,
+      );
       payText = '';
       payingKey = null;
+      error = '';
+    } catch (err) {
+      fail(err);
+    }
+  }
+
+  /** Catatan dari sebelum utang piutang mengubah saldo: belum pernah ditanya dompetnya. */
+  const unasked = (g: PersonLedger) =>
+    g.events.filter((e) => e.walletId === undefined).flatMap((e) => e.ids);
+  async function fillWallet(g: PersonLedger) {
+    try {
+      await setDebtWallet(unasked(g), walletOf(g.key) || null);
       error = '';
     } catch (err) {
       fail(err);
@@ -107,6 +165,20 @@
 <svelte:head>
   <title>{_('Utang piutang')}</title>
 </svelte:head>
+
+{#snippet walletField(key: string, label: string)}
+  <label class="field-label">
+    {label}
+    <select
+      class="field px-2"
+      value={walletOf(key)}
+      onchange={(e) => (picked[key] = e.currentTarget.value)}
+    >
+      {#each wallets as w (w.id)}<option value={w.id}>{nameOf(w)}</option>{/each}
+      <option value="">{_('Tidak lewat dompet')}</option>
+    </select>
+  </label>
+{/snippet}
 
 {#snippet card(g: PersonLedger)}
   <article class="card flex flex-col gap-2 p-4">
@@ -156,7 +228,11 @@
                   : g.direction === 'lend'
                     ? _('Dibayar kembali')
                     : _('Saya bayar')}
-                <span class="text-xs text-muted">· {dateOf(ev.at)}</span>
+                <span class="text-xs text-muted">
+                  · {dateOf(ev.at)}{ev.walletId && walletName.has(ev.walletId)
+                    ? ` · ${walletName.get(ev.walletId)}`
+                    : ''}
+                </span>
               </span>
               {#if ev.note}<span class="block truncate text-xs text-muted">{ev.note}</span>{/if}
             </span>
@@ -184,18 +260,41 @@
       </ul>
     </details>
 
+    {#if unasked(g).length && payingKey !== g.key}
+      <form
+        class="flex flex-col gap-2 rounded-lg bg-surface-2 p-3"
+        onsubmit={(e) => {
+          e.preventDefault();
+          void fillWallet(g);
+        }}
+      >
+        <p class="text-xs text-muted">
+          {_(
+            'Belum memengaruhi saldo. Pilih dompet yang dilewati uangnya. Kalau sudah dicatat sebagai transaksi, pilih "Tidak lewat dompet".',
+          )}
+        </p>
+        {@render walletField(g.key, _('Dompet'))}
+        <button class="btn btn-secondary">{_('Terapkan')}</button>
+      </form>
+    {/if}
     {#if payingKey === g.key}
-      <form onsubmit={(e) => pay(e, g)} class="flex gap-2">
-        <input
-          class="field num flex-1"
-          inputmode="decimal"
-          autocomplete="off"
-          placeholder={_('Nominal bayar')}
-          aria-label={_('Nominal pembayaran')}
-          {@attach moneyInput()}
-          bind:value={payText}
-        />
-        <button class="btn btn-primary">{_('Simpan')}</button>
+      <form onsubmit={(e) => pay(e, g)} class="flex flex-col gap-2">
+        {@render walletField(
+          g.key,
+          g.direction === 'lend' ? _('Uang masuk ke') : _('Uang keluar dari'),
+        )}
+        <div class="flex gap-2">
+          <input
+            class="field num flex-1"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder={_('Nominal bayar')}
+            aria-label={_('Nominal pembayaran')}
+            {@attach moneyInput()}
+            bind:value={payText}
+          />
+          <button class="btn btn-primary">{_('Simpan')}</button>
+        </div>
       </form>
     {/if}
     <div class="mt-auto flex gap-2 border-t border-line pt-2">
@@ -254,7 +353,7 @@
 
   <p class="text-xs text-muted">
     {_(
-      'Catatan ini hanya pengingat dan tidak mengubah saldo dompet. Catat uang masuk/keluarnya sebagai transaksi biasa bila perlu. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman terlama dulu.',
+      'Pinjaman dan pembayarannya mengubah saldo dompet yang dipilih, tetapi tidak dihitung sebagai pemasukan atau pengeluaran. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman terlama dulu.',
     )}
   </p>
 
@@ -276,7 +375,7 @@
           </button>
         {/each}
       </div>
-      <div class="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <label class="field-label">
           {_('Nama orang')}
           <input
@@ -303,6 +402,10 @@
             bind:value={amountText}
           />
         </label>
+        {@render walletField(
+          FORM,
+          direction === 'lend' ? _('Uang keluar dari') : _('Uang masuk ke'),
+        )}
         <label class="field-label">
           {_('Catatan (opsional)')}
           <input class="field" maxlength="500" bind:value={note} />

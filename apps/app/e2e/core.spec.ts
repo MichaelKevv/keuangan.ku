@@ -279,3 +279,69 @@ test('foto struk: dilampirkan saat mencatat, terlihat lagi saat diubah', async (
   await page.getByRole('button', { name: 'Lihat foto struk' }).click();
   await expect(page.getByRole('img', { name: 'Foto struk' })).toBeVisible();
 });
+
+test('utang piutang mengubah saldo dompet, tanpa dihitung sebagai pemasukan', async ({ page }) => {
+  const total = async (rp: string) => {
+    await page.goto('/wallets');
+    // HP dan web menampilkan total di tempat berbeda; saldo per dompet sama-sama ada di daftar.
+    await expect(
+      page.getByRole('region', { name: 'Daftar dompet' }).getByText(rp, { exact: true }),
+    ).toBeVisible();
+  };
+  await page.goto('/debts');
+  await page
+    .getByRole('button', { name: /^Tambah/ })
+    .first()
+    .click();
+  await page.getByRole('radio', { name: 'Utang (saya meminjam)' }).click();
+  await page.getByLabel('Nama orang').fill('Arjuna');
+  await page.getByLabel('Nominal').fill('150000');
+  await expect(page.getByLabel('Uang masuk ke').locator('option:checked')).toHaveText('Tunai');
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByRole('article')).toContainText('Rp 150.000');
+  await total('Rp 150.000');
+
+  await page.goto('/debts');
+  await page.getByRole('button', { name: 'Bayar', exact: true }).click();
+  await page.getByLabel('Nominal pembayaran').fill('50000');
+  await page.getByRole('button', { name: 'Simpan' }).click();
+  await expect(page.getByRole('article')).toContainText('dari Rp 150.000');
+  await total('Rp 100.000');
+
+  // Terlihat di Riwayat, dan ringkasan pemasukan tetap nol.
+  await page.goto('/history');
+  await expect(page.getByRole('link', { name: /Pinjam dari Arjuna/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Bayar utang ke Arjuna/ })).toBeVisible();
+  const income = page.locator('dl > div').filter({ hasText: 'Pemasukan' });
+  await expect(income).toContainText('Rp 0');
+
+  // Catatan dari versi lama (tanpa dompet) menunggu pilihan pengguna.
+  await page.evaluate(
+    () =>
+      new Promise<void>((done, fail) => {
+        const open = indexedDB.open('keuangan');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['debts', 'debtPayments'], 'readwrite');
+          for (const name of ['debts', 'debtPayments']) {
+            const store = tx.objectStore(name);
+            store.getAll().onsuccess = (e) => {
+              for (const row of (e.target as IDBRequest).result) {
+                delete row.walletId;
+                store.put(row);
+              }
+            };
+          }
+          tx.oncomplete = () => (open.result.close(), done());
+        };
+      }),
+  );
+  await total('Rp 0');
+  await page.goto('/debts');
+  await expect(page.getByText('Belum memengaruhi saldo.', { exact: false })).toBeVisible();
+  if (process.env.SHOT)
+    await page.screenshot({ path: `${process.env.SHOT}-${test.info().project.name}.png` });
+  await page.getByRole('button', { name: 'Terapkan' }).click();
+  await expect(page.getByRole('button', { name: 'Terapkan' })).toHaveCount(0);
+  await total('Rp 100.000');
+});

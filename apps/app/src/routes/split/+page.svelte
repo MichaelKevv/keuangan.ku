@@ -108,7 +108,7 @@
   <form onsubmit={save} class="card flex flex-col gap-4 p-4 lg:p-5">
     <p class="text-sm text-muted">
       {_(
-        'Saya yang membayar penuh. Bagian teman dicatat sebagai piutang dan tidak mengubah saldo dompet.',
+        'Saya yang membayar penuh, jadi saldo dompet berkurang sebesar seluruh tagihan. Bagian teman dicatat sebagai piutang.',
       )}
     </p>
     <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -199,10 +199,10 @@
     </button>
 
     <label class="field-label">
-      {_('Catat di dompet sebagai pengeluaran')}
+      {_('Catat sebagai pengeluaran')}
       <select class="field px-2" bind:value={record}>
         <option value="mine">{_('Bagian saya saja (laporan akurat)')}</option>
-        <option value="all">{_('Seluruh tagihan (sesuai uang yang keluar)')}</option>
+        <option value="all">{_('Seluruh tagihan')}</option>
       </select>
     </label>
     <button class="btn btn-primary">{_('Simpan')}</button>

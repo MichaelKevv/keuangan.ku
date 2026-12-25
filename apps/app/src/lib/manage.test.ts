@@ -35,7 +35,7 @@ describe('dompet', () => {
     const w = await addWallet({ name: ' BCA ', kind: 'bank', openingBalance: 2_500_000 });
     expect(w.name).toBe('BCA'); // di-trim oleh skema
     expect(w.sortOrder).toBe(1);
-    expect(walletBalance(w, [])).toBe(2_500_000);
+    expect(walletBalance(w, [], [])).toBe(2_500_000);
   });
 
   it('menolak nama kosong dan saldo awal pecahan', async () => {
@@ -92,9 +92,9 @@ describe('transfer antar dompet', () => {
     });
     const txs = await db.transactions.toArray();
     expect(txs.filter((t) => t.kind === 'transfer')).toHaveLength(1);
-    expect(walletBalance(tunai, txs)).toBe(600_000);
-    expect(walletBalance(bca, txs)).toBe(400_000);
-    expect(walletBalance(tunai, txs) + walletBalance(bca, txs)).toBe(1_000_000);
+    expect(walletBalance(tunai, txs, [])).toBe(600_000);
+    expect(walletBalance(bca, txs, [])).toBe(400_000);
+    expect(walletBalance(tunai, txs, []) + walletBalance(bca, txs, [])).toBe(1_000_000);
   });
 
   it('menolak transfer ke dompet sendiri, dompet tak dikenal, atau dompet terhapus', async () => {
@@ -227,7 +227,7 @@ describe('ubah transaksi', () => {
     expect(u.updatedAt).toBeGreaterThan(before.updatedAt);
     expect(u.occurredAt).toBe(before.occurredAt); // tanggal tidak berubah bila tidak diminta
     expect(await db.transactions.count()).toBe(1);
-    expect(walletBalance(wallet, await db.transactions.toArray())).toBe(-25_000);
+    expect(walletBalance(wallet, await db.transactions.toArray(), [])).toBe(-25_000);
   });
 
   it('menolak kategori beda jenis, transaksi terhapus, dan transaksi tak dikenal', async () => {

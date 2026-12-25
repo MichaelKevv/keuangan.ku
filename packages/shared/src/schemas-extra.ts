@@ -74,8 +74,14 @@ export const recurringSchema = z
 export type Recurring = z.infer<typeof recurringSchema>;
 
 /**
- * Utang-piutang: pelacak sederhana per orang, TIDAK menyentuh saldo dompet (uang pinjaman sering
- * tidak lewat dompet yang dicatat). `lend` = piutang (saya meminjamkan), `borrow` = utang (saya meminjam).
+ * Dompet yang dilewati uangnya. null = tidak lewat dompet, jadi saldo tidak berubah. Tidak ada
+ * (undefined) = catatan dari sebelum v0.5.1: jangan diberi default, aplikasi menanyakannya ke pengguna.
+ */
+const ledgerWallet = z.string().uuid().nullable().optional();
+
+/**
+ * Utang-piutang per orang. Mengubah saldo dompet `walletId`, tetapi bukan pemasukan/pengeluaran, jadi
+ * tidak masuk laporan dan anggaran (lihat core/debtmoves.ts). `lend` = piutang (saya meminjamkan), `borrow` = utang (saya meminjam).
  * Pembayaran dicatat sebagai baris terpisah agar dua perangkat yang mencatat bayaran berbeda tidak
  * saling menimpa (last-write-wins hanya berlaku per baris).
  */
@@ -87,6 +93,7 @@ export const debtSchema = z.object({
   note: z.string().max(500),
   /** Tanggal pinjam (epoch ms UTC). */
   occurredAt: z.number().int().nonnegative(),
+  walletId: ledgerWallet,
 });
 export type Debt = z.infer<typeof debtSchema>;
 
@@ -96,6 +103,7 @@ export const debtPaymentSchema = z.object({
   amount: moneyInt.positive(),
   note: z.string().max(500),
   paidAt: z.number().int().nonnegative(),
+  walletId: ledgerWallet,
 });
 export type DebtPayment = z.infer<typeof debtPaymentSchema>;
 

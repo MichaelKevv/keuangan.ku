@@ -39,12 +39,12 @@ describe('repo', () => {
     const wallet = (await db.wallets.toArray())[0]!;
     await addTransaction({ kind: 'income', amount: 1_000_000, walletId: wallet.id });
     const spend = await addTransaction({ kind: 'expense', amount: 250_000, walletId: wallet.id });
-    expect(walletBalance(wallet, await db.transactions.toArray())).toBe(750_000);
+    expect(walletBalance(wallet, await db.transactions.toArray(), [])).toBe(750_000);
 
     await softDelete('transaction', spend.id);
     const row = await db.transactions.get(spend.id);
     expect(row?.deletedAt).not.toBeNull(); // baris tetap ada (tombstone) agar sync menghapusnya
-    expect(walletBalance(wallet, await db.transactions.toArray())).toBe(1_000_000);
+    expect(walletBalance(wallet, await db.transactions.toArray(), [])).toBe(1_000_000);
   });
 
   it('menolak nominal tidak valid dan transfer ke dompet sendiri', async () => {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { debtTotals } from '@tl/core';
+import { debtTotals, walletBalance } from '@tl/core';
 import { db } from './db';
+import { loadDebtMoves } from './debtmoves';
 import { ensureSeed } from './repo';
 import { saveSplit } from './split';
 
@@ -17,6 +18,12 @@ beforeEach(async () => {
 });
 
 const wid = async () => (await db.wallets.toArray())[0]!.id;
+const saldo = async () =>
+  walletBalance(
+    (await db.wallets.toArray())[0]!,
+    await db.transactions.toArray(),
+    await loadDebtMoves(),
+  );
 const people = [
   { name: 'Saya', share: 1 },
   { name: 'Budi', share: 1 },
@@ -43,6 +50,7 @@ describe('saveSplit', () => {
       ['Sari', 'lend', 33_333],
     ]);
     expect(debtTotals(debts, []).receivable + tx!.amount).toBe(100_000);
+    expect(await saldo()).toBe(-100_000);
   });
 
   it("mode 'all' mencatat seluruh tagihan sebagai pengeluaran", async () => {
@@ -58,6 +66,7 @@ describe('saveSplit', () => {
       amount: 90_000,
       note: 'Bagi tagihan',
     });
+    expect(await saldo()).toBe(-90_000); // tidak terpotong dua kali
   });
 
   it('bobot sebanding; bobot saya 0 tidak membuat transaksi', async () => {

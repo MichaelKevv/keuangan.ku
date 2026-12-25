@@ -14,6 +14,7 @@
   } from '@tl/core';
   import { needsAttention } from '#lib/account.svelte';
   import { db } from '#lib/db';
+  import { loadDebtMoves } from '#lib/debtmoves';
   import { live } from '#lib/live.svelte';
   import { settings } from '#lib/settings.svelte';
   import BudgetSetup from '#lib/components/BudgetSetup.svelte';
@@ -37,6 +38,7 @@
     () => db.transactions.filter((t) => t.deletedAt === null).toArray(),
     null,
   );
+  const moves = live(loadDebtMoves, []);
   const budgets = live<Budget[] | null>(
     () => db.budgets.filter((b) => b.deletedAt === null && b.categoryId === null).toArray(),
     null,
@@ -81,7 +83,7 @@
   const groups = $derived.by(() => {
     const days = [dayKey(now), dayKey(now - 86_400_000)];
     return groupByDay(
-      (txs.current ?? [])
+      [...(txs.current ?? []), ...moves.current]
         .filter((t) => days.includes(dayKey(t.occurredAt)))
         .sort((a, b) => b.occurredAt - a.occurredAt),
     );

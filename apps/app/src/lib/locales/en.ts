@@ -72,13 +72,24 @@ const en: Record<string, string> = {
   'Catat cepat': 'Quick entry',
   'Catat cepat hanya untuk dompet Rupiah. Pakai formulir untuk dompet mata uang lain.':
     'Quick entry only works for Rupiah wallets. Use the form for other currencies.',
-  'Catat di dompet sebagai pengeluaran': 'Record in a wallet as an expense',
+  'Catat sebagai pengeluaran': 'Record as an expense',
   'Catat otomatis saat jatuh tempo': 'Record automatically when due',
   'Catat transaksi': 'Record transaction',
   Catatan: 'Note',
   'Catatan (opsional)': 'Note (optional)',
-  'Catatan ini hanya pengingat dan tidak mengubah saldo dompet. Catat uang masuk/keluarnya sebagai transaksi biasa bila perlu. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman terlama dulu.':
-    'These records are reminders only and do not change wallet balances. Record the money in or out as a normal transaction if needed. Records with the same name are merged; payments settle the oldest loan first.',
+  'Pinjaman dan pembayarannya mengubah saldo dompet yang dipilih, tetapi tidak dihitung sebagai pemasukan atau pengeluaran. Catatan dengan nama yang sama digabung; pembayaran melunasi pinjaman terlama dulu.':
+    'Loans and their payments change the balance of the wallet you choose, but do not count as income or expenses. Records with the same name are merged; payments settle the oldest loan first.',
+  'Belum memengaruhi saldo. Pilih dompet yang dilewati uangnya. Kalau sudah dicatat sebagai transaksi, pilih "Tidak lewat dompet".':
+    'Not in your balance yet. Choose the wallet the money went through. If you already recorded it as a transaction, choose "Not through a wallet".',
+  'Tidak lewat dompet': 'Not through a wallet',
+  'Uang masuk ke': 'Money goes into',
+  'Uang keluar dari': 'Money comes from',
+  Terapkan: 'Apply',
+  'Utang piutang hanya untuk dompet Rupiah': 'Debts only work with Rupiah wallets',
+  'Dipinjamkan ke {0}': 'Lent to {0}',
+  'Pinjam dari {0}': 'Borrowed from {0}',
+  'Dibayar {0}': 'Repaid by {0}',
+  'Bayar utang ke {0}': 'Repaid to {0}',
   'Catatan utang tidak ditemukan': 'Debt record not found',
   'Coba lagi dalam {0} detik.': 'Try again in {0} seconds.',
   'Cocokkan kolom': 'Match columns',
@@ -279,10 +290,10 @@ const en: Record<string, string> = {
     'Invalid opening balance. Example: 150000, 150k, 1,5jt',
   'Sama dengan bulan lalu pada tanggal yang sama.': 'Same as last month on the same date.',
   Saya: 'Me',
-  'Saya yang membayar penuh. Bagian teman dicatat sebagai piutang dan tidak mengubah saldo dompet.':
-    "I paid in full. Friends' shares are recorded as money owed to me and do not change wallet balances.",
+  'Saya yang membayar penuh, jadi saldo dompet berkurang sebesar seluruh tagihan. Bagian teman dicatat sebagai piutang.':
+    "I paid in full, so the wallet balance drops by the whole bill. Friends' shares are recorded as money owed to me.",
   Selisih: 'Difference',
-  'Seluruh tagihan (sesuai uang yang keluar)': 'The whole bill (matches the money spent)',
+  'Seluruh tagihan': 'The whole bill',
   'Semua jadwal': 'All schedules',
   'Sesi berakhir. Masuk lagi untuk sinkron.': 'Session ended. Sign in again to sync.',
   'Sesi login kedaluwarsa. Tekan Masuk lagi.': 'The sign-in session expired. Tap Sign in again.',

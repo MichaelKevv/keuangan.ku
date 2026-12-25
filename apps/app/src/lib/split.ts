@@ -60,6 +60,8 @@ export async function saveSplit(input: SplitInput): Promise<SplitSaved> {
           direction: 'lend',
           amount: owed,
           note: noteBase,
+          // 'all': seluruh tagihan sudah keluar sebagai pengeluaran, jangan dipotong dua kali.
+          walletId: input.record === 'mine' ? input.walletId : null,
           occurredAt: input.occurredAt,
         });
         debts.push({ person: names[i - 1]!, amount: owed });

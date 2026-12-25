@@ -1,7 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { debtBalance, debtTotals, goalProgress } from '@tl/core';
+import { debtBalance, debtTotals, goalProgress, walletBalance } from '@tl/core';
+import { debtSchema } from '@tl/shared';
 import { db } from './db';
-import { addDebt, addDebtPayment, addPersonPayment, deleteDebt, deleteDebtPayment } from './debts';
+import {
+  addDebt,
+  addDebtPayment,
+  addPersonPayment,
+  deleteDebt,
+  deleteDebtPayment,
+  setDebtWallet,
+} from './debts';
+import { loadDebtMoves } from './debtmoves';
+import { addWallet, deleteWallet } from './manage';
+import { ensureSeed } from './repo';
 import { addGoal, addGoalDeposit, deleteGoal, updateGoal } from './goals';
 
 beforeEach(async () => {
@@ -106,5 +117,54 @@ describe('pembayaran per orang', () => {
     await expect(addPersonPayment('Faruq', 'borrow', 1)).rejects.toThrow(/tidak ditemukan/);
     const payments = await db.debtPayments.toArray();
     expect(debtBalance(b, payments).remaining).toBe(800_000);
+  });
+});
+
+describe('utang piutang dan saldo dompet', () => {
+  beforeEach(async () => {
+    await Promise.all([db.wallets.clear(), db.categories.clear()]);
+    await ensureSeed();
+  });
+  const cash = async () => (await db.wallets.toArray())[0]!;
+  const saldo = async () => walletBalance(await cash(), [], await loadDebtMoves());
+
+  it('pinjam, bayar, lalu hapus: saldo kembali seperti semula', async () => {
+    const { id } = await cash();
+    const d = await addDebt({ person: 'A', direction: 'borrow', amount: 150_000, walletId: id });
+    expect(await saldo()).toBe(150_000);
+    await addPersonPayment('A', 'borrow', 50_000, '', 5, id);
+    expect(await saldo()).toBe(100_000);
+    await deleteDebt(d.id);
+    expect(await saldo()).toBe(0);
+  });
+  it('catatan lama baru mengubah saldo setelah dompetnya dipilih', async () => {
+    const d = await addDebt({ person: 'A', direction: 'borrow', amount: 50_000 });
+    await db.debts
+      .where('id')
+      .equals(d.id)
+      .modify((x) => void delete x.walletId);
+    expect(await saldo()).toBe(0);
+    await setDebtWallet([d.id], (await cash()).id);
+    expect(await saldo()).toBe(50_000);
+    expect((await db.debts.get(d.id))!.updatedAt).toBeGreaterThan(d.updatedAt);
+  });
+  it('sync tidak menyamakan "belum ditanya" dengan "tidak lewat dompet"', async () => {
+    // Server dan klien lain memvalidasi dengan skema yang sama.
+    const d = await addDebt({ person: 'A', direction: 'lend', amount: 1000 });
+    expect(debtSchema.parse(JSON.parse(JSON.stringify(d))).walletId).toBeNull();
+    const { walletId: _drop, ...old } = d;
+    expect(debtSchema.parse(old).walletId).toBeUndefined();
+  });
+  it('menolak dompet valas dan dompet yang tidak ada', async () => {
+    const usd = await addWallet({ name: 'USD', kind: 'bank', currency: 'USD', openingBalance: 0 });
+    const base = { person: 'A', direction: 'lend' as const, amount: 1000 };
+    await expect(addDebt({ ...base, walletId: usd.id })).rejects.toThrow('Rupiah');
+    await expect(addDebt({ ...base, walletId: 'nope' })).rejects.toThrow('tidak ditemukan');
+    expect(await db.debts.count()).toBe(0);
+  });
+  it('dompet yang dipakai utang tidak bisa dihapus', async () => {
+    const w = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await addDebt({ person: 'A', direction: 'lend', amount: 1000, walletId: w.id });
+    await expect(deleteWallet(w.id)).rejects.toThrow('Arsipkan');
   });
 });

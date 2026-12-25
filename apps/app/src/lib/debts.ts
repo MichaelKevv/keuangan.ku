@@ -1,12 +1,29 @@
 import { t as _ } from '@tl/core';
-import { allocatePayment, debtBalance, personKey, uuidv7 } from '@tl/core';
+import {
+  allocatePayment,
+  BASE_CURRENCY,
+  debtBalance,
+  nextStamp,
+  personKey,
+  uuidv7,
+} from '@tl/core';
 import { debtPaymentSchema, debtSchema, type Debt, type DebtPayment } from '@tl/shared';
 import { db, tombstone } from './db';
 
 type DebtInput = Pick<Debt, 'person' | 'direction' | 'amount'> &
-  Partial<Pick<Debt, 'note' | 'occurredAt'>>;
+  Partial<Pick<Debt, 'note' | 'occurredAt' | 'walletId'>>;
+
+/** null = tidak lewat dompet. Catatan utang dalam Rupiah, jadi dompetnya juga harus Rupiah. */
+async function checkWallet(id: string | null): Promise<void> {
+  if (id === null) return;
+  const w = await db.wallets.get(id);
+  if (!w || w.deletedAt !== null) throw new Error(_('Dompet tidak ditemukan'));
+  if (w.currency !== BASE_CURRENCY) throw new Error(_('Utang piutang hanya untuk dompet Rupiah'));
+}
 
 export async function addDebt(input: DebtInput): Promise<Debt> {
+  const walletId = input.walletId ?? null;
+  await checkWallet(walletId);
   const now = Date.now();
   const debt = debtSchema.parse({
     id: uuidv7(now),
@@ -15,6 +32,7 @@ export async function addDebt(input: DebtInput): Promise<Debt> {
     amount: input.amount,
     note: (input.note ?? '').trim(),
     occurredAt: input.occurredAt ?? now,
+    walletId,
     updatedAt: now,
     deletedAt: null,
   });
@@ -28,8 +46,10 @@ export async function addDebtPayment(
   amount: number,
   note = '',
   paidAt = Date.now(),
+  walletId: string | null = null,
 ): Promise<DebtPayment> {
-  return db.transaction('rw', db.debts, db.debtPayments, async () => {
+  return db.transaction('rw', db.debts, db.debtPayments, db.wallets, async () => {
+    await checkWallet(walletId);
     const debt = await db.debts.get(debtId);
     if (!debt || debt.deletedAt !== null) throw new Error(_('Catatan utang tidak ditemukan'));
     const payments = await db.debtPayments.where('debtId').equals(debtId).toArray();
@@ -44,6 +64,7 @@ export async function addDebtPayment(
       amount,
       note: note.trim(),
       paidAt,
+      walletId,
       updatedAt: now,
       deletedAt: null,
     });
@@ -62,8 +83,10 @@ export async function addPersonPayment(
   amount: number,
   note = '',
   paidAt = Date.now(),
+  walletId: string | null = null,
 ): Promise<DebtPayment[]> {
-  return db.transaction('rw', db.debts, db.debtPayments, async () => {
+  return db.transaction('rw', db.debts, db.debtPayments, db.wallets, async () => {
+    await checkWallet(walletId);
     const key = personKey(person);
     const debts = await db.debts
       .filter(
@@ -87,12 +110,29 @@ export async function addPersonPayment(
         amount: part.amount,
         note: note.trim(),
         paidAt,
+        walletId,
         updatedAt: now,
         deletedAt: null,
       }),
     );
     await db.debtPayments.bulkAdd(rows);
     return rows;
+  });
+}
+
+/** Isi dompet untuk catatan lama (dibuat sebelum utang piutang mengubah saldo). */
+export async function setDebtWallet(
+  ids: readonly string[],
+  walletId: string | null,
+): Promise<void> {
+  await db.transaction('rw', db.debts, db.debtPayments, db.wallets, async () => {
+    await checkWallet(walletId);
+    const fill = (row: { walletId?: string | null; updatedAt: number }) => {
+      row.walletId = walletId;
+      row.updatedAt = nextStamp(row.updatedAt);
+    };
+    await db.debts.where('id').anyOf(ids).modify(fill);
+    await db.debtPayments.where('id').anyOf(ids).modify(fill);
   });
 }
 

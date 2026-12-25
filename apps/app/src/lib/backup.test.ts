@@ -123,7 +123,7 @@ describe('impor CSV', () => {
     const wallets = await db.wallets.toArray();
     const txs = await db.transactions.toArray();
     const csv = transactionsToCsv(txs, wallets, await db.categories.toArray());
-    const balances = new Map(wallets.map((w) => [w.name, walletBalance(w, txs)]));
+    const balances = new Map(wallets.map((w) => [w.name, walletBalance(w, txs, [])]));
 
     await resetAll();
     const r = await importTransactionsCsv(csv);
@@ -136,7 +136,7 @@ describe('impor CSV', () => {
     // saldo awal tidak ada di CSV: selisih saldo = efek transaksi saja
     for (const w of w2) {
       const original = wallets.find((x) => x.name === w.name)!;
-      expect(walletBalance(w, t2)).toBe(balances.get(w.name)! - original.openingBalance);
+      expect(walletBalance(w, t2, [])).toBe(balances.get(w.name)! - original.openingBalance);
     }
   });
 

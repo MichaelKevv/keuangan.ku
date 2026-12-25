@@ -69,7 +69,10 @@ export async function deleteWallet(id: string): Promise<void> {
   const used = await db.transactions
     .filter((t) => t.deletedAt === null && (t.walletId === id || t.toWalletId === id))
     .count();
-  if (used > 0) throw new InUseError(_('Dompet ini punya transaksi. Arsipkan saja.'));
+  const loan = (d: { deletedAt: number | null; walletId?: string | null }) =>
+    d.deletedAt === null && d.walletId === id;
+  const lent = (await db.debts.filter(loan).count()) + (await db.debtPayments.filter(loan).count());
+  if (used + lent > 0) throw new InUseError(_('Dompet ini punya transaksi. Arsipkan saja.'));
   if (!cur.archived && (await activeWalletCount()) <= 1) {
     throw new InUseError(_('Harus ada minimal satu dompet aktif'));
   }

@@ -103,8 +103,8 @@ describe('walletBalance & monthSummary', () => {
     },
   ];
   it('menghitung saldo dari transaksi, mengabaikan yang dihapus', () => {
-    expect(walletBalance({ id: W1, openingBalance: 100_000 }, txs)).toBe(550_000);
-    expect(walletBalance({ id: W2, openingBalance: 0 }, txs)).toBe(300_000);
+    expect(walletBalance({ id: W1, openingBalance: 100_000 }, txs, [])).toBe(550_000);
+    expect(walletBalance({ id: W2, openingBalance: 0 }, txs, [])).toBe(300_000);
   });
   it('ringkasan bulan tidak menghitung transfer', () => {
     expect(monthSummary(txs, '2026-02')).toEqual({

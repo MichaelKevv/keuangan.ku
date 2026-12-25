@@ -10,6 +10,7 @@ export * from './quick';
 export * from './recurring';
 export * from './period';
 export * from './ledger';
+export * from './debtmoves';
 export * from './csvimport';
 export * from './split';
 export * from './plan';
