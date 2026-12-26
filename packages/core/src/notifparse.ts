@@ -3,9 +3,9 @@
  * server). Prinsip: lebih baik melewatkan notifikasi daripada mencatat data yang salah. Bila arah
  * (masuk/keluar) atau nominal tidak jelas, hasilnya null dan pengguna mencatat manual.
  *
- * Pola OVO, DANA, GoPay, ShopeePay, dan BRI diuji dengan contoh notifikasi asli yang dibagikan publik
- * (lihat notifparse.test.ts); BCA dan Mandiri masih dari format umum yang diketahui. Format bisa berubah:
- * tambahkan contoh nyata ke tesnya.
+ * Pola myBCA (pengeluaran), OVO, DANA, GoPay, ShopeePay, dan BRI diuji dengan contoh notifikasi asli
+ * (lihat notifparse.test.ts); BCA mobile dan Mandiri masih dari format umum yang diketahui. Format bisa
+ * berubah: tambahkan contoh nyata ke tesnya.
  */
 
 export interface NotificationInput {
@@ -27,6 +27,11 @@ export interface ParsedNotification {
    * transfer bila dompet lawannya (`counterparty`) dikenali.
    */
   topUp: boolean;
+  /**
+   * "Catatan Finansial" myBCA: ringkasan transaksi yang mungkin juga diberitahukan sendiri oleh aplikasi
+   * lain, jadi pembandingnya cukup dompet, arah, dan nominal. `counterparty` berisi kategori dari BCA.
+   */
+  summary: boolean;
   /** Kunci dedupe: notifikasi yang sama sering muncul dua kali. */
   fingerprint: string;
 }
@@ -34,7 +39,7 @@ export interface ParsedNotification {
 /** Paket yang dikenali -> nama sumber. Hanya notifikasi dari paket ini yang diproses. */
 export const KNOWN_SOURCES: Record<string, string> = {
   'com.bca': 'BCA',
-  'id.co.bca.mybca': 'BCA',
+  'com.bca.mybca.omni.android': 'BCA',
   'id.bmri.livin': 'Mandiri',
   'com.bankmandiri.mandirionline': 'Mandiri',
   'id.co.bri.brimo': 'BRI',
@@ -43,6 +48,7 @@ export const KNOWN_SOURCES: Record<string, string> = {
   'ovo.id': 'OVO',
   'id.dana': 'DANA',
   'com.shopee.id': 'ShopeePay',
+  'com.shopeepay.id': 'ShopeePay',
 };
 
 /** Isi saldo dilihat dari bank = uang keluar, dari e-wallet = uang masuk. */
@@ -65,11 +71,18 @@ const EXPENSE = [
 ];
 const IGNORE = ['otp', 'kode verifikasi', 'kode rahasia', 'promo', 'voucher', 'diskon', 'cashback'];
 
-/** "Rp1.250.000", "Rp 1.250.000,00", "IDR 50.000" -> integer rupiah; null bila tidak ada. */
+/** Kalimat ringkasan myBCA; arahnya tertulis jelas, jadi nama kategorinya tidak ikut ditebak. */
+const SUMMARY =
+  /\b(pengeluaran|pemasukan) sebesar (?:rp|idr)[\s\d.,]+ (?:di|dari|pada) kategori ([^.\n]{1,60})/i;
+
+/**
+ * "Rp1.250.000", "Rp 1.250.000,00", dan gaya Inggris "IDR 1,250,000.00" -> integer rupiah; null bila
+ * tidak ada. Pemisah yang diikuti tepat tiga angka = ribuan, satu atau dua angka di ujung = desimal.
+ */
 export function extractAmount(text: string): number | null {
-  const m = /(?:rp|idr)\.?\s*(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?/i.exec(text);
+  const m = /(?:rp|idr)\.?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?(?!\d)/i.exec(text);
   if (!m) return null;
-  const n = Number(m[1]!.replaceAll('.', ''));
+  const n = Number(m[1]!.replace(/[.,]/g, ''));
   return Number.isSafeInteger(n) && n > 0 ? n : null;
 }
 
@@ -98,6 +111,15 @@ export function parseNotification(n: NotificationInput): ParsedNotification | nu
   if (!source) return null;
   const text = `${n.title}. ${n.text}`.replace(/\s+/g, ' ').trim();
   const low = text.toLowerCase();
+  const note = SUMMARY.exec(text);
+  if (note) {
+    const amount = extractAmount(note[0]);
+    if (amount === null) return null;
+    const kind = note[1]!.toLowerCase() === 'pemasukan' ? 'income' : 'expense';
+    const counterparty = note[2]!.trim();
+    const fingerprint = `${source}|${kind}|${amount}|${counterparty.toLowerCase()}`;
+    return { kind, amount, source, counterparty, topUp: false, summary: true, fingerprint };
+  }
   if (IGNORE.some((w) => low.includes(w)) || /\b(gagal|dibatalkan)\b/.test(low)) return null;
   const amount = extractAmount(text);
   if (amount === null) return null;
@@ -122,6 +144,7 @@ export function parseNotification(n: NotificationInput): ParsedNotification | nu
     source,
     counterparty,
     topUp,
+    summary: false,
     fingerprint: `${source}|${kind}|${amount}|${counterparty.toLowerCase()}`,
   };
 }

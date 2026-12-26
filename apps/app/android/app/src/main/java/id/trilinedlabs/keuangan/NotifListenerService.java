@@ -31,7 +31,7 @@ public class NotifListenerService extends NotificationListenerService {
 
     static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
         "com.bca",
-        "id.co.bca.mybca",
+        "com.bca.mybca.omni.android",
         "id.bmri.livin",
         "com.bankmandiri.mandirionline",
         "id.co.bri.brimo",
@@ -39,7 +39,8 @@ public class NotifListenerService extends NotificationListenerService {
         "com.gojek.gopay",
         "ovo.id",
         "id.dana",
-        "com.shopee.id"
+        "com.shopee.id",
+        "com.shopeepay.id"
     ));
 
     @Override

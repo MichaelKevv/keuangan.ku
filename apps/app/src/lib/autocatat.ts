@@ -1,7 +1,7 @@
 import { parseNotification, parseQuickEntry, type NotificationInput } from '@tl/core';
 import { recentEntries } from './history';
 import { db } from './db';
-import { addTransaction } from './repo';
+import { addTransaction, updateTransaction } from './repo';
 
 /** Notifikasi mentah dari antrean native. Diproses di perangkat; tidak ada yang dikirim ke server. */
 export interface RawNotification extends NotificationInput {
@@ -22,7 +22,8 @@ const SEEN_KEY = 'notifSeen';
 /** Notifikasi yang sama (sumber, arah, nominal, pihak lawan) dalam 2 menit dianggap satu. */
 const DEDUPE_MS = 2 * 60_000;
 
-type Seen = { key: string; at: number }[];
+/** `tx` = transaksi hasil ringkasan, bila nanti ternyata isi saldo antar dompet sendiri. */
+type Seen = { key: string; at: number; tx?: string }[];
 
 /**
  * Mencatat transaksi dari notifikasi bank/e-wallet. Dompet dicocokkan lewat NAMA (nama dompet
@@ -67,10 +68,12 @@ export async function processNotifications(
           ? { from: other.id, to: wallet.id }
           : { from: wallet.id, to: other.id }
         : null;
+    const near = (k: string) =>
+      seen.find((s) => s.key === k && Math.abs(item.postedAt - s.at) <= DEDUPE_MS);
     const key = transfer
       ? `transfer|${transfer.from}|${transfer.to}|${parsed.amount}`
       : parsed.fingerprint;
-    if (seen.some((s) => s.key === key && Math.abs(item.postedAt - s.at) <= DEDUPE_MS)) {
+    if (near(key)) {
       result.duplicates++;
       continue;
     }
@@ -79,17 +82,41 @@ export async function processNotifications(
         result.unmatchedSources.push(parsed.source);
       continue;
     }
-    if (transfer) {
-      await addTransaction({
-        kind: 'transfer',
-        amount: parsed.amount,
-        walletId: transfer.from,
-        toWalletId: transfer.to,
-        categoryId: null,
-        note: '(otomatis)',
-        occurredAt: item.postedAt,
-      });
+    const asTransfer = transfer && {
+      kind: 'transfer' as const,
+      amount: parsed.amount,
+      walletId: transfer.from,
+      toWalletId: transfer.to,
+      note: '(otomatis)',
+      occurredAt: item.postedAt,
+    };
+    // Ringkasan dan pemberitahuan rincinya berbicara tentang uang yang sama: dompet, arah, dan nominal
+    // sama. Dipasangkan satu lawan satu, supaya dua belanja yang kebetulan sama besar tetap dua.
+    const sides = transfer
+      ? [`${transfer.from}|expense`, `${transfer.to}|income`]
+      : [`${wallet.id}|${parsed.kind}`];
+    const mark = (summary: boolean, side: string) =>
+      `${summary ? 'summary' : 'detail'}|${side}|${parsed.amount}`;
+    const twin = sides.map((side) => near(mark(!parsed.summary, side))).find(Boolean);
+    if (twin) {
+      seen = seen.filter((s) => s !== twin);
       seen.push({ key, at: item.postedAt });
+      const row = twin.tx ? await db.transactions.get(twin.tx) : undefined;
+      if (asTransfer && row?.deletedAt === null && row.kind !== 'transfer') {
+        await updateTransaction(row.id, asTransfer);
+      }
+      result.duplicates++;
+      continue;
+    }
+    const remember = (tx?: string) => {
+      seen.push({ key, at: item.postedAt });
+      for (const side of sides) {
+        seen.push({ key: mark(parsed.summary, side), at: item.postedAt, tx });
+      }
+    };
+    if (asTransfer) {
+      await addTransaction(asTransfer);
+      remember();
       result.recorded++;
       continue;
     }
@@ -98,7 +125,7 @@ export async function processNotifications(
       ? parseQuickEntry(`${parsed.counterparty} ${parsed.amount}`, [], categories, undefined, past)
       : null;
     const kindMatches = guess && guess.kind === parsed.kind;
-    await addTransaction({
+    const { id } = await addTransaction({
       kind: parsed.kind,
       amount: parsed.amount,
       walletId: wallet.id,
@@ -109,7 +136,7 @@ export async function processNotifications(
       ),
       occurredAt: item.postedAt,
     });
-    seen.push({ key, at: item.postedAt });
+    remember(parsed.summary ? id : undefined);
     result.recorded++;
   }
   await db.meta.put({ key: SEEN_KEY, value: seen });

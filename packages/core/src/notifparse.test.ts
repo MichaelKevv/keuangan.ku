@@ -9,6 +9,12 @@ describe('extractAmount', () => {
     expect(extractAmount('Rp 1.250.000,00')).toBe(1_250_000);
     expect(extractAmount('IDR 50.000')).toBe(50_000);
     expect(extractAmount('Rp75000')).toBe(75_000);
+    // Gaya Inggris (myBCA); "12,355" tidak boleh terbaca 12.
+    expect(extractAmount('IDR 12,355.00')).toBe(12_355);
+    expect(extractAmount('IDR 12,355')).toBe(12_355);
+    expect(extractAmount('IDR 1,250,000.00 di kategori')).toBe(1_250_000);
+    expect(extractAmount('Rp100.000.00 ke')).toBe(100_000);
+    expect(extractAmount('Rp 500,00.')).toBe(500);
     expect(extractAmount('tidak ada angka')).toBeNull();
     expect(extractAmount('Rp0')).toBeNull();
   });
@@ -66,6 +72,11 @@ describe('parseNotification', () => {
  */
 describe('contoh notifikasi asli', () => {
   const cases: [string, string, Record<string, unknown> | null][] = [
+    [
+      'com.bca.mybca.omni.android',
+      'Pengeluaran sebesar IDR 12,355.00 di kategori Transfer Rekening.',
+      { kind: 'expense', amount: 12_355, counterparty: 'Transfer Rekening', summary: true },
+    ],
     [
       'ovo.id',
       'Top up sebesar Rp100.000 melalui BANK BRI, telah berhasil',
@@ -138,5 +149,23 @@ describe('contoh notifikasi asli', () => {
     const got = parseNotification(n(pkg, 'Info', text));
     if (want) expect(got).toMatchObject(want);
     else expect(got).toBeNull();
+  });
+});
+
+describe('Catatan Finansial myBCA (turunan dari satu contoh asli)', () => {
+  const read = (text: string) =>
+    parseNotification(n('com.bca.mybca.omni.android', 'Catatan Finansial', text));
+  it('nama kategori tidak ikut menentukan arah atau membuatnya diabaikan', () => {
+    expect(read('Pengeluaran sebesar IDR 50,000.00 di kategori Kartu Kredit.')).toMatchObject({
+      kind: 'expense',
+      amount: 50_000,
+    });
+    expect(read('Pemasukan sebesar IDR 1,500,000.00 di kategori Cashback.')).toMatchObject({
+      kind: 'income',
+      amount: 1_500_000,
+    });
+  });
+  it('rekap tanpa kategori bukan transaksi', () => {
+    expect(read('Total pengeluaran bulan ini IDR 2,000,000.00')).toBeNull();
   });
 });

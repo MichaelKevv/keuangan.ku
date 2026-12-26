@@ -112,6 +112,66 @@ describe('isi saldo dan kebiasaan pengguna', () => {
   });
 });
 
+describe('Catatan Finansial myBCA', () => {
+  const ringkas = (over: Partial<RawNotification> = {}) =>
+    n({
+      packageName: 'com.bca.mybca.omni.android',
+      title: 'Catatan Finansial',
+      text: 'Pengeluaran sebesar IDR 25,000.00 di kategori Transfer Rekening.',
+      ...over,
+    });
+  const topUp = (postedAt: number) =>
+    n({ packageName: 'id.dana', title: 'DANA', text: 'Berhasil top up saldo Rp25.000 dari BCA.', postedAt }); // prettier-ignore
+
+  it('dicatat sebagai pengeluaran di dompet BCA', async () => {
+    const w = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    expect((await processNotifications([ringkas()])).recorded).toBe(1);
+    expect((await db.transactions.toArray())[0]).toMatchObject({
+      kind: 'expense',
+      amount: 25_000,
+      walletId: w.id,
+      note: 'BCA: Transfer Rekening (otomatis)',
+    });
+  });
+
+  it('BCA mobile memberi tahu transaksi yang sama: sekali saja, urutan mana pun', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([n(), ringkas({ postedAt: T0 + 5_000 })]);
+    expect(await db.transactions.count()).toBe(1);
+    const besok = T0 + 86_400_000;
+    await processNotifications([ringkas({ postedAt: besok }), n({ postedAt: besok + 5_000 })]);
+    expect(await db.transactions.count()).toBe(2);
+  });
+
+  it('dua belanja sama besar yang masing-masing diberitahukan dua kali tetap dua', async () => {
+    await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    await processNotifications([
+      n(),
+      ringkas({ postedAt: T0 + 1_000 }),
+      n({ postedAt: T0 + 30_000, text: 'Pembayaran berhasil Rp25.000 ke Warung B' }),
+      ringkas({
+        postedAt: T0 + 31_000,
+        text: 'Pengeluaran sebesar IDR 25,000.00 di kategori Makanan.',
+      }),
+    ]);
+    expect(await db.transactions.count()).toBe(2);
+  });
+
+  it.each([
+    ['ringkasan lebih dulu', 0, 20_000],
+    ['e-wallet lebih dulu', 20_000, 0],
+  ])('isi saldo e-wallet jadi satu transfer: %s', async (_, a, b) => {
+    const bca = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 0 });
+    const dana = await addWallet({ name: 'DANA', kind: 'ewallet', openingBalance: 0 });
+    // Terpisah, seperti saat aplikasi dibuka di antara keduanya.
+    const items = [ringkas({ postedAt: T0 + a }), topUp(T0 + b)];
+    for (const i of items.sort((x, y) => x.postedAt - y.postedAt)) await processNotifications([i]);
+    const all = await db.transactions.toArray();
+    expect(all).toHaveLength(1);
+    expect(all[0]).toMatchObject({ kind: 'transfer', walletId: bca.id, toWalletId: dana.id });
+  });
+});
+
 describe('paritas daftar paket Kotlin/Java <-> TypeScript', () => {
   it('NotifListenerService.ALLOWED sama dengan KNOWN_SOURCES', () => {
     const java = readFileSync(
