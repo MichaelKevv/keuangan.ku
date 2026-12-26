@@ -6,15 +6,17 @@
     billsForMonth,
     formatMoney,
     monthOf,
+    parseBalance,
     parseMoneyInput,
     editableAmount,
     walletBalance,
   } from '@tl/core';
-  import type { Wallet } from '@tl/shared';
+  import type { Category, Wallet } from '@tl/shared';
   import { moneyInput } from '#lib/moneyinput';
   import { db } from '#lib/db';
   import { loadDebtMoves } from '#lib/debtmoves';
   import { live } from '#lib/live.svelte';
+  import CategoryOptions from '#lib/components/CategoryOptions.svelte';
   import Icon from '#lib/components/Icon.svelte';
   import * as icons from '#lib/icons';
 
@@ -28,6 +30,10 @@
   const txs = live(() => db.transactions.filter((t) => t.deletedAt === null).toArray(), []);
 
   const moves = live(loadDebtMoves, []);
+  const categories = live<Category[]>(
+    () => db.categories.filter((c) => c.deletedAt === null).toArray(),
+    [],
+  );
   const recurrings = live(() => db.recurrings.filter((r) => r.deletedAt === null).toArray(), []);
   const unpaidBills = $derived(
     billsForMonth(recurrings.current, txs.current, monthOf(Date.now()), Date.now()).filter(
@@ -68,18 +74,31 @@
   let editingId = $state<string | null>(null);
   let name = $state('');
   let kind = $state<Wallet['kind']>('cash');
-  let openingText = $state('');
+  /** Dompet baru: saldo awal. Ubah dompet: saldo sekarang, karena itu yang dilihat pengguna. */
+  let balanceText = $state('');
+  let startText = '';
+  let record = $state(true);
+  let categoryId = $state('');
   let currency = $state(BASE_CURRENCY);
   let formOpen = $state(false);
-  const formCurrency = $derived(
-    editingId ? (wallets.current.find((w) => w.id === editingId)?.currency ?? currency) : currency,
+  const editing = $derived(wallets.current.find((w) => w.id === editingId));
+  const formCurrency = $derived(editing?.currency ?? currency);
+  /** Selisih saldo yang diketik dengan saldo sekarang; null = isian tidak valid. */
+  const diff = $derived.by(() => {
+    if (!editing || balanceText === startText) return 0;
+    const next = parseBalance(balanceText, formCurrency);
+    return next === null ? null : next - walletBalance(editing, txs.current, moves.current);
+  });
+  const diffKind = $derived((diff ?? 0) < 0 ? 'expense' : 'income');
+  const diffCategories = $derived(
+    categories.current.filter((c) => c.kind === diffKind && !c.archived),
   );
 
   function startAdd() {
     editingId = null;
     name = '';
     kind = 'cash';
-    openingText = '';
+    balanceText = '';
     currency = BASE_CURRENCY;
     formOpen = true;
     error = '';
@@ -88,23 +107,35 @@
     editingId = w.id;
     name = nameOf(w);
     kind = w.kind;
-    openingText = w.openingBalance ? editableAmount(w.openingBalance, w.currency) : '';
+    balanceText = startText = editableAmount(
+      walletBalance(w, txs.current, moves.current),
+      w.currency,
+    );
+    record = true;
+    categoryId = '';
     formOpen = true;
     error = '';
   }
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    const opening = openingText.trim() === '' ? 0 : parseMoneyInput(openingText, formCurrency);
-    if (opening === null) {
-      error = _('Saldo awal tidak valid. Contoh: 150000, 150rb, 1,5jt');
+    const opening = balanceText.trim() === '' ? 0 : parseBalance(balanceText, formCurrency);
+    const change = diff;
+    if (opening === null || change === null) {
+      error = _('Saldo tidak valid. Contoh: 150000, 150rb, 1,5jt');
       return;
     }
     try {
-      const { addWallet, updateWallet } = await manage();
-      if (editingId) {
-        const cur = wallets.current.find((w) => w.id === editingId);
-        const stored = cur ? storedName(cur, name) : name;
-        await updateWallet(editingId, { name: stored, kind, openingBalance: opening });
+      const { addWallet, editWallet } = await manage();
+      if (editing) {
+        await editWallet(
+          editing.id,
+          { name: storedName(editing, name), kind },
+          {
+            diff: change,
+            record,
+            categoryId: diffCategories.some((c) => c.id === categoryId) ? categoryId : null,
+          },
+        );
       } else await addWallet({ name, kind, openingBalance: opening, currency });
       formOpen = false;
       error = '';
@@ -220,17 +251,57 @@
               </select>
             </label>
             <label class="field-label">
-              {_('Saldo awal')}
+              {editingId ? _('Saldo saat ini') : _('Saldo awal')}
               <input
                 class="field num"
                 inputmode="decimal"
                 autocomplete="off"
                 placeholder={formCurrency === BASE_CURRENCY ? '0' : '0.00'}
                 {@attach moneyInput(formCurrency)}
-                bind:value={openingText}
+                bind:value={balanceText}
               />
             </label>
           </div>
+          {#if diff}
+            <div class="flex flex-col gap-3 rounded-lg border border-line p-3">
+              <p class="text-sm">
+                {_('Selisih')}
+                <b class="num">{diff < 0 ? '−' : '+'}{formatMoney(Math.abs(diff), formCurrency)}</b>
+              </p>
+              <div class="seg" role="radiogroup" aria-label={_('Selisih saldo')}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={record}
+                  onclick={() => (record = true)}
+                >
+                  {diffKind === 'expense' ? _('Catat pengeluaran') : _('Catat pemasukan')}
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!record}
+                  onclick={() => (record = false)}
+                >
+                  {_('Betulkan saja')}
+                </button>
+              </div>
+              {#if record}
+                <label class="field-label">
+                  {_('Kategori')}
+                  <select class="field px-2" bind:value={categoryId}>
+                    <option value="">{_('Tanpa kategori')}</option>
+                    <CategoryOptions categories={diffCategories} />
+                  </select>
+                </label>
+              {/if}
+              <p class="text-xs text-muted">
+                {record
+                  ? _('Selisihnya masuk Riwayat dan laporan sebagai transaksi hari ini.')
+                  : _('Saldo berubah tanpa transaksi, jadi laporan tidak berubah.')}
+              </p>
+            </div>
+          {/if}
           <div class="flex gap-2 lg:justify-end">
             <button
               type="button"

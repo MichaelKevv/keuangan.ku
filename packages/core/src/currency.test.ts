@@ -4,6 +4,8 @@ import {
   formatMoney,
   isBaseCurrency,
   monthSummary,
+  editableAmount,
+  parseBalance,
   parseMoneyInput,
   parseTransactionCsv,
   plainAmount,
@@ -111,5 +113,25 @@ describe('CSV dengan mata uang', () => {
     const { rows, errors } = parseTransactionCsv(csv);
     expect(rows).toEqual([]);
     expect(errors[0]).toContain('mata uang tidak dikenal');
+  });
+});
+
+describe('parseBalance', () => {
+  it('menerima nol dan minus, dan selalu bisa membaca isi kolom ubah', () => {
+    expect(parseBalance('0')).toBe(0);
+    expect(parseBalance('0.00', 'USD')).toBe(0);
+    expect(parseBalance('-15rb')).toBe(-15_000);
+    for (const [n, cur] of [
+      [6_000, 'IDR'],
+      [0, 'IDR'],
+      [-1_250_000, 'IDR'],
+      [-1_250, 'USD'],
+      [5, 'USD'],
+    ] as const) {
+      expect(parseBalance(editableAmount(n, cur), cur)).toBe(n);
+    }
+  });
+  it('menolak yang kosong dan bukan angka', () => {
+    for (const s of ['', '-', 'abc']) expect(parseBalance(s)).toBeNull();
   });
 });

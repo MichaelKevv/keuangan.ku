@@ -286,8 +286,18 @@ const en: Record<string, string> = {
   'Ringkasan bulan': 'Monthly summary',
   'Riwayat ({0})': 'History ({0})',
   'Saldo awal': 'Opening balance',
-  'Saldo awal tidak valid. Contoh: 150000, 150rb, 1,5jt':
-    'Invalid opening balance. Example: 150000, 150k, 1,5jt',
+  'Saldo saat ini': 'Current balance',
+  'Saldo tidak valid. Contoh: 150000, 150rb, 1,5jt':
+    'Invalid balance. Example: 150000, 150k, 1,5jt',
+  'Penyesuaian saldo': 'Balance adjustment',
+  'Selisih saldo': 'Balance difference',
+  'Catat pengeluaran': 'Record expense',
+  'Catat pemasukan': 'Record income',
+  'Betulkan saja': 'Just correct it',
+  'Selisihnya masuk Riwayat dan laporan sebagai transaksi hari ini.':
+    'The difference goes into History and reports as a transaction today.',
+  'Saldo berubah tanpa transaksi, jadi laporan tidak berubah.':
+    'The balance changes without a transaction, so reports stay the same.',
   'Sama dengan bulan lalu pada tanggal yang sama.': 'Same as last month on the same date.',
   Saya: 'Me',
   'Saya yang membayar penuh, jadi saldo dompet berkurang sebesar seluruh tagihan. Bagian teman dicatat sebagai piutang.':

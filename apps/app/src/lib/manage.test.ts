@@ -7,6 +7,7 @@ import {
   addWallet,
   deleteCategory,
   deleteWallet,
+  editWallet,
   updateCategory,
   updateWallet,
 } from './manage';
@@ -76,6 +77,54 @@ describe('dompet', () => {
   it('dompet aktif terakhir tidak bisa dihapus', async () => {
     const tunai = await firstWallet();
     await expect(deleteWallet(tunai.id)).rejects.toBeInstanceOf(InUseError);
+  });
+});
+
+describe('ubah saldo dompet', () => {
+  const saldo = async (id: string) =>
+    walletBalance((await db.wallets.get(id))!, await db.transactions.toArray(), []);
+  const setup = async () => {
+    const w = await addWallet({ name: 'BCA', kind: 'bank', openingBalance: 100_000 });
+    await addTransaction({ kind: 'expense', amount: 10_000, walletId: w.id });
+    return w;
+  };
+  const patch = { name: 'BCA', kind: 'bank' as const };
+
+  it('dicatat: turun jadi pengeluaran, naik jadi pemasukan, saldo awal tetap', async () => {
+    const w = await setup();
+    const food = await catNamed('Makan & Minum', 'expense');
+    await editWallet(w.id, patch, { diff: -40_000, record: true, categoryId: food.id });
+    expect(await saldo(w.id)).toBe(50_000);
+    await editWallet(w.id, patch, { diff: 5_000, record: true, categoryId: null });
+    expect(await saldo(w.id)).toBe(55_000);
+    expect((await db.wallets.get(w.id))!.openingBalance).toBe(100_000);
+    const added = await db.transactions.filter((t) => t.note === 'Penyesuaian saldo').toArray();
+    expect(added.map((t) => [t.kind, t.amount, t.categoryId])).toEqual(
+      expect.arrayContaining([
+        ['expense', 40_000, food.id],
+        ['income', 5_000, null],
+      ]),
+    );
+  });
+  it('dibetulkan saja: saldo berubah tanpa transaksi baru', async () => {
+    const w = await setup();
+    await editWallet(w.id, patch, { diff: -90_000, record: false, categoryId: null });
+    expect(await saldo(w.id)).toBe(0);
+    expect(await db.transactions.count()).toBe(1);
+  });
+  it('hanya ganti nama tidak membuat transaksi', async () => {
+    const w = await setup();
+    await editWallet(w.id, { ...patch, name: 'Jago' }, { diff: 0, record: true, categoryId: null });
+    expect(await saldo(w.id)).toBe(90_000);
+    expect(await db.transactions.count()).toBe(1);
+  });
+  it('gagal mencatat membatalkan semuanya', async () => {
+    const w = await setup();
+    const salary = await catNamed('Gaji', 'income');
+    await expect(
+      editWallet(w.id, { ...patch, name: 'X' }, { diff: -1, record: true, categoryId: salary.id }),
+    ).rejects.toThrow('kategori');
+    expect((await db.wallets.get(w.id))!.name).toBe('BCA');
   });
 });
 

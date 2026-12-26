@@ -345,3 +345,35 @@ test('utang piutang mengubah saldo dompet, tanpa dihitung sebagai pemasukan', as
   await expect(page.getByRole('button', { name: 'Terapkan' })).toHaveCount(0);
   await total('Rp 100.000');
 });
+
+test('ubah saldo dompet: selisihnya dicatat, atau dibetulkan saja', async ({ page }) => {
+  await quickAdd(page, 'gaji 100rb');
+  await page.goto('/wallets');
+  const wallets = page.getByRole('region', { name: 'Daftar dompet' });
+  const edit = async (text: string) => {
+    await page.getByRole('button', { name: 'Ubah Tunai' }).click();
+    await page.getByLabel('Saldo saat ini').fill(text);
+  };
+  await page.getByRole('button', { name: 'Ubah Tunai' }).click();
+  await expect(page.getByLabel('Saldo saat ini')).toHaveValue('100.000');
+
+  await edit('60000');
+  await expect(page.getByText('−Rp 40.000')).toBeVisible();
+  await page.getByLabel('Kategori').selectOption({ label: '🍜 Makan & Minum' });
+  if (process.env.SHOT) {
+    await page.screenshot({ path: `${process.env.SHOT}-${test.info().project.name}.png` });
+  }
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await expect(wallets.getByText('Rp 60.000', { exact: true })).toBeVisible();
+
+  await edit('0');
+  await page.getByRole('radio', { name: 'Betulkan saja' }).click();
+  await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+  await expect(wallets.getByText('Rp 0', { exact: true })).toBeVisible();
+
+  await page.goto('/history');
+  await expect(page.getByText('Penyesuaian saldo').first()).toBeAttached();
+  await expect(page.locator('dl > div').filter({ hasText: 'Pengeluaran' })).toContainText(
+    'Rp 40.000',
+  );
+});

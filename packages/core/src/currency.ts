@@ -1,4 +1,4 @@
-import { BASE_CURRENCY, formatRupiah, minorDigits } from './money';
+import { BASE_CURRENCY, formatRupiah, minorDigits, parseMoneyInput } from './money';
 
 // Modul terpisah dari money.ts agar tabel label dan format ekspor hanya dimuat oleh halaman
 // yang memakainya (Dompet, impor/ekspor), bukan ikut JS awal Beranda.
@@ -34,3 +34,13 @@ export const editableAmount = (amount: number, currency: string = BASE_CURRENCY)
   minorDigits(currency) === 0
     ? formatRupiah(amount).replace('Rp ', '')
     : plainAmount(amount, currency);
+
+/** Saldo dompet yang diketik: seperti `parseMoneyInput`, tetapi boleh 0 dan boleh minus. */
+export function parseBalance(input: string, currency: string = BASE_CURRENCY): number | null {
+  const text = input.trim();
+  const minus = /^[-−]/.test(text);
+  const body = text.replace(/^[-−]\s*/, '');
+  if (/^0+(?:[.,]0+)?$/.test(body)) return 0;
+  const n = parseMoneyInput(body, currency);
+  return n !== null && minus ? -n : n;
+}

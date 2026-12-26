@@ -9,6 +9,7 @@ import {
 } from '@tl/shared';
 import { db, tombstone } from './db';
 import { assertWithinLimit } from './plan';
+import { addTransaction } from './repo';
 
 /** Dipakai UI untuk menampilkan alasan penolakan yang bisa dipahami pengguna. */
 export class InUseError extends Error {}
@@ -60,6 +61,36 @@ export async function updateWallet(
   await db.wallets.put(
     walletSchema.parse({ ...cur, ...patch, updatedAt: nextStamp(cur.updatedAt) }),
   );
+}
+
+export interface BalanceChange {
+  /** Saldo baru dikurangi saldo sekarang. */
+  diff: number;
+  /** true = selisihnya jadi transaksi hari ini; false = hanya saldonya yang dibetulkan (lewat saldo awal). */
+  record: boolean;
+  categoryId: string | null;
+}
+
+/** Simpan formulir ubah dompet beserta perubahan saldonya, sekaligus atau tidak sama sekali. */
+export async function editWallet(
+  id: string,
+  patch: Pick<Wallet, 'name' | 'kind'>,
+  { diff, record, categoryId }: BalanceChange,
+): Promise<void> {
+  await db.transaction('rw', db.wallets, db.categories, db.transactions, async () => {
+    const cur = await db.wallets.get(id);
+    if (!cur) throw new Error(_('Dompet tidak ditemukan'));
+    const openingBalance = cur.openingBalance + (record ? 0 : diff);
+    await updateWallet(id, { ...patch, openingBalance });
+    if (!record || diff === 0) return;
+    await addTransaction({
+      kind: diff < 0 ? 'expense' : 'income',
+      amount: Math.abs(diff),
+      walletId: id,
+      categoryId,
+      note: _('Penyesuaian saldo'),
+    });
+  });
 }
 
 /** Hapus dompet hanya bila belum dipakai transaksi (selain itu: arsipkan, agar riwayat tetap utuh). */
